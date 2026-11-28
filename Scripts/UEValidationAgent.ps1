@@ -378,6 +378,8 @@ function Get-PublicSafeDiagnostics {
             $bFatal = $false
             $bUnrealEnsure = $false
             $bAutomationCommandSeen = $false
+            $CrashCategories = [System.Collections.Generic.HashSet[string]]::new()
+            $CrashSites = [System.Collections.Generic.HashSet[string]]::new()
             foreach ($RawLine in @(Get-Content -LiteralPath $AutomationLogs[-1].FullName -Tail 12000 -ErrorAction SilentlyContinue)) {
                 $Line = [string]$RawLine
                 if ($Line -match '(?i)Automation RunTest') { $bAutomationCommandSeen = $true }
@@ -385,10 +387,22 @@ function Get-PublicSafeDiagnostics {
                     $bFatal = $true
                 }
                 if ($Line -match '(?i)Ensure condition failed:') { $bUnrealEnsure = $true }
-                $Started = [regex]::Match($Line, 'Test Started\.\s*Name=\{[^}]{1,128}\}\s*Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180})\}')
+                # Only fixed categories and a bounded allowlist of engine/source basenames.
+                # Do not publish exception text, stack traces, addresses or local paths.
+                if ($Line -match '(?i)DXGI_ERROR_DEVICE_REMOVED|DXGI_ERROR_DEVICE_HUNG|DXGI_ERROR_DEVICE_RESET|GPU crash') { [void]$CrashCategories.Add('GPU_DEVICE_LOST') }
+                if ($Line -match '(?i)DXGI_ERROR_NOT_CURRENTLY_AVAILABLE|DXGI_ERROR_ACCESS_LOST|Failed to create swap chain|CreateSwapChain.*failed') { [void]$CrashCategories.Add('GPU_SWAPCHAIN') }
+                if ($Line -match '(?i)out of video memory|E_OUTOFMEMORY') { [void]$CrashCategories.Add('GPU_MEMORY') }
+                if ($Line -match '(?i)EXCEPTION_ACCESS_VIOLATION') { [void]$CrashCategories.Add('ACCESS_VIOLATION') }
+                if ($Line -match '(?i)D3D12Query\.cpp|FD3D12Query') { [void]$CrashCategories.Add('D3D12_QUERY') }
+                if ($Line -match '(?i)Failed to initialize RHI|Failed to create D3D12 device|D3D12 is not supported') { [void]$CrashCategories.Add('RHI_INIT') }
+                if ($Line -match '(?i)Fatal error:|Assertion failed:|Critical error:|LogWindows: Error:') {
+                    $Site = [regex]::Match($Line, '(?i)(?<file>D3D12Query\.cpp|D3D12Viewport\.cpp|D3D12Util\.cpp|D3D12RHIPrivate\.h|D3D12Resources\.cpp|SlateRHIRenderer\.cpp|SlateApplication\.cpp|WindowsWindow\.cpp|SceneCaptureRendering\.cpp|RenderGraphValidation\.cpp|RenderGraphBuilder\.cpp|NiagaraWorldManager\.cpp|NiagaraSystemInstance\.cpp|GridInspectionParityEvidence\.cpp|GridItemInspectionTests\.cpp|GridItemRuntimePreview\.cpp)(?:\]|:|\()\s*(?:\[?Line:\s*)?(?<line>\d{1,6})')
+                    if ($Site.Success) { [void]$CrashSites.Add($Site.Groups['file'].Value + ':' + $Site.Groups['line'].Value) }
+                }
+                $Started = [regex]::Match($Line, 'Test Started\.\s*Name=\{[^}]{1,128}\}\s*Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:ParityEvidence|StudioEffectsGPU|StudioLightingGPU))\}')
                 if ($Started.Success) { $LastStarted = $Started.Groups['test'].Value }
                 $Finished = [regex]::Match($Line,
-                    'Test Completed\.\s*Result=\{(?<state>Success|Failed|Fail|Error|Passed|Aborted)\}.*?Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180})\}')
+                    'Test Completed\.\s*Result=\{(?<state>Success|Failed|Fail|Error|Passed|Aborted)\}.*?Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:ParityEvidence|StudioEffectsGPU|StudioLightingGPU))\}')
                 if ($Finished.Success) {
                     $LastFinished = $Finished.Groups['test'].Value
                     $LastFinishState = $Finished.Groups['state'].Value.ToUpperInvariant()
@@ -402,6 +416,10 @@ function Get-PublicSafeDiagnostics {
             if ($TestCompleteCode) { $Safe.Add('Automation : fin de suite code ' + $TestCompleteCode) }
             if ($bFatal) { $Safe.Add('Unreal : FATAL_OR_ASSERTION') }
             if ($bUnrealEnsure) { $Safe.Add('Unreal : ENSURE_CONDITION_FAILED') }
+            if ($bFatal) {
+                foreach ($Category in @($CrashCategories | Sort-Object)) { $Safe.Add('RHI : ' + $Category) }
+                foreach ($Site in @($CrashSites | Sort-Object | Select-Object -First 3)) { $Safe.Add('Site Unreal : ' + $Site) }
+            }
         }
         else {
             $Safe.Add('Automation : journal absent')
@@ -424,6 +442,7 @@ function Publish-FailureIssue {
 
 - Commit : $Sha
 - Suite : $PublicFilter
+- Phase : $Phase
 - Etat : ECHEC
 - Code de sortie UE : $ValidationExitCode
 - Les journaux complets restent prives sur la machine Windows.
@@ -699,38 +718,43 @@ try {
             $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/UI/GridItemExaminationWidget\.(cpp|h)$' -or
             $_ -cmatch '^Source/GrimrockPrototype/Private/(Tests/GridItemInspectionTests|Runtime/GridItemVisualEffectsComponent)\.cpp$' -or
             $_ -cmatch '^Source/GrimrockPrototypeEditor/Private/(EditorTools/Inspection/|Tests/GridInspectionParityEvidence\.cpp$)' -or
-            $_ -ceq 'Content/GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemExamination.uasset'
+            $_ -ceq 'Content/GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemExamination.uasset' -or
+            $_ -ceq 'Scripts/UEValidationAgent.ps1'
         }).Count -gt 0
         if ($NeedsInspectionGpu) {
             $Phase = 'inspection_gpu'
             $InspectionGpuStarted = $true
             Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionGPU' -Description 'Tests studio 3D sur RHI reel en cours'
-            $GpuTests = @('Game.UI.Items.Inspection.ParityEvidence',
-                'Game.UI.Items.Inspection.StudioEffectsGPU', 'Game.UI.Items.Inspection.StudioLightingGPU')
-            $GpuFilter = $GpuTests -join '+'
-            $ReportRoot = Join-Path $RunDir 'InspectionGPU'
-            $RunLog = Join-Path $RunDir 'InspectionGPU.log'
-            $RunStderrLog = Join-Path $RunDir 'InspectionGPU.stderr.log'
-            foreach ($Value in @($ValidatePath, $EngineRoot, $GpuFilter, $ReportRoot)) {
-                if ($Value.Contains('"')) { throw 'Guillemet interdit dans les arguments GPU.' }
-            }
-            $GpuArguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $ValidatePath +
-                '" -EngineRoot "' + $EngineRoot + '" -AutomationFilter "' + $GpuFilter + '" -ReportRoot "' + $ReportRoot +
-                '" -SkipBuild -UseRHI'
-            $GpuProcess = Start-Process -FilePath $PsExe -ArgumentList $GpuArguments -WorkingDirectory $WorktreePath `
-                -RedirectStandardOutput $RunLog -RedirectStandardError $RunStderrLog -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
-            $ExitCode = $GpuProcess.ExitCode
-            $StageFile = Join-Path $ReportRoot 'Validation.stage'
-            if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $StageFile -PathType Leaf) -or
-                (Get-Content -LiteralPath $StageFile -Raw).Trim() -cne 'SUCCESS') {
-                throw 'La validation RHI du studio a echoue.'
-            }
-            $Indexes = @(Get-ChildItem -LiteralPath $ReportRoot -Filter 'index.json' -File -Recurse)
-            if ($Indexes.Count -ne 1) { throw 'Rapport GPU unique introuvable.' }
-            $GpuReport = Get-Content -LiteralPath $Indexes[0].FullName -Raw | ConvertFrom-Json
-            foreach ($Expected in $GpuTests) {
-                $MatchesTest = @($GpuReport.tests | Where-Object { $_.fullTestPath -ceq $Expected -and $_.state -cin @('Success','SuccessWithWarnings') })
-                if ($MatchesTest.Count -ne 1) { throw 'Un test GPU attendu ne possede pas de preuve de succes.' }
+            # Separate fresh processes: a failure must identify one fixed test,
+            # without sharing a view state, Slate window or Niagara world.
+            $GpuTests = @('Game.UI.Items.Inspection.StudioLightingGPU',
+                'Game.UI.Items.Inspection.StudioEffectsGPU', 'Game.UI.Items.Inspection.ParityEvidence')
+            foreach ($GpuFilter in $GpuTests) {
+                $GpuTestName = $GpuFilter.Substring('Game.UI.Items.Inspection.'.Length)
+                $ReportRoot = Join-Path (Join-Path $RunDir 'InspectionGPU') $GpuTestName
+                $RunLog = Join-Path $RunDir ('InspectionGPU-' + $GpuTestName + '.log')
+                $RunStderrLog = Join-Path $RunDir ('InspectionGPU-' + $GpuTestName + '.stderr.log')
+                $Phase = 'inspection_gpu_' + $GpuTestName
+                Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionGPU' -Description ("RHI studio : " + $GpuTestName)
+                foreach ($Value in @($ValidatePath, $EngineRoot, $GpuFilter, $ReportRoot)) {
+                    if ($Value.Contains('"')) { throw 'Guillemet interdit dans les arguments GPU.' }
+                }
+                $GpuArguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $ValidatePath +
+                    '" -EngineRoot "' + $EngineRoot + '" -AutomationFilter "' + $GpuFilter + '" -ReportRoot "' + $ReportRoot +
+                    '" -SkipBuild -UseRHI'
+                $GpuProcess = Start-Process -FilePath $PsExe -ArgumentList $GpuArguments -WorkingDirectory $WorktreePath `
+                    -RedirectStandardOutput $RunLog -RedirectStandardError $RunStderrLog -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+                $ExitCode = $GpuProcess.ExitCode
+                $StageFile = Join-Path $ReportRoot 'Validation.stage'
+                if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $StageFile -PathType Leaf) -or
+                    (Get-Content -LiteralPath $StageFile -Raw).Trim() -cne 'SUCCESS') {
+                    throw 'La validation RHI du studio a echoue.'
+                }
+                $Indexes = @(Get-ChildItem -LiteralPath $ReportRoot -Filter 'index.json' -File -Recurse)
+                if ($Indexes.Count -ne 1) { throw 'Rapport GPU unique introuvable.' }
+                $GpuReport = Get-Content -LiteralPath $Indexes[0].FullName -Raw | ConvertFrom-Json
+                $MatchesTest = @($GpuReport.tests | Where-Object { $_.fullTestPath -ceq $GpuFilter -and $_.state -cin @('Success','SuccessWithWarnings') })
+                if ($MatchesTest.Count -ne 1) { throw 'Le test GPU attendu ne possede pas de preuve de succes.' }
             }
             $GpuHead = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'rev-parse', 'HEAD'))
             $GpuChanges = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'status', '--porcelain', '--untracked-files=all'))
@@ -765,7 +789,7 @@ try {
         }
         if ($InspectionGpuStarted -and -not $InspectionGpuCompleted) {
             try {
-                Publish-CommitStatus -Sha $Sha -State 'failure' -Context 'UE5.5.4/InspectionGPU' -Description 'Echec validation RHI studio ; voir diagnostic UEValidation'
+                Publish-CommitStatus -Sha $Sha -State 'failure' -Context 'UE5.5.4/InspectionGPU' -Description ('Echec RHI : ' + $Phase + ' ; voir issue UEValidation')
             }
             catch { Write-Warning 'Publication du statut GPU impossible.' }
         }

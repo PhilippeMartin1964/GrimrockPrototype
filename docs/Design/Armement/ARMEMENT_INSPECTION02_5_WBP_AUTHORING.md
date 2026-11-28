@@ -153,3 +153,8 @@ En PIE dans le même donjon et avec l'inventaire affiché, `stat unit` donne une
 ### Reprise après interruption de Codex — parité du studio
 
 Le propriétaire a publié le travail local et les sept assets (WBP, pawn, ST_UI, mesh et textures de l'épée droite) au SHA `f89eb717`. Les résultats DX12 antérieurs sont des preuves locales de cette candidate, pas encore une validation du SHA final. Le rapport exporté du 28.11.2026 confirme ParityEvidence et StudioEffectsGPU success ; StudioLightingGPU échoue uniquement sur le seuil FOV <= 3 degrés (deux entrées de zoom bornées insuffisantes). Le correctif ajoute une troisième entrée sans modifier le moteur ni le seuil et vérifie la taille complète des pixels de détail. La résidence des mips de l'épée longue et de la torche reste partielle à la frame 40 : la demande de streaming n'est pas une preuve de résidence complète. L'agent Windows déclenche désormais un passage RHI ciblé des trois tests avant LocalAuto success pour les commits d'inspection. PIEEvidence et l'examen dans le package Shipping restent des portes séparées ; aucune validation artistique n'est présumée. Le WBP et les assets artistiques publiés sont préservés. Les traductions anglaises Game restent à contrôler.
+
+
+### Recette automatique GPU : incident d'infrastructure
+
+Le SHA `f1155fe7` a atteint le passage RHI de l'agent mais échoue avant rapport (issue #246, code UE 3, fatal/assertion). Les preuves Codex antérieures ne permettent pas d'attribuer ce crash à un défaut du studio. Le correctif de validation sépare les trois processus RHI et améliore le diagnostic filtré, sans modifier le code de rendu, les assets ou les assertions. Le jalon reste ouvert jusqu'au succès effectif des trois portes GPU et de la recette finale.
