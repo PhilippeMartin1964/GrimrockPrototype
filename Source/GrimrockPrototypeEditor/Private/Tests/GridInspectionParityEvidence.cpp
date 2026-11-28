@@ -272,7 +272,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			if (Phase == 0)
 			{
 				FText Error;
-				if (!TestNotNull(TEXT("PIE party inventory"), Party->PartyInventoryComponent)) return true;
+				if (!TestNotNull(TEXT("PIE party inventory"), Party->PartyInventoryComponent.Get())) return true;
 				Party->PartySaveSlotName = FixtureSlot;
 				Party->PartySaveUserIndex = 0;
 				if (!TestFalse(TEXT("Dedicated PIE fixture slot starts empty"),

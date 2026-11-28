@@ -168,3 +168,7 @@ Le relevé DX12 de la candidate précédente montrait des mipmaps encore partiel
 ### Recette PIE automatisée — action Examiner depuis l'inventaire
 
 Le test Game.UI.Items.Inspection.PIEEvidence est exécuté par une quatrième gate Windows indépendante UE5.5.4/InspectionPIE, après les trois contrôles GPU du studio. Il démarre L_Dungeon, crée si nécessaire un personnage humain/guerrier à partir des DataAssets de production, prépare les cinq objets de recette dans son inventaire, ouvre Examiner par l'action contextuelle sur la torche allumée, vérifie le vrai RenderTarget du WBP (ratio non carré et pixels visibles), demande une capture du viewport et contrôle la disparition du monde GamePreview après fermeture. Le scénario utilise un slot dédié dans le UserDir jetable fourni par ValidateUE.ps1 ; il le supprime après la fin de PIE. Le harness contrôle également qu'aucun .sav ne subsiste et que les sauvegardes du checkout réel sont inchangées. Cette gate démontre le parcours PIE avec RHI ; elle ne remplace pas la recette manuelle de présentation ni le cook/exécutable Shipping.
+
+### Correctif de compilation de la recette PIE
+
+Le commit `f7c64ec8` échoue en compilation Editor (issue #247, C2672, ligne 275 de `GridInspectionParityEvidence.cpp`). L'assertion `TestNotNull` reçoit désormais le pointeur natif via `PartyInventoryComponent.Get()` plutôt que le `TObjectPtr`. Aucun changement de comportement, de seuil, d'asset ou de sauvegarde. La validation Windows du correctif et les deux portes RHI restent obligatoires.
