@@ -253,7 +253,8 @@ function Get-PublicSafeDiagnostics {
                         $State = [string]$Test.state
                         $TestPath = [string]$Test.fullTestPath
                         if ($State -match '^(?i:fail|failed|error)$' -and
-                            $TestPath -cmatch '^Grimrock\.[A-Za-z0-9_.]{1,180}$') {
+                            ($TestPath -cmatch '^Grimrock\.[A-Za-z0-9_.]{1,180}$' -or
+                             $TestPath -cin @('Game.UI.Items.Inspection.StudioLightingGPU','Game.UI.Items.Inspection.StudioEffectsGPU','Game.UI.Items.Inspection.ParityEvidence'))) {
                             $Record = 'Test : ' + $TestPath
                             if (-not $Safe.Contains($Record)) { $Safe.Add($Record) }
                         }
@@ -585,6 +586,8 @@ try {
     $ExitCode = -1
     $FailureStatusPublished = $false
     $ReportRoot = Join-Path $RunDir 'Automation'
+    $InspectionGpuStarted = $false
+    $InspectionGpuCompleted = $false
 
     try {
         Publish-CommitStatus -Sha $Sha -State 'pending' -Description "Validation Windows en cours : $PublicFilter"
@@ -688,8 +691,59 @@ try {
         if ($FinalChanges.Count -ne 0) {
             throw 'Worktree de validation modifie pendant les tests : validation refusee.'
         }
+        # Fixed RHI gate for inspection-related commits, after the normal suite.
+        $InspectionPaths = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'diff-tree',
+            '--no-commit-id', '--name-only', '-r', $Sha))
+        $NeedsInspectionGpu = @($InspectionPaths | Where-Object {
+            $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/Runtime/Inspection/' -or
+            $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/UI/GridItemExaminationWidget\.(cpp|h)$' -or
+            $_ -cmatch '^Source/GrimrockPrototype/Private/(Tests/GridItemInspectionTests|Runtime/GridItemVisualEffectsComponent)\.cpp$' -or
+            $_ -cmatch '^Source/GrimrockPrototypeEditor/Private/(EditorTools/Inspection/|Tests/GridInspectionParityEvidence\.cpp$)' -or
+            $_ -ceq 'Content/GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemExamination.uasset'
+        }).Count -gt 0
+        if ($NeedsInspectionGpu) {
+            $Phase = 'inspection_gpu'
+            $InspectionGpuStarted = $true
+            Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionGPU' -Description 'Tests studio 3D sur RHI reel en cours'
+            $GpuTests = @('Game.UI.Items.Inspection.ParityEvidence',
+                'Game.UI.Items.Inspection.StudioEffectsGPU', 'Game.UI.Items.Inspection.StudioLightingGPU')
+            $GpuFilter = $GpuTests -join '+'
+            $ReportRoot = Join-Path $RunDir 'InspectionGPU'
+            $RunLog = Join-Path $RunDir 'InspectionGPU.log'
+            $RunStderrLog = Join-Path $RunDir 'InspectionGPU.stderr.log'
+            foreach ($Value in @($ValidatePath, $EngineRoot, $GpuFilter, $ReportRoot)) {
+                if ($Value.Contains('"')) { throw 'Guillemet interdit dans les arguments GPU.' }
+            }
+            $GpuArguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $ValidatePath +
+                '" -EngineRoot "' + $EngineRoot + '" -AutomationFilter "' + $GpuFilter + '" -ReportRoot "' + $ReportRoot +
+                '" -SkipBuild -UseRHI'
+            $GpuProcess = Start-Process -FilePath $PsExe -ArgumentList $GpuArguments -WorkingDirectory $WorktreePath `
+                -RedirectStandardOutput $RunLog -RedirectStandardError $RunStderrLog -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+            $ExitCode = $GpuProcess.ExitCode
+            $StageFile = Join-Path $ReportRoot 'Validation.stage'
+            if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $StageFile -PathType Leaf) -or
+                (Get-Content -LiteralPath $StageFile -Raw).Trim() -cne 'SUCCESS') {
+                throw 'La validation RHI du studio a echoue.'
+            }
+            $Indexes = @(Get-ChildItem -LiteralPath $ReportRoot -Filter 'index.json' -File -Recurse)
+            if ($Indexes.Count -ne 1) { throw 'Rapport GPU unique introuvable.' }
+            $GpuReport = Get-Content -LiteralPath $Indexes[0].FullName -Raw | ConvertFrom-Json
+            foreach ($Expected in $GpuTests) {
+                $MatchesTest = @($GpuReport.tests | Where-Object { $_.fullTestPath -ceq $Expected -and $_.state -cin @('Success','SuccessWithWarnings') })
+                if ($MatchesTest.Count -ne 1) { throw 'Un test GPU attendu ne possede pas de preuve de succes.' }
+            }
+            $GpuHead = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'rev-parse', 'HEAD'))
+            $GpuChanges = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'status', '--porcelain', '--untracked-files=all'))
+            if ($GpuHead.Count -ne 1 -or $GpuHead[0] -cne $Sha -or $GpuChanges.Count -ne 0) {
+                throw 'Le worktree GPU a change pendant la validation.'
+            }
+            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionGPU' -Description '3 tests RHI studio OK : parite, Niagara, eclairage et zoom'
+            $InspectionGpuCompleted = $true
+        }
         $Phase = 'publication'
-        Publish-CommitStatus -Sha $Sha -State 'success' -Description "Editor + Shipping + Automation OK ($PublicFilter)"
+        $SuccessDescription = "Editor + Shipping + Automation OK ($PublicFilter)"
+        if ($InspectionGpuCompleted) { $SuccessDescription += ' + InspectionGPU' }
+        Publish-CommitStatus -Sha $Sha -State 'success' -Description $SuccessDescription
 
         $Result = 'success'
         Write-Host "[VALIDATION-AUTO01] SUCCES $Sha. Journaux : $RunDir"
@@ -708,6 +762,12 @@ try {
             if ($StageCode -in @('BUILD_STARTED','BUILD_FAILED')) { 'BUILD' }
             elseif ($StageCode -like 'AUTOMATION_*') { 'AUTOMATION' }
             else { 'TESTS' }
+        }
+        if ($InspectionGpuStarted -and -not $InspectionGpuCompleted) {
+            try {
+                Publish-CommitStatus -Sha $Sha -State 'failure' -Context 'UE5.5.4/InspectionGPU' -Description 'Echec validation RHI studio ; voir diagnostic UEValidation'
+            }
+            catch { Write-Warning 'Publication du statut GPU impossible.' }
         }
         try {
             Publish-CommitStatus -Sha $Sha -State 'failure' -Description "Echec $Phase/$PublicCause ($PublicFilter)."

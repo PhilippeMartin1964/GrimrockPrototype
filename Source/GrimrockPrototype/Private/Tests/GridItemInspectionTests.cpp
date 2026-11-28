@@ -598,7 +598,7 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 				TestTrue(TEXT("Extreme zoom enters the optical range"), Preview->GetOrbit().ViewFov() <= 3.0);
 				if (TestTrue(TEXT("Rectangular detail still captures"),
 						Detail && Detail->SizeX == Size.X && Detail->SizeY == Size.Y &&
-							Detail->GameThread_GetRenderTargetResource()->ReadPixels(Pixels) && !Pixels.IsEmpty()))
+							Detail->GameThread_GetRenderTargetResource()->ReadPixels(Pixels) && Pixels.Num() == Size.X * Size.Y))
 				{
 					TestTrue(TEXT("Near clip preserves the centre of the blade"),
 						Pixels[Size.X * (Size.Y / 2) + Size.X / 2] != FColor::Black);
@@ -628,6 +628,8 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 				default:
 					Preview->Frame(FRotator(0.0, 90.0, 0.0));
 					Preview->Zoom(20.0);
+					Preview->Zoom(20.0);
+					// Thin meshes can require a third clamped input to reach optical zoom.
 					Preview->Zoom(20.0);
 					break;
 			}

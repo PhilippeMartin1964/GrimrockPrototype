@@ -220,3 +220,8 @@ tests. Elle ne réinterprète pas arbitrairement un retour 3 comme un
 échec de test.
 
 Documentation officielle : https://dev.epicgames.com/documentation/unreal-engine/review-test-results-in-unreal-engine
+
+
+## Validation RHI ciblée — studio d'examen
+
+Les commits modifiant les sources du studio, ses tests, le composant VFX commun ou WBP_ItemExamination déclenchent, après Editor + Shipping + Grimrock, un second passage du harness existant avec `-SkipBuild -UseRHI`. Le filtre est une liste fixe de trois tests (`ParityEvidence`, `StudioEffectsGPU`, `StudioLightingGPU`) ; aucune commande externe n'est interprétée. L'agent publie `UE5.5.4/InspectionGPU` sur le SHA exact, avec vérification du succès des trois tests, du HEAD et de la propreté du worktree. `LocalAuto` ne devient success pour ces commits qu'après ce passage. Captures et journaux restent privés dans le UserDir isolé ; seuls les noms autorisés des tests et diagnostics filtrés remontent. Le lancement RHI peut solliciter le GPU et ouvrir le viewport de test. PIEEvidence, qui dépend encore d'un scénario de démarrage/fixture de sauvegarde, n'est pas exécuté automatiquement. Aucun changement du Planificateur, des sauvegardes utilisateur ou des paramètres moteur. Le cook et la recette Shipping restent distincts.
