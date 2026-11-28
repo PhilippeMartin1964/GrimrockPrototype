@@ -5,6 +5,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Engine/TextureCube.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
 #include "Engine/Engine.h"
@@ -566,9 +568,45 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 				Pixels.Last() == FColor::Black);
 	};
 
-	const double Deadline = FPlatformTime::Seconds() + 60.0;
+	const auto HasAllTextureMips = [](UStaticMeshComponent* Component)
+	{
+		if (!Component) return false;
+		TArray<UTexture*> Textures;
+		Component->GetUsedTextures(Textures, EMaterialQualityLevel::Num);
+		int32 TextureCount = 0;
+		for (const UTexture* Texture : Textures)
+		{
+			const UTexture2D* Texture2D = Cast<UTexture2D>(Texture);
+			if (!Texture2D) continue;
+			++TextureCount;
+			if (Texture2D->GetNumMips() <= 0 || Texture2D->GetNumResidentMips() < Texture2D->GetNumMips())
+			{
+				return false;
+			}
+		}
+		return TextureCount > 0;
+	};
+	const auto CheckResidentMips = [this](const TCHAR* Label, UStaticMeshComponent* Component)
+	{
+		TArray<UTexture*> Textures;
+		Component->GetUsedTextures(Textures, EMaterialQualityLevel::Num);
+		int32 TextureCount = 0;
+		for (const UTexture* Texture : Textures)
+		{
+			const UTexture2D* Texture2D = Cast<UTexture2D>(Texture);
+			if (!Texture2D) continue;
+			++TextureCount;
+			AddInfo(FString::Printf(TEXT("%s %s mips=%d/%d"), Label, *Texture2D->GetName(),
+				Texture2D->GetNumResidentMips(), Texture2D->GetNumMips()));
+			TestTrue(FString::Printf(TEXT("%s texture has all cooked mips resident: %s"), Label, *Texture2D->GetName()),
+				Texture2D->GetNumMips() > 0 && Texture2D->GetNumResidentMips() >= Texture2D->GetNumMips());
+		}
+		TestTrue(FString::Printf(TEXT("%s exposes 2D texture maps"), Label), TextureCount > 0);
+	};
+
+	const double Deadline = FPlatformTime::Seconds() + 90.0;
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
-		[this, Host, Preview, CheckImage, Deadline, Pose = 0]() mutable
+		[this, Host, Preview, CheckImage, HasAllTextureMips, CheckResidentMips, Deadline, Pose = 0]() mutable
 		{
 			const double PreviousTime = Preview->GetPreviewWorld()->GetTimeSeconds();
 			const bool bDetail = Pose == 5;
@@ -586,6 +624,22 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 			if (!TestTrue(TEXT("Studio ready after async asset preparation"), Result == EGridItemCaptureResult::Ready))
 			{
 				return true;
+			}
+			if (Pose == 0)
+			{
+				UStaticMeshComponent* Mesh = Preview->GetPreviewActor()->GetPreviewMesh();
+				UStaticMeshComponent* Ornament = Preview->GetPreviewActor()->GetPreviewOrnament();
+				if (!HasAllTextureMips(Mesh) || (Ornament->GetStaticMesh() && !HasAllTextureMips(Ornament)))
+				{
+					if (FPlatformTime::Seconds() >= Deadline)
+					{
+						AddError(TEXT("Sword texture mips did not become fully resident within 90 seconds"));
+						return true;
+					}
+					return false;
+				}
+				CheckResidentMips(TEXT("Sword"), Mesh);
+				if (Ornament->GetStaticMesh()) CheckResidentMips(TEXT("Sword ornament"), Ornament);
 			}
 			const double Time = Preview->GetPreviewWorld()->GetTimeSeconds();
 			TestTrue(TEXT("Studio time advances with no pointer input"), Time > PreviousTime);
@@ -651,13 +705,13 @@ bool FGridItemStudioEffectsGPUTest::RunTest(const FString&)
 		return false;
 	}
 
-	const double Deadline = FPlatformTime::Seconds() + 45.0;
+	const double Deadline = FPlatformTime::Seconds() + 90.0;
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
 		[this, Fixture, Host, Preview, Deadline, Index = 0, SampleAge = 0.0f, SampleHash = TOptional<uint32>()]() mutable
 		{
 			if (FPlatformTime::Seconds() >= Deadline)
 			{
-				AddError(TEXT("The authored effect did not advance to the next sample"));
+				AddError(TEXT("The authored effect or its full texture mip chain did not become ready"));
 				return true;
 			}
 			if (!Preview->GetOrbit().bReady)
@@ -676,6 +730,21 @@ bool FGridItemStudioEffectsGPUTest::RunTest(const FString&)
 			{
 				return false;
 			}
+			UStaticMeshComponent* PreviewMesh = Preview->GetPreviewActor()->GetPreviewMesh();
+			TArray<UTexture*> ItemTextures;
+			PreviewMesh->GetUsedTextures(ItemTextures, EMaterialQualityLevel::Num);
+			int32 Texture2DCount = 0;
+			bool bAllMipsResident = true;
+			for (const UTexture* Texture : ItemTextures)
+			{
+				if (const UTexture2D* Texture2D = Cast<UTexture2D>(Texture))
+				{
+					++Texture2DCount;
+					bAllMipsResident &= Texture2D->GetNumMips() > 0 &&
+						Texture2D->GetNumResidentMips() >= Texture2D->GetNumMips();
+				}
+			}
+			if (Texture2DCount == 0 || !bAllMipsResident) return false;
 			const UNiagaraComponent* Effect = Preview->GetPreviewActor()->GetPreviewEffects()->GetEffectComponent(0);
 			if (!TestNotNull(TEXT("Authored Niagara component"), Effect))
 			{

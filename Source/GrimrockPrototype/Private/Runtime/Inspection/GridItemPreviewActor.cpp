@@ -71,11 +71,9 @@ EGridItemPreviewResult AGridItemPreviewActor::ApplyPreview(const FGridItemInspec
 	}
 	if (World->WorldType == EWorldType::GamePreview)
 	{
-		// Component-local settings. Forced LODs do not replace a valid Nanite proxy.
+		// Component-local LOD selection; it does not replace a valid Nanite proxy.
 		MeshComponent->SetForcedLodModel(1);
-		MeshComponent->bForceMipStreaming = true;
 		OrnamentComponent->SetForcedLodModel(1);
-		OrnamentComponent->bForceMipStreaming = true;
 	}
 	FGridItemMeshPresentation::SetMesh(MeshComponent, Mesh, View.Item.WeaponFinish, FinishMaterials);
 	// Keep the authored scale/offset relative to the independent observation root.
@@ -84,6 +82,13 @@ EGridItemPreviewResult AGridItemPreviewActor::ApplyPreview(const FGridItemInspec
 	{
 		OrnamentComponent->SetStaticMesh(Ornament);
 		OrnamentComponent->SetRelativeTransform(View.Item.OrnamentTransform);
+	}
+	if (World->WorldType == EWorldType::GamePreview)
+	{
+		// Meshes and materials are assigned: force only their mips for this
+		// isolated examination session, not for the player's world.
+		MeshComponent->SetTextureForceResidentFlag(true);
+		OrnamentComponent->SetTextureForceResidentFlag(true);
 	}
 	EffectsComponent->SetItemLightState(View.bPhysicalInstance && View.bItemLightsEnabled);
 	EffectsComponent->ApplyConfig(View.Item.VisualEffects);
@@ -105,6 +110,7 @@ void AGridItemPreviewActor::ClearPreview()
 {
 	if (IsValid(OrnamentComponent.Get()))
 	{
+		OrnamentComponent->SetTextureForceResidentFlag(false);
 		OrnamentComponent->SetStaticMesh(nullptr);
 		OrnamentComponent->SetRelativeTransform(FTransform::Identity);
 	}
@@ -115,6 +121,7 @@ void AGridItemPreviewActor::ClearPreview()
 	}
 	if (IsValid(MeshComponent.Get()))
 	{
+		MeshComponent->SetTextureForceResidentFlag(false);
 		FGridItemMeshPresentation::SetMesh(MeshComponent, nullptr, FGridWeaponFinish(), FinishMaterials);
 		MeshComponent->SetRelativeTransform(FTransform::Identity);
 	}
