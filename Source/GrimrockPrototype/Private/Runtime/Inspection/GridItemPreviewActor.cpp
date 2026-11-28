@@ -69,6 +69,14 @@ EGridItemPreviewResult AGridItemPreviewActor::ApplyPreview(const FGridItemInspec
 			return EGridItemPreviewResult::MissingOrnament;
 		}
 	}
+	if (World->WorldType == EWorldType::GamePreview)
+	{
+		// Component-local settings. Forced LODs do not replace a valid Nanite proxy.
+		MeshComponent->SetForcedLodModel(1);
+		MeshComponent->bForceMipStreaming = true;
+		OrnamentComponent->SetForcedLodModel(1);
+		OrnamentComponent->bForceMipStreaming = true;
+	}
 	FGridItemMeshPresentation::SetMesh(MeshComponent, Mesh, View.Item.WeaponFinish, FinishMaterials);
 	// Keep the authored scale/offset relative to the independent observation root.
 	MeshComponent->SetRelativeTransform(View.Item.WorldVisualTransform);

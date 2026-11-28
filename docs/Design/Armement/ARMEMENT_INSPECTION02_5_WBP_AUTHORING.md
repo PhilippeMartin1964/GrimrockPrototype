@@ -128,3 +128,23 @@ Le monde `GamePreview` charge le HDR `DaylightAmbientCubemap` dans un Sky Light 
 Pour rejouer la vérification sur GPU, exécuter `Scripts/ValidateUE.ps1 -EngineRoot D:/UE_5.5 -AutomationFilter Game.UI.Items.Inspection.StudioLightingGPU -UseRHI`. Le test conserve les seuils de lisibilité de V3, attend la première image effective et vérifie l'ouverture, la rotation, le zoom, la face opposée et le déplacement.
 
 La recette DX12 du 28 novembre 2026 ouvre l'épée longue N1 depuis l'action d'inventaire dans `L_Dungeon` en PIE. Sur les pixels utiles, la moyenne du canal RVB maximal est de 89,12/255 dans la cible et de 89,64/255 dans le viewport après rééchantillonnage. Le noir mesuré est `(0, 0, 0)`. Les captures de l'examen, de la source et du zoom, ainsi que l'original du WBP, sont conservés localement dans `Saved/Automation/InspectionStudio/`. La propriété du WBP a été corrigée dans Unreal sur le fichier local. Ce WBP et l'affectation du pawn restent des changements locaux.
+
+### ARMEMENT-INSPECTION02.5B.6B — Parité de rendu et simulation
+
+La comparaison DX12 utilise le même objet physique résolu, la même orientation et la même distance normalisée dans les deux scènes. Les cinq meshes ont chacun un seul LOD, un MinLOD de 0 et un proxy raster sans Nanite. Les nombres ci-dessous sont ceux des ressources de LOD soumises aux deux moteurs de rendu, avant culling et clipping.
+
+| Objet | Triangles LOD0 | Sections | Effet d'inspection canonique |
+| --- | ---: | ---: | --- |
+| Épée longue N1 | 30 821 | 1 | — |
+| Égide sacrée N1 | 29 233 | 1 | — |
+| Orbe arcanique N1 | 30 250 | 1 | — |
+| Torche allumée | 988 | 1 | `NS_Flame_8_Torch`, quatre émetteurs CPU |
+| Potion de soin | 73 729 | 3 | `NS_LiquideSparkle`, émetteur GPU, verre et liquide |
+
+L'ancien cadrage étirait la texture carrée dans la zone rectangulaire du WBP. À cadrage égal, les comparaisons GPU montrent les mêmes silhouettes et ouvertures du modèle. Aucune disparition de triangles liée à un changement de LOD ou à Nanite n'a été reproduite sur ces cas. La capture produit désormais jusqu'à 2048 × 2048 pixels en carré. En UMG, elle suit le ratio de la surface du Designer et conserve le cadrage sur l'axe court, sans modifier le WBP. Les mipmaps de la cible, filtrées en trilinéaire, servent au rééchantillonnage Slate. Le mesh et l'ornement demandent le LOD0 disponible et les mips via leurs seules propriétés de composant. La sélection du proxy Nanite reste celle d'Unreal.
+
+Le ticker du widget alimente un seul tick du monde privé par frame et transmet le delta de l'application. Le monde est retiré du tick normal de `UGameEngine`, ce qui couvre le mode autonome et Shipping. La première image attend toujours la préparation des assets. Le `SceneCapture2D` conserve l'historique d'antialiasing, sans flou de mouvement, et la projection garde le plan proche à 0,1 cm. L'exposition est ajustée pour le rendu temporel. Le ciel HDR filtré et les deux directions du studio sont conservés. Le bloom est actif quand l'objet présente un effet. Les événements souris changent uniquement l'orbite. La fermeture retire le ticker, les composants, le monde et sa cible.
+
+Les Niagara Systems sont instanciés par `UGridItemVisualEffectsComponent`, avec son activation canonique et l'état réel de la torche. Le studio désactive la mise à l'échelle des effets sur ses propres Niagara Components, puisque son monde ne possède pas de joueur pour le culling à distance. Le warm-up reste celui de l'asset. Les deux systèmes mesurés ont un warm-up nul et passent de 0,15 à 0,65 s entre les prises fixes. Le catalogue ne définit aucun Niagara d'inspection au repos pour les bâtons ou les orbes.
+
+En PIE dans le même donjon et avec l'inventaire affiché, `stat unit` donne une médiane GPU de 7,39 ms avant ouverture, 10,12 ms pendant l'examen de la torche et 5,99 ms après fermeture, sur 72 échantillons par phase. Ces mesures incluent tout le viewport. La cible UMG mesurée est de 2048 × 1227. Le contexte du monde de prévisualisation disparaît à la fermeture. Les captures comparatives et temporelles sont sous `Saved/Automation/InspectionParity/`. Les tests `Game.UI.Items.Inspection.StudioLightingGPU` et `Game.UI.Items.Inspection.StudioEffectsGPU` s'exécutent avec `-UseRHI`.

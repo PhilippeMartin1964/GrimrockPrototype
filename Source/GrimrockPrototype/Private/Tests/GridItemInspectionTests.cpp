@@ -10,7 +10,10 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/Crc.h"
 #include "NiagaraComponent.h"
+#include "NiagaraSystemInstance.h"
+#include "NiagaraSystemInstanceController.h"
 #include "Runtime/GridItemActor.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
@@ -387,7 +390,8 @@ bool FGridItemRuntimePreviewTest::RunTest(const FString&)
 	TestTrue(TEXT("Preview explicitly opts out of global Lumen reflections"),
 		Studio.bOverride_ReflectionMethod && Studio.ReflectionMethod == EReflectionMethod::None);
 	TestFalse(TEXT("No continuous capture"), Capture->bCaptureEveryFrame);
-	TestFalse(TEXT("No temporal capture history"), Capture->bAlwaysPersistRenderingState);
+	TestTrue(TEXT("Temporal history for real-time antialiasing"), Capture->bAlwaysPersistRenderingState);
+	TestFalse(TEXT("Engine host will not tick the studio a second time"), Preview.GetPreviewWorld()->ShouldTick());
 	TestTrue(TEXT("Manual exposure without physical camera"),
 		Studio.bOverride_AutoExposureMethod && Studio.AutoExposureMethod == AEM_Manual && Studio.bOverride_AutoExposureApplyPhysicalCameraExposure &&
 			!Studio.AutoExposureApplyPhysicalCameraExposure);
@@ -531,6 +535,8 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 		{
 			return;
 		}
+		TestEqual(TEXT("Native square capture width"), Target->SizeX, FGridItemRuntimePreview::CaptureResolution);
+		TestEqual(TEXT("Native square capture height"), Target->SizeY, FGridItemRuntimePreview::CaptureResolution);
 		FTextureRenderTargetResource* Resource = Target->GameThread_GetRenderTargetResource();
 		TArray<FColor> Pixels;
 		if (!TestTrue(TEXT("GPU readback"), Resource && Resource->ReadPixels(Pixels) && Pixels.Num() == Target->SizeX * Target->SizeY))
@@ -551,8 +557,8 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 			MinAlpha = FMath::Min(MinAlpha, int32(Pixel.A));
 		}
 		AddInfo(FString::Printf(TEXT("%s: nonblack=%d bright=%d peak=%d"), Label, NonBlack, Bright, Peak));
-		TestTrue(TEXT("Visible geometry, not a black image"), NonBlack >= 1000);
-		TestTrue(TEXT("Significant lit surface, not a few isolated glints"), Bright >= FMath::Max(300, NonBlack / 5));
+		TestTrue(TEXT("Visible geometry, not a black image"), NonBlack >= 4000);
+		TestTrue(TEXT("Significant lit surface, not a few isolated glints"), Bright >= FMath::Max(1200, NonBlack / 5));
 		TestTrue(TEXT("Usable highlights"), Peak >= 100);
 		TestEqual(TEXT("Opaque capture for UMG"), MinAlpha, 255);
 		TestTrue(TEXT("Black corners"),
@@ -564,7 +570,11 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
 		[this, Host, Preview, CheckImage, Deadline, Pose = 0]() mutable
 		{
-			const EGridItemCaptureResult Result = Preview->Capture();
+			const double PreviousTime = Preview->GetPreviewWorld()->GetTimeSeconds();
+			const bool bDetail = Pose == 5;
+			const FIntPoint Size = bDetail ? FIntPoint(FGridItemRuntimePreview::CaptureResolution, 1200) :
+				FIntPoint(FGridItemRuntimePreview::CaptureResolution);
+			const EGridItemCaptureResult Result = Preview->RenderFrame(1.0f / 60.0f, Size);
 			if (Result == EGridItemCaptureResult::WaitingForAssets && FPlatformTime::Seconds() < Deadline)
 			{
 				if (Pose == 0)
@@ -575,6 +585,27 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 			}
 			if (!TestTrue(TEXT("Studio ready after async asset preparation"), Result == EGridItemCaptureResult::Ready))
 			{
+				return true;
+			}
+			const double Time = Preview->GetPreviewWorld()->GetTimeSeconds();
+			TestTrue(TEXT("Studio time advances with no pointer input"), Time > PreviousTime);
+			Preview->RenderFrame(1.0f / 60.0f);
+			TestEqual(TEXT("One preview tick per engine frame"), Preview->GetPreviewWorld()->GetTimeSeconds(), Time);
+			if (bDetail)
+			{
+				UTextureRenderTarget2D* Detail = Preview->GetRenderTarget();
+				TArray<FColor> Pixels;
+				TestTrue(TEXT("Extreme zoom enters the optical range"), Preview->GetOrbit().ViewFov() <= 3.0);
+				if (TestTrue(TEXT("Rectangular detail still captures"),
+						Detail && Detail->SizeX == Size.X && Detail->SizeY == Size.Y &&
+							Detail->GameThread_GetRenderTargetResource()->ReadPixels(Pixels) && !Pixels.IsEmpty()))
+				{
+					TestTrue(TEXT("Near clip preserves the centre of the blade"),
+						Pixels[Size.X * (Size.Y / 2) + Size.X / 2] != FColor::Black);
+				}
+				Preview->Close();
+				TestNull(TEXT("Closed preview releases its render target"), Preview->GetRenderTarget());
+				TestTrue(TEXT("Closed preview does not tick or capture"), Preview->RenderFrame(1.0f / 60.0f) == EGridItemCaptureResult::Unavailable);
 				return true;
 			}
 			const TCHAR* Poses[] = { TEXT("Initial"), TEXT("Rotated"), TEXT("Zoom"), TEXT("Opposite"), TEXT("Panned") };
@@ -595,12 +626,87 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 					Preview->Pan(FVector2D(100.0, 35.0), 1024.0);
 					break;
 				default:
-					Preview->Close();
-					return true;
+					Preview->Frame(FRotator(0.0, 90.0, 0.0));
+					Preview->Zoom(20.0);
+					Preview->Zoom(20.0);
+					break;
 			}
 			return false;
 		}));
 	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridItemStudioEffectsGPUTest, "Game.UI.Items.Inspection.StudioEffectsGPU",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter | EAutomationTestFlags::NonNullRHI)
+
+bool FGridItemStudioEffectsGPUTest::RunTest(const FString&)
+{
+	const auto Fixture = MakeShared<FGridCanonicalRegistryFixture>();
+	const auto Host = MakeShared<FInspectionTestWorld>(EWorldType::Game);
+	const auto Preview = MakeShared<FGridItemRuntimePreview>();
+	if (!TestTrue(TEXT("Production registry and studio"), Fixture->bReady && Preview->Open(Host->World)))
+	{
+		return false;
+	}
+
+	const double Deadline = FPlatformTime::Seconds() + 45.0;
+	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+		[this, Fixture, Host, Preview, Deadline, Index = 0, SampleAge = 0.0f, SampleHash = TOptional<uint32>()]() mutable
+		{
+			if (FPlatformTime::Seconds() >= Deadline)
+			{
+				AddError(TEXT("The authored effect did not advance to the next sample"));
+				return true;
+			}
+			if (!Preview->GetOrbit().bReady)
+			{
+				FGridItemInstance Item = MakePhysicalItem(Index == 0 ? TEXT("Item_Torch") : TEXT("Item_Potion_Healing_01"), 0);
+				Item.bLightsEnabled = Index == 0;
+				FGridItemInspectionView View;
+				if (!TestTrue(TEXT("Present a canonical animated item"),
+						FGridItemInspectionReadModel::ResolvePhysical(Fixture->Registry.Get(), Item, View) &&
+							Preview->Present(View) == EGridItemPreviewResult::Ready))
+				{
+					return true;
+				}
+			}
+			if (Preview->RenderFrame(1.0f / 60.0f, FIntPoint(1024)) != EGridItemCaptureResult::Ready)
+			{
+				return false;
+			}
+			const UNiagaraComponent* Effect = Preview->GetPreviewActor()->GetPreviewEffects()->GetEffectComponent(0);
+			if (!TestNotNull(TEXT("Authored Niagara component"), Effect))
+			{
+				return true;
+			}
+			const auto Controller = Effect->GetSystemInstanceController();
+			const FNiagaraSystemInstance* Instance = Controller ? Controller->GetSystemInstance_Unsafe() : nullptr;
+			if (!Instance || !Effect->IsActive() || Instance->GetAge() < SampleAge + 0.5f)
+			{
+				return false;
+			}
+			UTextureRenderTarget2D* Target = Preview->GetRenderTarget();
+			TArray<FColor> Pixels;
+			if (!TestTrue(TEXT("Read animated GPU frame"), Target && Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels) && !Pixels.IsEmpty()))
+			{
+				return true;
+			}
+			const uint32 Hash = FCrc::MemCrc32(Pixels.GetData(), Pixels.Num() * sizeof(FColor));
+			if (!SampleHash.IsSet())
+			{
+				SampleHash = Hash;
+				SampleAge = Instance->GetAge();
+				return false;
+			}
+			TestTrue(TEXT("Successive images differ without orbit input"), Hash != SampleHash.GetValue());
+			const TWeakObjectPtr<const UNiagaraComponent> Previous(Effect);
+			Preview->Clear();
+			TestTrue(TEXT("Removed effect is no longer registered"), !Previous.IsValid() || !Previous->IsRegistered());
+			SampleAge = 0.0f;
+			SampleHash.Reset();
+			return ++Index == 2;
+		}));
+	return true;
 }
 
 #endif

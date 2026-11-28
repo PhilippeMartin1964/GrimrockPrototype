@@ -34,7 +34,8 @@ public:
 	void Close();
 	EGridItemPreviewResult Present(const FGridItemInspectionView& View);
 	void Clear();
-	EGridItemCaptureResult Capture();
+	static constexpr int32 CaptureResolution = 2048;
+	EGridItemCaptureResult RenderFrame(float DeltaSeconds, FIntPoint ImageSize = FIntPoint(CaptureResolution));
 	void Drag(const FVector2D& Delta);
 	void Zoom(double WheelDelta);
 	void Pan(const FVector2D& Delta, double ProjectionAxisPixels);
@@ -58,5 +59,6 @@ private:
 	TWeakObjectPtr<USceneCaptureComponent2D> Camera;
 	TWeakObjectPtr<UDirectionalLightComponent> FillLight;
 	FGridItemInspectionOrbit Orbit;
+	uint64 LastRenderedFrame = MAX_uint64;
 	bool bCaptureRequested = false;
 };

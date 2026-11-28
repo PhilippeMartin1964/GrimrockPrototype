@@ -11,7 +11,6 @@
 #include "Input/Events.h"
 #include "Input/Reply.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
-#include "TimerManager.h"
 #include "UI/GridItemTooltipWidget.h"
 #include "UI/GridItemTooltipWeaponLineWidget.h"
 #include "UI/GridWeaponTooltipProjection.h"
@@ -288,11 +287,16 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	Image_FallbackIcon->SetBrushFromTexture(View.Item.ItemIcon.LoadSynchronous(), false);
 	PresentationWorld = GetWorld();
 	bPresented = true;
-	if (View.HasMeshReference() && Preview.Open(PresentationWorld.Get()))
+	if (View.HasMeshReference() && Preview.Open(PresentationWorld.Get()) && Preview.Present(View) == EGridItemPreviewResult::Ready)
 	{
-		Preview.Present(View);
+		UpdatePreviewPresentation(EGridItemCaptureResult::WaitingForAssets);
+		PreviewTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UGridItemExaminationWidget::TickPreview));
 	}
-	RefreshCapture();
+	else
+	{
+		Preview.Close();
+		UpdatePreviewPresentation(EGridItemCaptureResult::Unavailable);
+	}
 	return true;
 }
 
@@ -300,10 +304,12 @@ void UGridItemExaminationWidget::ClearExamination()
 {
 	bPresented = false;
 	DragButton = FKey();
-	if (UWorld* World = PresentationWorld.Get())
+	if (PreviewTicker.IsValid())
 	{
-		World->GetTimerManager().ClearTimer(CaptureRetryHandle);
+		FTSTicker::RemoveTicker(PreviewTicker);
+		PreviewTicker.Reset();
 	}
+	PreviewResult = EGridItemCaptureResult::Unavailable;
 	PresentationWorld.Reset();
 	if (Image_RenderTarget) Image_RenderTarget->SetBrushResourceObject(nullptr);
 	if (Image_FallbackIcon) Image_FallbackIcon->SetBrushResourceObject(nullptr);
@@ -337,19 +343,30 @@ void UGridItemExaminationWidget::RequestClose()
 	OnCloseRequested.Broadcast();
 }
 
-void UGridItemExaminationWidget::RefreshCapture()
+bool UGridItemExaminationWidget::TickPreview(float DeltaSeconds)
 {
-	const EGridItemCaptureResult Result = Preview.Capture();
-	UTextureRenderTarget2D* Target = Result == EGridItemCaptureResult::Ready ? Preview.GetRenderTarget() : nullptr;
-	if (UWorld* World = PresentationWorld.Get())
+	const FVector2D Area = Image_RenderTarget->GetCachedGeometry().GetAbsoluteSize();
+	constexpr int32 Resolution = FGridItemRuntimePreview::CaptureResolution;
+	FIntPoint Size(Resolution, Resolution);
+	if (Area.X > 0.0 && Area.Y > 0.0)
 	{
-		FTimerManager& Timers = World->GetTimerManager();
-		Timers.ClearTimer(CaptureRetryHandle);
-		if (Result == EGridItemCaptureResult::WaitingForAssets)
-		{
-			CaptureRetryHandle = Timers.SetTimerForNextTick(this, &UGridItemExaminationWidget::RefreshCapture);
-		}
+		// The Designer owns the display area. Render with its aspect so the
+		// sampled image keeps the object's proportions in rectangular panels.
+		const FVector2D Pixels = Area * (Resolution / FMath::Max(Area.X, Area.Y));
+		Size = FIntPoint(FMath::RoundToInt(Pixels.X), FMath::RoundToInt(Pixels.Y));
 	}
+	const EGridItemCaptureResult Result = Preview.RenderFrame(DeltaSeconds, Size);
+	if (Result != PreviewResult)
+	{
+		UpdatePreviewPresentation(Result);
+	}
+	return Result != EGridItemCaptureResult::Unavailable;
+}
+
+void UGridItemExaminationWidget::UpdatePreviewPresentation(EGridItemCaptureResult Result)
+{
+	PreviewResult = Result;
+	UTextureRenderTarget2D* Target = Result == EGridItemCaptureResult::Ready ? Preview.GetRenderTarget() : nullptr;
 	Image_RenderTarget->SetBrushResourceObject(Target);
 	SetShown(Image_RenderTarget, Target != nullptr);
 	SetShown(Image_FallbackIcon, !Target && Image_FallbackIcon->GetBrush().GetResourceObject() != nullptr);
@@ -362,22 +379,22 @@ void UGridItemExaminationWidget::RefreshCapture()
 
 void UGridItemExaminationWidget::FrameFront()
 {
-	if (bPresented) { Preview.Frame(FRotator::ZeroRotator); RefreshCapture(); }
+	if (bPresented) { Preview.Frame(FRotator::ZeroRotator); }
 }
 
 void UGridItemExaminationWidget::FrameProfile()
 {
-	if (bPresented) { Preview.Frame(FRotator(0.0, 90.0, 0.0)); RefreshCapture(); }
+	if (bPresented) { Preview.Frame(FRotator(0.0, 90.0, 0.0)); }
 }
 
 void UGridItemExaminationWidget::FrameBack()
 {
-	if (bPresented) { Preview.Frame(FRotator(0.0, 180.0, 0.0)); RefreshCapture(); }
+	if (bPresented) { Preview.Frame(FRotator(0.0, 180.0, 0.0)); }
 }
 
 void UGridItemExaminationWidget::FrameReset()
 {
-	if (bPresented) { Preview.Frame(); RefreshCapture(); }
+	if (bPresented) { Preview.Frame(); }
 }
 
 bool UGridItemExaminationWidget::IsOverPreview(const FVector2D& ScreenPosition) const
@@ -442,9 +459,8 @@ FReply UGridItemExaminationWidget::NativeOnMouseMove(const FGeometry& Geometry, 
 		else
 		{
 			const FVector2D Size = Surface.GetLocalSize();
-			Preview.Pan(Delta, FMath::Max(Size.X, Size.Y));
+			Preview.Pan(Delta, FMath::Min(Size.X, Size.Y));
 		}
-		RefreshCapture();
 		return FReply::Handled();
 	}
 	return Super::NativeOnMouseMove(Geometry, Event);
@@ -455,7 +471,6 @@ FReply UGridItemExaminationWidget::NativeOnMouseWheel(const FGeometry& Geometry,
 	if (IsOverPreview(Event.GetScreenSpacePosition()))
 	{
 		Preview.Zoom(Event.GetWheelDelta());
-		RefreshCapture();
 		return FReply::Handled();
 	}
 	return Super::NativeOnMouseWheel(Geometry, Event);

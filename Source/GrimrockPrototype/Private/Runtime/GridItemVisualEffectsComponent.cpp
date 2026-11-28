@@ -3,6 +3,7 @@
 #include "GameFramework/Actor.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "Engine/World.h"
 
 UGridItemVisualEffectsComponent::UGridItemVisualEffectsComponent()
 {
@@ -95,6 +96,11 @@ void UGridItemVisualEffectsComponent::RefreshEffects()
             Niagara = NewObject<UNiagaraComponent>(Owner, NAME_None, RF_Transient);
             Niagara->SetAutoActivate(false);
             Niagara->SetAutoDestroy(false);
+            if (Owner->GetWorld() && Owner->GetWorld()->WorldType == EWorldType::GamePreview)
+            {
+                // The isolated capture has no player viewpoint for distance culling.
+                Niagara->SetAllowScalability(false);
+            }
             Niagara->SetupAttachment(this);
             Niagara->SetAsset(System);
             Niagara->SetRelativeTransform(Effect.RelativeTransform);

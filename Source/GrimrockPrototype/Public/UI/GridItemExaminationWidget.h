@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Containers/Ticker.h"
 #include "InputCoreTypes.h"
 #include "Runtime/Inspection/GridItemRuntimePreview.h"
 #include "UI/GridInventoryUiTypes.h"
@@ -105,13 +106,15 @@ private:
 	UFUNCTION()
 	void FrameReset();
 
-	void RefreshCapture();
+	bool TickPreview(float DeltaSeconds);
+	void UpdatePreviewPresentation(EGridItemCaptureResult Result);
 	bool IsOverPreview(const FVector2D& ScreenPosition) const;
 	void HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources);
 	FGridItemRuntimePreview Preview;
 	TWeakObjectPtr<UWorld> PresentationWorld;
 	FDelegateHandle WorldCleanupHandle;
-	FTimerHandle CaptureRetryHandle;
+	FTSTicker::FDelegateHandle PreviewTicker;
 	FKey DragButton;
+	EGridItemCaptureResult PreviewResult = EGridItemCaptureResult::Unavailable;
 	bool bPresented = false;
 };

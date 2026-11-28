@@ -12,6 +12,7 @@
 #include "Misc/App.h"
 #include "PreviewScene.h"
 #include "Runtime/Inspection/GridItemPreviewActor.h"
+#include "Runtime/GridItemVisualEffectsComponent.h"
 
 namespace
 {
@@ -84,6 +85,9 @@ bool FGridItemRuntimePreview::Open(UWorld* PlayerWorld)
 		return false;
 	}
 	OwnerWorld = PlayerWorld;
+	// UGameEngine ticks registered worlds in standalone and Shipping.
+	// The studio owns this world's tick in every host.
+	PreviewWorld->SetShouldTick(false);
 
 	FActorSpawnParameters Params;
 	Params.ObjectFlags = RF_Transient;
@@ -111,10 +115,12 @@ bool FGridItemRuntimePreview::Open(UWorld* PlayerWorld)
 	CaptureComponent->SetMobility(EComponentMobility::Movable);
 	CaptureComponent->bCaptureEveryFrame = false;
 	CaptureComponent->bCaptureOnMovement = false;
+	CaptureComponent->bAlwaysPersistRenderingState = true;
 	CaptureComponent->bOverride_CustomNearClippingPlane = true;
 	CaptureComponent->CustomNearClippingPlane = FGridItemInspectionOrbit::NearClipCm;
 	CaptureComponent->CaptureSource = SCS_FinalToneCurveHDR;
-	CaptureComponent->ShowFlags.SetTemporalAA(false);
+	CaptureComponent->ShowFlags.SetMotionBlur(false);
+	CaptureComponent->ProfilingEventName = TEXT("ItemExamination");
 	FPostProcessSettings& StudioSettings = CaptureComponent->PostProcessSettings;
 	StudioSettings.bOverride_DynamicGlobalIlluminationMethod = true;
 	StudioSettings.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None;
@@ -131,7 +137,7 @@ bool FGridItemRuntimePreview::Open(UWorld* PlayerWorld)
 	StudioSettings.bOverride_AutoExposureMethod = true;
 	StudioSettings.AutoExposureMethod = AEM_Manual;
 	StudioSettings.bOverride_AutoExposureBias = true;
-	StudioSettings.AutoExposureBias = 1.0f;
+	StudioSettings.AutoExposureBias = -0.75f;
 	StudioSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
 	StudioSettings.AutoExposureApplyPhysicalCameraExposure = false;
 	Scene->AddComponent(CaptureComponent, FTransform::Identity, false);
@@ -159,6 +165,7 @@ void FGridItemRuntimePreview::Close()
 	FillLight.Reset();
 	OwnerWorld.Reset();
 	Scene.Reset();
+	LastRenderedFrame = MAX_uint64;
 }
 
 bool FGridItemRuntimePreview::IsOpen() const
@@ -186,6 +193,15 @@ EGridItemPreviewResult FGridItemRuntimePreview::Present(const FGridItemInspectio
 	const EGridItemPreviewResult Result = Actor->ApplyPreview(View);
 	if (Result == EGridItemPreviewResult::Ready)
 	{
+		const UGridItemVisualEffectsComponent* Effects = Actor->GetPreviewEffects();
+		for (int32 Index = 0; Index < Effects->GetConfiguredEffectCount(); ++Index)
+		{
+			if (Effects->GetEffectComponent(Index))
+			{
+				Camera->PostProcessSettings.BloomIntensity = 0.675f;
+				break;
+			}
+		}
 		Frame();
 	}
 	return Result;
@@ -194,6 +210,10 @@ EGridItemPreviewResult FGridItemRuntimePreview::Present(const FGridItemInspectio
 void FGridItemRuntimePreview::Clear()
 {
 	bCaptureRequested = false;
+	if (Camera.IsValid())
+	{
+		Camera->PostProcessSettings.BloomIntensity = 0.0f;
+	}
 	Orbit.Clear();
 	if (AGridItemPreviewActor* PreviewActor = Actor.Get())
 	{
@@ -203,11 +223,9 @@ void FGridItemRuntimePreview::Clear()
 
 void FGridItemRuntimePreview::UpdateCamera()
 {
-	bCaptureRequested = false;
 	if (IsOpen() && Orbit.bReady)
 	{
 		Camera->SetWorldLocationAndRotation(Orbit.CameraLocation(), Orbit.ViewRotation());
-		Camera->FOVAngle = static_cast<float>(Orbit.ViewFov());
 		// Keep the two soft sources in the camera's hemisphere as it orbits.
 		const FQuat View = Orbit.Orientation;
 		Scene->DirectionalLight->SetWorldRotation((View * FRotator(-30.0, 35.0, 0.0).Quaternion()).Rotator());
@@ -215,11 +233,15 @@ void FGridItemRuntimePreview::UpdateCamera()
 	}
 }
 
-EGridItemCaptureResult FGridItemRuntimePreview::Capture()
+EGridItemCaptureResult FGridItemRuntimePreview::RenderFrame(float DeltaSeconds, FIntPoint ImageSize)
 {
 	if (!IsOpen() || !Orbit.bReady || !FApp::CanEverRender())
 	{
 		return EGridItemCaptureResult::Unavailable;
+	}
+	if (LastRenderedFrame == GFrameCounter)
+	{
+		return bCaptureRequested ? EGridItemCaptureResult::Ready : EGridItemCaptureResult::WaitingForAssets;
 	}
 	USkyLightComponent* SkyLight = Scene->SkyLight;
 	if (SkyLight->Cubemap && !SkyLight->GetProcessedSkyTexture())
@@ -233,11 +255,17 @@ EGridItemCaptureResult FGridItemRuntimePreview::Capture()
 		// This preview world has no editor viewport to process its HDR environment.
 		Scene->UpdateCaptureContents();
 	}
-	if (IsPreparingRenderAssets(*Actor->GetPreviewMesh()) || IsPreparingRenderAssets(*Actor->GetPreviewOrnament()))
+	const bool bFirstFrame = !bCaptureRequested;
+	if (bFirstFrame && (IsPreparingRenderAssets(*Actor->GetPreviewMesh()) || IsPreparingRenderAssets(*Actor->GetPreviewOrnament())))
 	{
 		return EGridItemCaptureResult::WaitingForAssets;
 	}
 	USceneCaptureComponent2D* CaptureComponent = Camera.Get();
+	const FIntPoint Size(FMath::Clamp(ImageSize.X, 1, CaptureResolution), FMath::Clamp(ImageSize.Y, 1, CaptureResolution));
+	const double Aspect = static_cast<double>(FMath::Max(Size.X, Size.Y)) / FMath::Min(Size.X, Size.Y);
+	// SceneCapture's FOV describes its longer axis. Preserve framing on the short axis.
+	CaptureComponent->FOVAngle = static_cast<float>(FMath::RadiansToDegrees(2.0 *
+		FMath::Atan(FMath::Tan(FMath::DegreesToRadians(Orbit.ViewFov() * 0.5)) * Aspect)));
 	if (!CaptureComponent->TextureTarget)
 	{
 		UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(CaptureComponent, NAME_None, RF_Transient);
@@ -246,10 +274,20 @@ EGridItemCaptureResult FGridItemRuntimePreview::Capture()
 		// Do not force a linear 8-bit surface or apply a second display gamma.
 		Target->RenderTargetFormat = RTF_RGBA8_SRGB;
 		Target->bForceLinearGamma = false;
-		Target->InitAutoFormat(1024, 1024);
+		Target->bAutoGenerateMips = true;
+		Target->Filter = TF_Trilinear;
+		Target->MipsSamplerFilter = TF_Trilinear;
+		Target->InitAutoFormat(Size.X, Size.Y);
 		Target->UpdateResourceImmediate(true);
 		CaptureComponent->TextureTarget = Target;
 	}
+	else if (CaptureComponent->TextureTarget->SizeX != Size.X || CaptureComponent->TextureTarget->SizeY != Size.Y)
+	{
+		CaptureComponent->TextureTarget->ResizeTarget(Size.X, Size.Y);
+		CaptureComponent->bCameraCutThisFrame = true;
+	}
+	LastRenderedFrame = GFrameCounter;
+	GetPreviewWorld()->Tick(LEVELTICK_All, DeltaSeconds);
 	CaptureComponent->CaptureScene();
 	bCaptureRequested = true;
 	return EGridItemCaptureResult::Ready;
@@ -257,7 +295,7 @@ EGridItemCaptureResult FGridItemRuntimePreview::Capture()
 
 UTextureRenderTarget2D* FGridItemRuntimePreview::GetRenderTarget() const
 {
-	// Never expose the previous item's image after an invalid selection or camera change.
+	// Do not display a texture left over from another item while loading.
 	return IsOpen() && Orbit.bReady && bCaptureRequested ? Camera->TextureTarget.Get() : nullptr;
 }
 
@@ -287,6 +325,7 @@ void FGridItemRuntimePreview::Frame(TOptional<FRotator> Rotation)
 		// Favour the broader side of a thin item in the opening three-quarter view.
 		const FRotator DefaultRotation(-12.0, Bounds.BoxExtent.X > Bounds.BoxExtent.Y ? 65.0 : 25.0, 0.0);
 		Orbit.SetBounds(Bounds, true, Rotation.Get(DefaultRotation), 1.85);
+		Camera->bCameraCutThisFrame = true;
 		UpdateCamera();
 	}
 }
