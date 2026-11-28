@@ -172,3 +172,8 @@ Le test Game.UI.Items.Inspection.PIEEvidence est exécuté par une quatrième ga
 ### Correctif de compilation de la recette PIE
 
 Le commit `f7c64ec8` échoue en compilation Editor (issue #247, C2672, ligne 275 de `GridInspectionParityEvidence.cpp`). L'assertion `TestNotNull` reçoit désormais le pointeur natif via `PartyInventoryComponent.Get()` plutôt que le `TObjectPtr`. Aucun changement de comportement, de seuil, d'asset ou de sauvegarde. La validation Windows du correctif et les deux portes RHI restent obligatoires.
+
+
+### ARMEMENT-INSPECTION02.5B.8A — cook Shipping
+
+Les quatre statuts de `9da08eca` (SilentTask, LocalAuto, InspectionGPU et InspectionPIE) sont success. Le lot ajoute au script de packaging le contrôle de 18 ressources de recette dans le cook Windows, puis le passage ciblé InspectionCook dans l'agent. Le jeu packagé n'est pas lancé par ce contrôle : la recette runtime, la comparaison visuelle et la localisation fr/en restent distinctes. Aucun asset de production ni réglage moteur modifié. Les chemins vérifiés correspondent aux ressources versionnées du dépôt.

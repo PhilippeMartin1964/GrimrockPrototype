@@ -439,3 +439,8 @@ D’autres documents citent des scripts ponctuels d’audit ou de réparation, p
 À chaque ajout, suppression ou modification d’un script, mettre à jour son statut, ses paramètres et valeurs par défaut, ses prérequis, ses effets sur les fichiers, ses critères de succès, ses exemples et les index. Vérifier aussi que les commandlets et filtres cités existent toujours. Ne pas annoncer une validation UE, un packaging ou une migration uniquement sur la base d’une lecture du code.
 
 **Vérification de cette documentation :** comparaison statique avec les scripts inspectés lors de l'audit initial et recherche de leurs dépendances dans la révision auditée. Aucune exécution PowerShell/UE5.5.4, compilation, migration ou génération de package n’a été effectuée pour cet audit documentaire.
+
+
+### Contrôle du cook Examiner
+
+Après BuildCookRun, ValidatePackage.ps1 vérifie également 18 ressources natives non vides dans Saved/Cooked/Windows/GrimrockPrototype/Content : le WBP d'examen, sa ligne dynamique, le Pawn, ST_UI, DA_ItemSystem, les cinq définitions de recette, les trois meshes d'armes, les trois textures PBR de l'épée longue et les deux Niagara Systems CPU/GPU. Ce contrôle porte sur la sortie du cook, pas sur les fichiers source. Il ne prouve pas à lui seul le chargement runtime depuis le conteneur. Le jeu n'est pas lancé.

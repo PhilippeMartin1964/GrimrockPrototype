@@ -292,6 +292,45 @@ if (-not $OilMasterFound -or -not $OilInstanceFound)
 Write-Host '[OK] Both oil decal resources present in cooked Windows content.'
 
 
+# ARMEMENT-INSPECTION02.5B.8A: verify the actual cooked output, not source assets.
+$CookedContentRoot = Join-Path $RepoRoot 'Saved\Cooked\Windows\GrimrockPrototype\Content'
+$InspectionCookAssets = @(
+    'GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemExamination.uasset',
+    'GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemTooltipNativeLine.uasset',
+    'GrimrockPrototype/Blueprints/Runtime/BP_GrimrockPartyPawn.uasset',
+    'Localization/StringTables/ST_UI.uasset',
+    'GrimrockPrototype/Core/DataAssets/Items/DA_ItemSystem.uasset',
+    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Weapon_LongSword_01.uasset',
+    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Weapon_HolyAegis_01.uasset',
+    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Weapon_ArcaneOrb_01.uasset',
+    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Item_Torch.uasset',
+    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Item_Potion_Healing_01.uasset',
+    'GrimrockPrototype/Meshes/Weapons/SM_Weapon_LongSword_01.uasset',
+    'GrimrockPrototype/Meshes/Weapons/SM_Weapon_HolyAegis_01.uasset',
+    'GrimrockPrototype/Meshes/Weapons/SM_Weapon_ArcaneOrb_01.uasset',
+    'GrimrockPrototype/Art/Textures/Final/Weapons/LongSword/T_LongSword_01_BC.uasset',
+    'GrimrockPrototype/Art/Textures/Final/Weapons/LongSword/T_LongSword_01_N.uasset',
+    'GrimrockPrototype/Art/Textures/Final/Weapons/LongSword/T_LongSword_01_ORM.uasset',
+    'GrimrockPrototype/Effects/Fire/Torch/NS_Flame_8_Torch.uasset',
+    'GrimrockPrototype/Effects/Alchimie/NS_LiquideSparkle.uasset'
+)
+Write-Host ''
+Write-Host '=== Examiner cooked asset validation ==='
+$MissingInspectionAssets = @()
+foreach ($RelativeAsset in $InspectionCookAssets)
+{
+    $CookedAsset = Join-Path $CookedContentRoot $RelativeAsset
+    $Found = (Test-Path -LiteralPath $CookedAsset -PathType Leaf) -and
+        ((Get-Item -LiteralPath $CookedAsset).Length -gt 0)
+    if (-not $Found) { $MissingInspectionAssets += $RelativeAsset }
+    Write-Host ('Inspection cook : ' + $(if ($Found) { 'OK ' } else { 'MISSING ' }) + $RelativeAsset)
+}
+if ($MissingInspectionAssets.Count -gt 0)
+{
+    throw 'INSPECTION_COOK_ASSETS_MISSING'
+}
+Write-Host '[OK] Examiner cooked assets: 18/18.'
+
 $ArchiveFiles = @(Get-ChildItem -LiteralPath $SessionArchivePath -Recurse -File)
 $ArchiveBytes = 0L
 foreach ($ArchiveFile in $ArchiveFiles)

@@ -70,6 +70,29 @@ function Get-PublicSafeDiagnostics {
         if (-not (Test-Path -LiteralPath $Log -PathType Leaf)) { continue }
         foreach ($RawLine in @(Get-Content -LiteralPath $Log -Tail 2500 -ErrorAction SilentlyContinue)) {
             $Line = [string]$RawLine
+            if ($Line -match '^Inspection cook : MISSING (?<asset>[A-Za-z0-9_/.]+\.uasset)$') {
+                $MissingAsset = $Matches['asset']
+                if ($MissingAsset -cin @(
+                    'GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemExamination.uasset',
+                    'GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemTooltipNativeLine.uasset',
+                    'GrimrockPrototype/Blueprints/Runtime/BP_GrimrockPartyPawn.uasset',
+                    'Localization/StringTables/ST_UI.uasset',
+                    'GrimrockPrototype/Core/DataAssets/Items/DA_ItemSystem.uasset',
+                    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Weapon_LongSword_01.uasset',
+                    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Weapon_HolyAegis_01.uasset',
+                    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Weapon_ArcaneOrb_01.uasset',
+                    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Item_Torch.uasset',
+                    'GrimrockPrototype/Core/DataAssets/Items/Definitions/DA_Item_Potion_Healing_01.uasset',
+                    'GrimrockPrototype/Meshes/Weapons/SM_Weapon_LongSword_01.uasset',
+                    'GrimrockPrototype/Meshes/Weapons/SM_Weapon_HolyAegis_01.uasset',
+                    'GrimrockPrototype/Meshes/Weapons/SM_Weapon_ArcaneOrb_01.uasset',
+                    'GrimrockPrototype/Art/Textures/Final/Weapons/LongSword/T_LongSword_01_BC.uasset',
+                    'GrimrockPrototype/Art/Textures/Final/Weapons/LongSword/T_LongSword_01_N.uasset',
+                    'GrimrockPrototype/Art/Textures/Final/Weapons/LongSword/T_LongSword_01_ORM.uasset',
+                    'GrimrockPrototype/Effects/Fire/Torch/NS_Flame_8_Torch.uasset',
+                    'GrimrockPrototype/Effects/Alchimie/NS_LiquideSparkle.uasset'
+                )) { $Safe.Add('Inspection cook absent : ' + $MissingAsset) }
+            }
             if ($Line -match '\bLNK(?:2019|2001)\b') {
                 foreach ($Symbol in @('UWidgetTree','UPanelWidget','UWidgetBlueprint','UWidget','UK2Node_Variable','UBlueprint','GetObjectsWithOuter','FProperty','FObjectPropertyBase','UEdGraphNode','UEdGraph')) {
                     if ($Line.Contains($Symbol)) {
@@ -609,6 +632,8 @@ try {
     $InspectionGpuCompleted = $false
     $InspectionPIEStarted = $false
     $InspectionPIECompleted = $false
+    $InspectionCookStarted = $false
+    $InspectionCookCompleted = $false
 
     try {
         Publish-CommitStatus -Sha $Sha -State 'pending' -Description "Validation Windows en cours : $PublicFilter"
@@ -810,10 +835,41 @@ try {
             Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionPIE' -Description 'PIE inventory Examine, rendu UMG et liberation du monde OK'
             $InspectionPIECompleted = $true
         }
+        # Run the expensive full package gate when its explicit contract changes.
+        if ($InspectionPaths -ccontains 'Scripts/ValidatePackage.ps1') {
+            $Phase = 'inspection_cook'
+            $InspectionCookStarted = $true
+            Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionCook' -Description 'BuildCookRun Shipping et ressources Examiner'
+            $PackagePath = Join-Path $WorktreePath 'Scripts\ValidatePackage.ps1'
+            $ArchiveRoot = Join-Path $WorktreePath ('Saved\Packaging\InspectionCook\' + $Sha)
+            $ReportRoot = Join-Path $RunDir 'InspectionCook'
+            New-Item -ItemType Directory -Path $ReportRoot -Force | Out-Null
+            $RunLog = Join-Path $ReportRoot 'InspectionCook.log'
+            $RunStderrLog = Join-Path $ReportRoot 'InspectionCook.stderr.log'
+            foreach ($Value in @($PackagePath, $EngineRoot, $ArchiveRoot)) {
+                if ($Value.Contains('"')) { throw 'Guillemet interdit dans les arguments packaging.' }
+            }
+            $PackageArguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $PackagePath +
+                '" -EngineRoot "' + $EngineRoot + '" -Configuration Shipping -ArchiveRoot "' + $ArchiveRoot + '"'
+            $PackageProcess = Start-Process -FilePath $PsExe -ArgumentList $PackageArguments -WorkingDirectory $WorktreePath -RedirectStandardOutput $RunLog -RedirectStandardError $RunStderrLog -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+            $ExitCode = $PackageProcess.ExitCode
+            if ($ExitCode -ne 0 -or -not (Select-String -LiteralPath $RunLog -SimpleMatch '[OK] Examiner cooked assets: 18/18.' -Quiet) -or
+                -not (Select-String -LiteralPath $RunLog -SimpleMatch '[OK] Cook / package validated.' -Quiet)) {
+                throw 'INSPECTION_COOK_VALIDATION_FAILED'
+            }
+            $CookHead = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'rev-parse', 'HEAD'))
+            $CookChanges = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'status', '--porcelain', '--untracked-files=all'))
+            if ($CookHead.Count -ne 1 -or $CookHead[0] -cne $Sha -or $CookChanges.Count -ne 0) {
+                throw 'Le worktree packaging a change pendant la validation.'
+            }
+            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionCook' -Description 'Shipping package OK, 18/18 ressources Examiner cuites (jeu non lance)'
+            $InspectionCookCompleted = $true
+        }
         $Phase = 'publication'
         $SuccessDescription = "Editor + Shipping + Automation OK ($PublicFilter)"
         if ($InspectionGpuCompleted) { $SuccessDescription += ' + InspectionGPU' }
         if ($InspectionPIECompleted) { $SuccessDescription += ' + InspectionPIE' }
+        if ($InspectionCookCompleted) { $SuccessDescription += ' + InspectionCook' }
         Publish-CommitStatus -Sha $Sha -State 'success' -Description $SuccessDescription
 
         $Result = 'success'
@@ -845,6 +901,12 @@ try {
                 Publish-CommitStatus -Sha $Sha -State 'failure' -Context 'UE5.5.4/InspectionPIE' -Description ('Echec PIE RHI : ' + $Phase + ' ; voir issue UEValidation')
             }
             catch { Write-Warning 'Publication du statut PIE impossible.' }
+        }
+        if ($InspectionCookStarted -and -not $InspectionCookCompleted) {
+            try {
+                Publish-CommitStatus -Sha $Sha -State 'failure' -Context 'UE5.5.4/InspectionCook' -Description 'Echec cook/package Shipping ; voir issue UEValidation'
+            }
+            catch { Write-Warning 'Publication du statut cook impossible.' }
         }
         try {
             Publish-CommitStatus -Sha $Sha -State 'failure' -Description "Echec $Phase/$PublicCause ($PublicFilter)."
