@@ -18,6 +18,7 @@
 #include "ImageUtils.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
+#include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
 #include "NiagaraEmitter.h"
 #include "NiagaraSystem.h"
@@ -26,6 +27,10 @@
 #include "PrimitiveSceneProxy.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
 #include "Runtime/GrimrockPartyPawn.h"
+#include "Runtime/GridPartyInventoryComponent.h"
+#include "RPG/RPGCharacterTypes.h"
+#include "RPG/RPGClassAsset.h"
+#include "RPG/RPGRaceAsset.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 #include "Runtime/Inspection/GridItemPreviewActor.h"
 #include "Runtime/Inspection/GridItemRuntimePreview.h"
@@ -248,9 +253,11 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 	ADD_LATENT_AUTOMATION_COMMAND(FEditorLoadMap(TEXT("/Game/GrimrockPrototype/Maps/L_Dungeon")));
 	ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
 	const FString Shot = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Examen-PIE.png"));
+	const FString FixtureSlot = TEXT("GrimrockInspectionPIEFixture");
+	const TSharedRef<bool> bFixtureSlotOwned = MakeShared<bool>(false);
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
-		[this, Shot, Deadline = FPlatformTime::Seconds() + 95.0, Phase = 0, Count = 0,
-			GPUSamples = TArray<float>(), PreviewWorld = TWeakObjectPtr<UWorld>()]() mutable
+		[this, Shot, FixtureSlot, bFixtureSlotOwned, Deadline = FPlatformTime::Seconds() + 120.0, Phase = 0, Count = 0,
+			GPUSamples = TArray<float>(), PreviewWorld = TWeakObjectPtr<UWorld>(), bPreviewWorldObserved = false]() mutable
 		{
 			if (FPlatformTime::Seconds() >= Deadline)
 			{
@@ -265,11 +272,47 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			if (Phase == 0)
 			{
 				FText Error;
-				if (Party->IsCharacterCreationModalActive() && !TestTrue(TEXT("Load only the isolated copy"), Party->LoadCurrentGame(Error)))
+				if (!TestNotNull(TEXT("PIE party inventory"), Party->PartyInventoryComponent)) return true;
+				Party->PartySaveSlotName = FixtureSlot;
+				Party->PartySaveUserIndex = 0;
+				if (!TestFalse(TEXT("Dedicated PIE fixture slot starts empty"),
+					UGameplayStatics::DoesSaveGameExist(FixtureSlot, 0))) return true;
+
+				if (!Party->PartyInventoryComponent->HasCompletedInitialCharacterCreation())
+				{
+					URPGRaceAsset* Race = LoadObject<URPGRaceAsset>(nullptr,
+						TEXT("/Game/GrimrockPrototype/Core/DataAssets/RPG/DA_Race_Human.DA_Race_Human"));
+					URPGClassAsset* CharacterClass = LoadObject<URPGClassAsset>(nullptr,
+						TEXT("/Game/GrimrockPrototype/Core/DataAssets/RPG/DA_Class_Warrior.DA_Class_Warrior"));
+					if (!TestNotNull(TEXT("Production Human race"), Race) ||
+						!TestNotNull(TEXT("Production Warrior class"), CharacterClass)) return true;
+					FRPGCharacterCreationRequest Request;
+					Request.DisplayName = FText::FromString(TEXT("Inspection PIE Hero"));
+					Request.RaceDefinition = Race;
+					Request.ClassDefinition = CharacterClass;
+					Request.CombatActionSourceClassDefinition = CharacterClass;
+					if (!TestTrue(TEXT("Create a real finalized PIE character"),
+						Party->PartyInventoryComponent->CreateInitialCharacter(Request, Error)))
+					{
+						AddError(Error.ToString());
+						return true;
+					}
+				}
+				if (Party->IsCharacterCreationModalActive())
+				{
+					Party->HandleInitialCharacterCreated();
+				}
+				else if (!Party->SaveCurrentGame(Error))
 				{
 					AddError(Error.ToString());
 					return true;
 				}
+				if (!TestTrue(TEXT("Dedicated PIE fixture save is written"),
+					UGameplayStatics::DoesSaveGameExist(FixtureSlot, 0))) return true;
+				*bFixtureSlotOwned = true;
+				if (!TestTrue(TEXT("PIE party creation is finalized"),
+					Party->PartyInventoryComponent->HasCompletedInitialCharacterCreation())) return true;
+
 				const TCHAR* Items[] = { TEXT("Weapon_LongSword_01"), TEXT("Weapon_HolyAegis_01"), TEXT("Weapon_ArcaneOrb_01"),
 					TEXT("Item_Torch"), TEXT("Item_Potion_Healing_01") };
 				for (int32 Index = 0; Index < UE_ARRAY_COUNT(Items); ++Index)
@@ -279,9 +322,11 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					Item.ItemLevel = Index < 3 ? 1 : 0;
 					Item.bLightsEnabled = Index == 3;
 					Item.RuntimeObjectId = FGuid::NewGuid();
-					TestTrue(Items[Index], Party->AddItemInstanceToSelectedCharacterInventory(Item));
+					if (!TestTrue(Items[Index], Party->AddItemInstanceToSelectedCharacterInventory(Item))) return true;
 				}
-				if (!TestTrue(TEXT("Write only the isolated game fixture"), Party->SaveCurrentGame(Error)))
+				if (!TestTrue(TEXT("Save only the isolated inventory fixture"), Party->SaveCurrentGame(Error)) ||
+					!TestTrue(TEXT("Isolated inventory fixture remains saved"),
+						UGameplayStatics::DoesSaveGameExist(FixtureSlot, 0)))
 				{
 					AddError(Error.ToString());
 					return true;
@@ -299,22 +344,37 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
 				UImage* Image = Widgets.IsEmpty() ? nullptr : Cast<UImage>(Widgets[0]->GetWidgetFromName(TEXT("Image_RenderTarget")));
 				UTextureRenderTarget2D* Target = Image ? Cast<UTextureRenderTarget2D>(Image->GetBrush().GetResourceObject()) : nullptr;
-				if (!Target || Target->SizeX == Target->SizeY) return false;
+				if (!Target) return false;
 				if (Count == 24)
 				{
+					if (!TestTrue(TEXT("PIE examination render target is rectangular"),
+						Target->SizeX > 0 && Target->SizeY > 0 && Target->SizeX != Target->SizeY)) return true;
 					TArray<FColor> Pixels;
-					Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels);
-					if (!Pixels.IsEmpty())
+					if (!TestTrue(TEXT("PIE examination render target can be read back"),
+						Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels) &&
+							Pixels.Num() == Target->SizeX * Target->SizeY)) return true;
+					int32 VisiblePixelCount = 0;
+					for (const FColor& Pixel : Pixels)
 					{
-						FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir() / TEXT("Examen-PIE-RT.png")),
-							FImageView(Pixels.GetData(), Target->SizeX, Target->SizeY));
+						if (FMath::Max3(Pixel.R, Pixel.G, Pixel.B) > 8) ++VisiblePixelCount;
 					}
+					if (!TestTrue(TEXT("PIE examination render target contains visible item pixels"), VisiblePixelCount > 0))
+					{
+						return true;
+					}
+					FImageUtils::SaveImageByExtension(*(FPaths::ProjectSavedDir() / TEXT("Examen-PIE-RT.png")),
+						FImageView(Pixels.GetData(), Target->SizeX, Target->SizeY));
 					FScreenshotRequest::RequestScreenshot(Shot, true, false);
-					AddInfo(FString::Printf(TEXT("PIE rect %dx%d"), Target->SizeX, Target->SizeY));
+					AddInfo(FString::Printf(TEXT("PIE rect %dx%d visiblePixels=%d"),
+						Target->SizeX, Target->SizeY, VisiblePixelCount));
 				}
 				for (const FWorldContext& Context : GEngine->GetWorldContexts())
 				{
-					if (Context.WorldType == EWorldType::GamePreview) PreviewWorld = Context.World();
+					if (Context.WorldType == EWorldType::GamePreview)
+					{
+						PreviewWorld = Context.World();
+						bPreviewWorldObserved = true;
+					}
 				}
 			}
 			++Count;
@@ -358,11 +418,21 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				Phase = 3;
 				return false;
 			}
+			TestTrue(TEXT("Preview world was created during examination"), bPreviewWorldObserved);
 			TestTrue(TEXT("Preview world released from the engine after closing"),
 				!PreviewWorld.IsValid() || !GEngine->GetWorldContextFromWorld(PreviewWorld.Get()));
 			return true;
 		}));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+		[this, FixtureSlot, bFixtureSlotOwned]()
+		{
+			if (*bFixtureSlotOwned)
+			{
+				GridAutomationSaveIsolation::DeleteOwnedSlot(*this, FixtureSlot, 0);
+			}
+			return true;
+		}));
 	return true;
 }
 

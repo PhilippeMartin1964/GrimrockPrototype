@@ -254,7 +254,7 @@ function Get-PublicSafeDiagnostics {
                         $TestPath = [string]$Test.fullTestPath
                         if ($State -match '^(?i:fail|failed|error)$' -and
                             ($TestPath -cmatch '^Grimrock\.[A-Za-z0-9_.]{1,180}$' -or
-                             $TestPath -cin @('Game.UI.Items.Inspection.StudioLightingGPU','Game.UI.Items.Inspection.StudioEffectsGPU','Game.UI.Items.Inspection.ParityEvidence'))) {
+                             $TestPath -cin @('Game.UI.Items.Inspection.StudioLightingGPU','Game.UI.Items.Inspection.StudioEffectsGPU','Game.UI.Items.Inspection.ParityEvidence','Game.UI.Items.Inspection.PIEEvidence'))) {
                             $Record = 'Test : ' + $TestPath
                             if (-not $Safe.Contains($Record)) { $Safe.Add($Record) }
                         }
@@ -399,10 +399,10 @@ function Get-PublicSafeDiagnostics {
                     $Site = [regex]::Match($Line, '(?i)(?<file>D3D12Query\.cpp|D3D12Viewport\.cpp|D3D12Util\.cpp|D3D12RHIPrivate\.h|D3D12Resources\.cpp|SlateRHIRenderer\.cpp|SlateApplication\.cpp|WindowsWindow\.cpp|SceneCaptureRendering\.cpp|RenderGraphValidation\.cpp|RenderGraphBuilder\.cpp|NiagaraWorldManager\.cpp|NiagaraSystemInstance\.cpp|GridInspectionParityEvidence\.cpp|GridItemInspectionTests\.cpp|GridItemRuntimePreview\.cpp)(?:\]|:|\()\s*(?:\[?Line:\s*)?(?<line>\d{1,6})')
                     if ($Site.Success) { [void]$CrashSites.Add($Site.Groups['file'].Value + ':' + $Site.Groups['line'].Value) }
                 }
-                $Started = [regex]::Match($Line, 'Test Started\.\s*Name=\{[^}]{1,128}\}\s*Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:ParityEvidence|StudioEffectsGPU|StudioLightingGPU))\}')
+                $Started = [regex]::Match($Line, 'Test Started\.\s*Name=\{[^}]{1,128}\}\s*Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:ParityEvidence|StudioEffectsGPU|StudioLightingGPU|PIEEvidence))\}')
                 if ($Started.Success) { $LastStarted = $Started.Groups['test'].Value }
                 $Finished = [regex]::Match($Line,
-                    'Test Completed\.\s*Result=\{(?<state>Success|Failed|Fail|Error|Passed|Aborted)\}.*?Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:ParityEvidence|StudioEffectsGPU|StudioLightingGPU))\}')
+                    'Test Completed\.\s*Result=\{(?<state>Success|Failed|Fail|Error|Passed|Aborted)\}.*?Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:ParityEvidence|StudioEffectsGPU|StudioLightingGPU|PIEEvidence))\}')
                 if ($Finished.Success) {
                     $LastFinished = $Finished.Groups['test'].Value
                     $LastFinishState = $Finished.Groups['state'].Value.ToUpperInvariant()
@@ -607,6 +607,8 @@ try {
     $ReportRoot = Join-Path $RunDir 'Automation'
     $InspectionGpuStarted = $false
     $InspectionGpuCompleted = $false
+    $InspectionPIEStarted = $false
+    $InspectionPIECompleted = $false
 
     try {
         Publish-CommitStatus -Sha $Sha -State 'pending' -Description "Validation Windows en cours : $PublicFilter"
@@ -715,10 +717,16 @@ try {
             '--no-commit-id', '--name-only', '-r', $Sha))
         $NeedsInspectionGpu = @($InspectionPaths | Where-Object {
             $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/Runtime/Inspection/' -or
-            $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/UI/GridItemExaminationWidget\.(cpp|h)$' -or
+            $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/Runtime/(GrimrockPartyPawn|GrimrockPartyPawnSave|GrimrockPartyPawnUI|GridPartyInventoryComponent)\.(cpp|h)$' -or
+            $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/UI/(GridItemExaminationWidget|GridInventoryWidget)\.(cpp|h)$' -or
             $_ -cmatch '^Source/GrimrockPrototype/Private/(Tests/GridItemInspectionTests|Runtime/GridItemVisualEffectsComponent)\.cpp$' -or
             $_ -cmatch '^Source/GrimrockPrototypeEditor/Private/(EditorTools/Inspection/|Tests/GridInspectionParityEvidence\.cpp$)' -or
+            $_ -ceq 'Source/GrimrockPrototype/Public/Tests/GridAutomationSaveIsolation.h' -or
             $_ -ceq 'Content/GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemExamination.uasset' -or
+            $_ -ceq 'Content/GrimrockPrototype/Core/DataAssets/RPG/DA_Race_Human.uasset' -or
+            $_ -ceq 'Content/GrimrockPrototype/Core/DataAssets/RPG/DA_Class_Warrior.uasset' -or
+            $_ -ceq 'Content/GrimrockPrototype/Maps/L_Dungeon.umap' -or
+            $_ -ceq 'Scripts/ValidateUE.ps1' -or
             $_ -ceq 'Scripts/UEValidationAgent.ps1'
         }).Count -gt 0
         if ($NeedsInspectionGpu) {
@@ -763,10 +771,49 @@ try {
             }
             Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionGPU' -Description '3 tests RHI studio OK : parite, Niagara, eclairage et zoom'
             $InspectionGpuCompleted = $true
+
+            # A separate real-PIE gate exercises the production inventory action,
+            # WBP render target and preview-world teardown in its own RHI process.
+            $Phase = 'inspection_pie'
+            $InspectionPIEStarted = $true
+            Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionPIE' -Description 'Examen depuis inventaire PIE sur RHI reel en cours'
+            $PieFilter = 'Game.UI.Items.Inspection.PIEEvidence'
+            $ReportRoot = Join-Path $RunDir 'InspectionPIE'
+            $RunLog = Join-Path $RunDir 'InspectionPIE-PIEEvidence.log'
+            $RunStderrLog = Join-Path $RunDir 'InspectionPIE-PIEEvidence.stderr.log'
+            $Phase = 'inspection_pie_PIEEvidence'
+            foreach ($Value in @($ValidatePath, $EngineRoot, $PieFilter, $ReportRoot)) {
+                if ($Value.Contains('"')) { throw 'Guillemet interdit dans les arguments PIE.' }
+            }
+            $PieArguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $ValidatePath +
+                '" -EngineRoot "' + $EngineRoot + '" -AutomationFilter "' + $PieFilter + '" -ReportRoot "' + $ReportRoot +
+                '" -SkipBuild -UseRHI'
+            $PieProcess = Start-Process -FilePath $PsExe -ArgumentList $PieArguments -WorkingDirectory $WorktreePath -RedirectStandardOutput $RunLog -RedirectStandardError $RunStderrLog -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
+            $ExitCode = $PieProcess.ExitCode
+            $StageFile = Join-Path $ReportRoot 'Validation.stage'
+            if ($ExitCode -ne 0 -or -not (Test-Path -LiteralPath $StageFile -PathType Leaf) -or
+                (Get-Content -LiteralPath $StageFile -Raw).Trim() -cne 'SUCCESS') {
+                throw 'La validation RHI du parcours PIE Examiner a echoue.'
+            }
+            $PieIndexes = @(Get-ChildItem -LiteralPath $ReportRoot -Filter 'index.json' -File -Recurse)
+            if ($PieIndexes.Count -ne 1) { throw 'Rapport PIE unique introuvable.' }
+            $PieReport = Get-Content -LiteralPath $PieIndexes[0].FullName -Raw | ConvertFrom-Json
+            $PieMatches = @($PieReport.tests | Where-Object {
+                $_.fullTestPath -ceq $PieFilter -and $_.state -cin @('Success','SuccessWithWarnings')
+            })
+            if ($PieMatches.Count -ne 1) { throw 'PIEEvidence ne possede pas une preuve de succes unique.' }
+            $PieHead = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'rev-parse', 'HEAD'))
+            $PieChanges = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'status', '--porcelain', '--untracked-files=all'))
+            if ($PieHead.Count -ne 1 -or $PieHead[0] -cne $Sha -or $PieChanges.Count -ne 0) {
+                throw 'Le worktree PIE a change pendant la validation.'
+            }
+            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionPIE' -Description 'PIE inventory Examine, rendu UMG et liberation du monde OK'
+            $InspectionPIECompleted = $true
         }
         $Phase = 'publication'
         $SuccessDescription = "Editor + Shipping + Automation OK ($PublicFilter)"
         if ($InspectionGpuCompleted) { $SuccessDescription += ' + InspectionGPU' }
+        if ($InspectionPIECompleted) { $SuccessDescription += ' + InspectionPIE' }
         Publish-CommitStatus -Sha $Sha -State 'success' -Description $SuccessDescription
 
         $Result = 'success'
@@ -792,6 +839,12 @@ try {
                 Publish-CommitStatus -Sha $Sha -State 'failure' -Context 'UE5.5.4/InspectionGPU' -Description ('Echec RHI : ' + $Phase + ' ; voir issue UEValidation')
             }
             catch { Write-Warning 'Publication du statut GPU impossible.' }
+        }
+        if ($InspectionPIEStarted -and -not $InspectionPIECompleted) {
+            try {
+                Publish-CommitStatus -Sha $Sha -State 'failure' -Context 'UE5.5.4/InspectionPIE' -Description ('Echec PIE RHI : ' + $Phase + ' ; voir issue UEValidation')
+            }
+            catch { Write-Warning 'Publication du statut PIE impossible.' }
         }
         try {
             Publish-CommitStatus -Sha $Sha -State 'failure' -Description "Echec $Phase/$PublicCause ($PublicFilter)."
