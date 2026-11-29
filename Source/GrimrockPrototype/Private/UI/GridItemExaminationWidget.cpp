@@ -14,6 +14,7 @@
 #include "UI/GridItemTooltipWidget.h"
 #include "UI/GridItemTooltipWeaponLineWidget.h"
 #include "UI/GridWeaponTooltipProjection.h"
+#include "GridEquipmentTooltipStats.h"
 #include "UI/UILocalizationText.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGridItemExamination, Log, All);
@@ -110,25 +111,12 @@ bool FGridItemExaminationData::Build(const UGridItemSubsystem* Registry, const F
 	}
 	if (!Out.View.HasLevel() && Out.View.HasEquipment())
 	{
-		const FGridEquipmentStatBonus& Bonus = Out.View.Item.NonArmEquipmentBonuses;
-		const FGridDamageResistanceSet& Resist = Out.View.Item.NonArmEquipmentResistances;
-		AddBonus(Out.Facts, TEXT("Strength"), TEXT("Inventory.Tooltip.Global.Stat.Strength"), Bonus.StrengthBonus);
-		AddBonus(Out.Facts, TEXT("Dexterity"), TEXT("Inventory.Tooltip.Global.Stat.Dexterity"), Bonus.DexterityBonus);
-		AddBonus(Out.Facts, TEXT("Constitution"), TEXT("Inventory.Tooltip.Global.Stat.Constitution"), Bonus.ConstitutionBonus);
-		AddBonus(Out.Facts, TEXT("Intelligence"), TEXT("Inventory.Tooltip.Global.Stat.Intelligence"), Bonus.IntelligenceBonus);
-		AddBonus(Out.Facts, TEXT("Wisdom"), TEXT("Inventory.Tooltip.Global.Stat.Wisdom"), Bonus.WisdomBonus);
-		AddBonus(Out.Facts, TEXT("Charisma"), TEXT("Inventory.Tooltip.Global.Stat.Charisma"), Bonus.CharismaBonus);
-		AddBonus(Out.Facts, TEXT("MaxHealth"), TEXT("Inventory.Tooltip.Global.Stat.MaxHealth"), Bonus.MaxHealthBonus);
-		AddBonus(Out.Facts, TEXT("MaxMana"), TEXT("Inventory.Tooltip.Global.Stat.MaxMana"), Bonus.MaxManaBonus);
-		AddBonus(Out.Facts, TEXT("CarryWeight"), TEXT("Inventory.Tooltip.Global.Stat.CarryWeight"), Bonus.CarryWeightBonus);
-		AddBonus(Out.Facts, TEXT("PhysicalResistance"), TEXT("Inventory.Tooltip.Global.Stat.PhysicalResistance"), Resist.PhysicalResistance);
-		AddBonus(Out.Facts, TEXT("FireResistance"), TEXT("Inventory.Tooltip.Global.Stat.FireResistance"), Resist.FireResistance);
-		AddBonus(Out.Facts, TEXT("IceResistance"), TEXT("Inventory.Tooltip.Global.Stat.IceResistance"), Resist.IceResistance);
-		AddBonus(Out.Facts, TEXT("LightningResistance"), TEXT("Inventory.Tooltip.Global.Stat.LightningResistance"), Resist.LightningResistance);
-		AddBonus(Out.Facts, TEXT("PoisonResistance"), TEXT("Inventory.Tooltip.Global.Stat.PoisonResistance"), Resist.PoisonResistance);
-		AddBonus(Out.Facts, TEXT("HolyResistance"), TEXT("Inventory.Tooltip.Global.Stat.HolyResistance"), Resist.HolyResistance);
-		AddBonus(Out.Facts, TEXT("NecroticResistance"), TEXT("Inventory.Tooltip.Global.Stat.NecroticResistance"), Resist.NecroticResistance);
-		AddBonus(Out.Facts, TEXT("ArcaneResistance"), TEXT("Inventory.Tooltip.Global.Stat.ArcaneResistance"), Resist.ArcaneResistance);
+		GridEquipmentTooltipStats::Visit(Out.View.Item.NonArmEquipmentBonuses, Out.View.Item.NonArmEquipmentResistances,
+			{}, {}, [&](FName Id, const FText&, const TCHAR* Key, double Value, double, bool)
+			{
+				// Armor is already presented from the physical reserve above.
+				if (Id != TEXT("Armor")) AddBonus(Out.Facts, Id, Key, Value);
+			});
 	}
 	// The physical reserve is authoritative; do not add a second nominal bonus.
 	if (Out.View.bHasPhysicalReserve && Out.View.PhysicalReserve.NominalMagicalArmor > 0)

@@ -20,6 +20,7 @@
 #include "UI/GridWeaponTooltipProjection.h"
 #include "UI/GridQuickItemSurfaceTooltipText.h"
 #include "UI/GridEquipmentTooltipGlobalProjection.h"
+#include "GridEquipmentTooltipStats.h"
 #include "UI/UILocalizationText.h"
 
 
@@ -190,48 +191,12 @@ namespace
 		const FGridEquipmentPreviewItemReadView& EquippedView,
 		bool bComparison, TArray<FGridItemTooltipStatLine>& OutLines)
 	{
-		const FGridEquipmentStatBonus& CandidateStats = CandidateView.Bonuses;
-		const FGridEquipmentStatBonus& EquippedStats = EquippedView.Bonuses;
-		const FGridDamageResistanceSet& CandidateRes = CandidateView.Resistances;
-		const FGridDamageResistanceSet& EquippedRes = EquippedView.Resistances;
-
-		AddTooltipStatLine(OutLines, TEXT("Strength"), NSLOCTEXT("GridInventoryTooltip", "StatStrength", "Force"),
-			CandidateStats.StrengthBonus, EquippedStats.StrengthBonus, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("Dexterity"), NSLOCTEXT("GridInventoryTooltip", "StatDexterity", "Dextérité"),
-			CandidateStats.DexterityBonus, EquippedStats.DexterityBonus, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("Constitution"), NSLOCTEXT("GridInventoryTooltip", "StatConstitution", "Constitution"),
-			CandidateStats.ConstitutionBonus, EquippedStats.ConstitutionBonus, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("Intelligence"), NSLOCTEXT("GridInventoryTooltip", "StatIntelligence", "Intelligence"),
-			CandidateStats.IntelligenceBonus, EquippedStats.IntelligenceBonus, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("Wisdom"), NSLOCTEXT("GridInventoryTooltip", "StatWisdom", "Sagesse"),
-			CandidateStats.WisdomBonus, EquippedStats.WisdomBonus, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("Charisma"), NSLOCTEXT("GridInventoryTooltip", "StatCharisma", "Charisme"),
-			CandidateStats.CharismaBonus, EquippedStats.CharismaBonus, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("MaxHealth"), NSLOCTEXT("GridInventoryTooltip", "StatHealth", "PV max"),
-			CandidateStats.MaxHealthBonus, EquippedStats.MaxHealthBonus, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("MaxMana"), NSLOCTEXT("GridInventoryTooltip", "StatMana", "Mana max"),
-			CandidateStats.MaxManaBonus, EquippedStats.MaxManaBonus, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("CarryWeight"), NSLOCTEXT("GridInventoryTooltip", "StatCarry", "Charge max"),
-			CandidateStats.CarryWeightBonus, EquippedStats.CarryWeightBonus, false, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("Armor"), NSLOCTEXT("GridInventoryTooltip", "StatArmor", "Armure physique"),
-			CandidateStats.ArmorBonus, EquippedStats.ArmorBonus, true, bComparison);
-
-		AddTooltipStatLine(OutLines, TEXT("PhysicalResistance"), NSLOCTEXT("GridInventoryTooltip", "ResPhysical", "Résistance physique"),
-			CandidateRes.PhysicalResistance, EquippedRes.PhysicalResistance, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("FireResistance"), NSLOCTEXT("GridInventoryTooltip", "ResFire", "Résistance feu"),
-			CandidateRes.FireResistance, EquippedRes.FireResistance, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("IceResistance"), NSLOCTEXT("GridInventoryTooltip", "ResIce", "Résistance glace"),
-			CandidateRes.IceResistance, EquippedRes.IceResistance, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("LightningResistance"), NSLOCTEXT("GridInventoryTooltip", "ResLightning", "Résistance foudre"),
-			CandidateRes.LightningResistance, EquippedRes.LightningResistance, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("PoisonResistance"), NSLOCTEXT("GridInventoryTooltip", "ResPoison", "Résistance poison"),
-			CandidateRes.PoisonResistance, EquippedRes.PoisonResistance, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("HolyResistance"), NSLOCTEXT("GridInventoryTooltip", "ResHoly", "Résistance sacrée"),
-			CandidateRes.HolyResistance, EquippedRes.HolyResistance, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("NecroticResistance"), NSLOCTEXT("GridInventoryTooltip", "ResNecrotic", "Résistance nécrotique"),
-			CandidateRes.NecroticResistance, EquippedRes.NecroticResistance, true, bComparison);
-		AddTooltipStatLine(OutLines, TEXT("ArcaneResistance"), NSLOCTEXT("GridInventoryTooltip", "ResArcane", "Résistance arcanique"),
-			CandidateRes.ArcaneResistance, EquippedRes.ArcaneResistance, true, bComparison);
+		GridEquipmentTooltipStats::Visit(CandidateView.Bonuses, CandidateView.Resistances,
+			EquippedView.Bonuses, EquippedView.Resistances,
+			[&](FName Id, const FText& Label, const TCHAR*, float ItemValue, float EquippedValue, bool bInteger)
+			{
+				AddTooltipStatLine(OutLines, Id, Label, ItemValue, EquippedValue, bInteger, bComparison);
+			});
 	}
 
 	FText BuildStatSummary(const TArray<FGridItemTooltipStatLine>& Lines, bool bIncludeDelta)

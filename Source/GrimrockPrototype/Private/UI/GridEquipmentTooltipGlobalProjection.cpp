@@ -8,92 +8,47 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "UI/GridWeaponTooltipProjection.h"
+#include "GridEquipmentTooltipStats.h"
 #include "UI/UILocalizationText.h"
 
 namespace
 {
-    const TCHAR* LabelKey(FName Id)
-    {
-        struct FEntry { const TCHAR* Id; const TCHAR* Key; };
-        static const FEntry Entries[] = {
-            { TEXT("Strength"), TEXT("Inventory.Tooltip.Global.Stat.Strength") },
-            { TEXT("Dexterity"), TEXT("Inventory.Tooltip.Global.Stat.Dexterity") },
-            { TEXT("Constitution"), TEXT("Inventory.Tooltip.Global.Stat.Constitution") },
-            { TEXT("Intelligence"), TEXT("Inventory.Tooltip.Global.Stat.Intelligence") },
-            { TEXT("Wisdom"), TEXT("Inventory.Tooltip.Global.Stat.Wisdom") },
-            { TEXT("Charisma"), TEXT("Inventory.Tooltip.Global.Stat.Charisma") },
-            { TEXT("MaxHealth"), TEXT("Inventory.Tooltip.Global.Stat.MaxHealth") },
-            { TEXT("MaxMana"), TEXT("Inventory.Tooltip.Global.Stat.MaxMana") },
-            { TEXT("CarryWeight"), TEXT("Inventory.Tooltip.Global.Stat.CarryWeight") },
-            { TEXT("PhysicalResistance"), TEXT("Inventory.Tooltip.Global.Stat.PhysicalResistance") },
-            { TEXT("FireResistance"), TEXT("Inventory.Tooltip.Global.Stat.FireResistance") },
-            { TEXT("IceResistance"), TEXT("Inventory.Tooltip.Global.Stat.IceResistance") },
-            { TEXT("LightningResistance"), TEXT("Inventory.Tooltip.Global.Stat.LightningResistance") },
-            { TEXT("PoisonResistance"), TEXT("Inventory.Tooltip.Global.Stat.PoisonResistance") },
-            { TEXT("HolyResistance"), TEXT("Inventory.Tooltip.Global.Stat.HolyResistance") },
-            { TEXT("NecroticResistance"), TEXT("Inventory.Tooltip.Global.Stat.NecroticResistance") },
-            { TEXT("ArcaneResistance"), TEXT("Inventory.Tooltip.Global.Stat.ArcaneResistance") },
-            { TEXT("CurrentPhysicalArmor"), TEXT("Inventory.Tooltip.Global.Stat.CurrentPhysicalArmor") }
-        };
-        for (const FEntry& Entry : Entries)
-        {
-            if (Id == FName(Entry.Id)) return Entry.Key;
-        }
-        return nullptr;
-    }
-
     FText FormatGlobal(const TCHAR* Key, const FFormatNamedArguments& Args)
     {
         return FText::Format(FUILocalizationText::Get(Key), Args);
-    }
-
-    // Preserve meaningful neutral deltas for equipment bonuses without
-    // flooding the tooltip with every unchanged base character attribute.
-    bool IsRelevantNeutralStat(const FGridEquipmentPreviewResult& Preview, FName Id)
-    {
-        const FGridEquipmentStatBonus& Before = Preview.BeforeBonuses;
-        const FGridEquipmentStatBonus& After = Preview.AfterBonuses;
-        const FGridDamageResistanceSet& BeforeR = Preview.BeforeResistances;
-        const FGridDamageResistanceSet& AfterR = Preview.AfterResistances;
-        if (Id == TEXT("Strength")) return Before.StrengthBonus != 0 || After.StrengthBonus != 0;
-        if (Id == TEXT("Dexterity")) return Before.DexterityBonus != 0 || After.DexterityBonus != 0;
-        if (Id == TEXT("Constitution")) return Before.ConstitutionBonus != 0 || After.ConstitutionBonus != 0;
-        if (Id == TEXT("Intelligence")) return Before.IntelligenceBonus != 0 || After.IntelligenceBonus != 0;
-        if (Id == TEXT("Wisdom")) return Before.WisdomBonus != 0 || After.WisdomBonus != 0;
-        if (Id == TEXT("Charisma")) return Before.CharismaBonus != 0 || After.CharismaBonus != 0;
-        if (Id == TEXT("MaxHealth")) return Before.MaxHealthBonus != 0 || After.MaxHealthBonus != 0;
-        if (Id == TEXT("MaxMana")) return Before.MaxManaBonus != 0 || After.MaxManaBonus != 0;
-        if (Id == TEXT("CarryWeight")) return !FMath::IsNearlyZero(Before.CarryWeightBonus) || !FMath::IsNearlyZero(After.CarryWeightBonus);
-        if (Id == TEXT("CurrentPhysicalArmor")) return Before.ArmorBonus != 0 || After.ArmorBonus != 0;
-        if (Id == TEXT("PhysicalResistance")) return BeforeR.PhysicalResistance != 0 || AfterR.PhysicalResistance != 0;
-        if (Id == TEXT("FireResistance")) return BeforeR.FireResistance != 0 || AfterR.FireResistance != 0;
-        if (Id == TEXT("IceResistance")) return BeforeR.IceResistance != 0 || AfterR.IceResistance != 0;
-        if (Id == TEXT("LightningResistance")) return BeforeR.LightningResistance != 0 || AfterR.LightningResistance != 0;
-        if (Id == TEXT("PoisonResistance")) return BeforeR.PoisonResistance != 0 || AfterR.PoisonResistance != 0;
-        if (Id == TEXT("HolyResistance")) return BeforeR.HolyResistance != 0 || AfterR.HolyResistance != 0;
-        if (Id == TEXT("NecroticResistance")) return BeforeR.NecroticResistance != 0 || AfterR.NecroticResistance != 0;
-        if (Id == TEXT("ArcaneResistance")) return BeforeR.ArcaneResistance != 0 || AfterR.ArcaneResistance != 0;
-        return false;
     }
 
     void AddNumericChanges(const FGridEquipmentPreviewResult& Preview,
         TArray<FGridItemTooltipStatLine>& Out)
     {
         Out.Reset();
+        struct FStatDisplay
+        {
+            const TCHAR* Key;
+            bool bRelevant;
+        };
+        TMap<FName, FStatDisplay> Stats;
+        GridEquipmentTooltipStats::Visit(Preview.BeforeBonuses, Preview.BeforeResistances,
+            Preview.AfterBonuses, Preview.AfterResistances,
+            [&](FName Id, const FText&, const TCHAR* Key, float Before, float After, bool bInteger)
+            {
+                const bool bRelevant = bInteger ? Before != 0.f || After != 0.f :
+                    !FMath::IsNearlyZero(Before) || !FMath::IsNearlyZero(After);
+                Stats.Add(Id == TEXT("Armor") ? FName(TEXT("CurrentPhysicalArmor")) : Id, FStatDisplay{Key, bRelevant});
+            });
         for (const FGridEquipmentPreviewDelta& Numeric : Preview.NumericDeltas)
         {
             // EffectiveCurrentPhysicalArmor is the armor authority: never also
             // display ArmorBonus (nominal), which would count the same shield twice.
-            const TCHAR* Key = LabelKey(Numeric.StatId);
-            if (!Key || (FMath::IsNearlyZero(Numeric.Delta) &&
-                !IsRelevantNeutralStat(Preview, Numeric.StatId)))
+            const FStatDisplay* Stat = Stats.Find(Numeric.StatId);
+            if (!Stat || (FMath::IsNearlyZero(Numeric.Delta) && !Stat->bRelevant))
             {
                 continue;
             }
 
             FGridItemTooltipStatLine& Line = Out.AddDefaulted_GetRef();
             Line.StatId = Numeric.StatId;
-            Line.Label = FUILocalizationText::Get(Key);
+            Line.Label = FUILocalizationText::Get(Stat->Key);
             Line.ItemValue = Numeric.After;
             Line.EquippedValue = Numeric.Before;
             Line.Delta = Numeric.Delta;

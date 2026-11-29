@@ -8,6 +8,8 @@
 #include "Runtime/GridPartyInventoryComponent.h"
 #include "UI/GridInventorySlotWidget.h"
 #include "UI/GridInventoryWidget.h"
+#include "UI/GridItemExaminationWidget.h"
+#include "UI/UILocalizationText.h"
 
 namespace
 {
@@ -353,12 +355,29 @@ bool FGridUIItem01Icon01StatIdentifiersTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("All 18 stats also appear in the empty-slot comparison"), View.EquipmentComparisons[0].StatLines.Num(), 18);
+	FGridItemExaminationData Examination;
+	if (!TestTrue(TEXT("Examine the same registered equipment"), FGridItemExaminationData::Build(World.Scope.Registry, Item, Examination)))
+	{
+		return false;
+	}
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(ExpectedIds); ++Index)
 	{
 		const FName StatId = ExpectedIds[Index];
 		const float ExpectedValue = StatId == FName(TEXT("CarryWeight")) ? 9.5f : static_cast<float>(Index + 1);
 		const FGridItemTooltipStatLine* Stat = FindLine(View.StatLines, StatId);
 		const FGridItemTooltipStatLine* ComparedStat = FindLine(View.EquipmentComparisons[0].StatLines, StatId);
+		if (StatId != TEXT("Armor"))
+		{
+			const FGridWeaponTooltipFact* Fact = Examination.Facts.FindByPredicate(
+				[StatId](const FGridWeaponTooltipFact& Entry) { return Entry.StatId == StatId; });
+			if (TestNotNull(TEXT("Examination retains the same stat ID"), Fact))
+			{
+				const FText ExpectedText = FText::FormatNamed(
+					FUILocalizationText::Get(TEXT("Inventory.Tooltip.Global.PositiveDelta")),
+					TEXT("Value"), FText::AsNumber(ExpectedValue));
+				TestEqual(TEXT("Examination presents the correct contribution"), Fact->ValueText.ToString(), ExpectedText.ToString());
+			}
+		}
 		if (TestNotNull(*FString::Printf(TEXT("Item stat %s is addressable by stable ID"), *StatId.ToString()), Stat))
 		{
 			TestEqual(TEXT("ID selects the correct item value"), Stat->ItemValue, ExpectedValue);
