@@ -47,8 +47,6 @@ private:
 	void LinkViews();
 	void RefreshComparison(bool bRecenter);
 	void QueueComparisonLevel(int32 Level);
-	void StartColorTrial(const FLinearColor& RelativeTint);
-	void ResetColorTrial();
 	TSharedRef<SWidget> MakeContextControls();
 	void SetContext(EGridWorkshopContext NewContext);
 	void SetLighting(EGridWorkshopLighting NewLighting);
@@ -62,7 +60,6 @@ private:
 	TSharedPtr<SGridItemWorkshopViewport> ComparisonViewport;
 	TSharedPtr<SBox> ComparisonHost;
 	int32 ComparisonLevel = 20;
-	FLinearColor ColorTrialTint = FLinearColor::White;
 	int32 PendingComparisonLevel = INDEX_NONE;
 	bool bSynchronizeViews = true;
 	bool bShowComparison = false;

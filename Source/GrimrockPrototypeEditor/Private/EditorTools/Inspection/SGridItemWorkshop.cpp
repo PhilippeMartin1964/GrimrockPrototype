@@ -6,7 +6,6 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstance.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Subsystems/AssetEditorSubsystem.h"
 #include "Misc/TransactionObjectEvent.h"
 #include "UObject/UObjectGlobals.h"
@@ -154,36 +153,6 @@ void SGridItemWorkshop::Construct(const FArguments&)
 				[
 					MakeContextControls()
 				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(4)
-				[
-					SNew(SVerticalBox)
-					.Visibility_Lambda([this]() { return Session.IsColorPilot() ? EVisibility::Visible : EVisibility::Collapsed; })
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SNew(STextBlock).AutoWrapText(true)
-						.Text(LOCTEXT("ColorTrialLabel", "ARM014 — essai temporaire N1 / N2, couleur uniquement (tous les slots compatibles)"))
-					]
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot().FillWidth(1)
-						[
-							SNew(SButton).Text(LOCTEXT("TrialBrightSteel", "Acier clair froid"))
-							.OnClicked_Lambda([this]() { StartColorTrial(FLinearColor(1.25f, 1.45f, 1.65f, 1.0f)); return FReply::Handled(); })
-						]
-						+ SHorizontalBox::Slot().FillWidth(1)
-						[
-							SNew(SButton).Text(LOCTEXT("TrialWarmBronze", "Bronze chaud"))
-							.OnClicked_Lambda([this]() { StartColorTrial(FLinearColor(1.25f, 0.72f, 0.32f, 1.0f)); return FReply::Handled(); })
-						]
-						+ SHorizontalBox::Slot().FillWidth(1)
-						[
-							SNew(SButton).Text(LOCTEXT("ColorReset", "Rendu canonique"))
-							.IsEnabled_Lambda([this]() { return ColorTrialTint != FLinearColor::White; })
-							.OnClicked_Lambda([this]() { ResetColorTrial(); return FReply::Handled(); })
-						]
-					]
-				]
 				+ SVerticalBox::Slot().FillHeight(1)
 				[
 					SNew(SHorizontalBox)
@@ -262,14 +231,8 @@ void SGridItemWorkshop::Tick(const FGeometry& Geometry, double Time, float Delta
 		PendingLevel = INDEX_NONE;
 		if (Session.GetSelectedLevel() != Level)
 		{
-			const bool bWasTrial = ColorTrialTint != FLinearColor::White;
-			ColorTrialTint = FLinearColor::White;
 			Session.SelectLevel(Level);
 			RefreshSelection(false);
-			if (bWasTrial)
-			{
-				RefreshComparison(false);
-			}
 		}
 	}
 	if (PendingComparisonLevel != INDEX_NONE)
@@ -278,7 +241,6 @@ void SGridItemWorkshop::Tick(const FGeometry& Geometry, double Time, float Delta
 		PendingComparisonLevel = INDEX_NONE;
 		if (bShowComparison && ComparisonLevel != Level)
 		{
-			ColorTrialTint = FLinearColor::White;
 			ComparisonLevel = Level;
 			RefreshComparison(false);
 		}
@@ -394,10 +356,6 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeContextControls()
 void SGridItemWorkshop::SetContext(EGridWorkshopContext NewContext)
 {
 	Context = NewContext;
-	if (Context == EGridWorkshopContext::Held || Context == EGridWorkshopContext::Flight)
-	{
-		ColorTrialTint = FLinearColor::White;
-	}
 	RefreshSelection(false);
 	RefreshComparison(false);
 }
@@ -425,7 +383,6 @@ void SGridItemWorkshop::ToggleComparison()
 	else
 	{
 		PendingComparisonLevel = INDEX_NONE;
-		ColorTrialTint = FLinearColor::White;
 		ComparisonHost->SetContent(SNullWidget::NullWidget);
 		ComparisonViewport.Reset();
 		ComparisonDetails = FText::GetEmpty();
@@ -459,76 +416,13 @@ void SGridItemWorkshop::RefreshComparison(bool bRecenter)
 		return;
 	}
 	FGridItemInspectionView ComparisonView;
-	const bool bTrialRequested = ColorTrialTint != FLinearColor::White;
-	const bool bTrialApplied = bTrialRequested && ComparisonLevel == 2 &&
-		Session.ResolveColorTrial(ColorTrialTint, ComparisonView);
-	if (!bTrialApplied)
-	{
-		ColorTrialTint = FLinearColor::White;
-		Session.ResolveComparison(ComparisonLevel, ComparisonView);
-	}
+	Session.ResolveComparison(ComparisonLevel, ComparisonView);
 	const EGridItemPreviewResult Result = ComparisonViewport->Display(ComparisonView, bRecenter, Context);
 	if (bSynchronizeViews)
 	{
 		ComparisonViewport->MatchFraming(*PreviewViewport);
 	}
 	ComparisonDetails = FText::Format(LOCTEXT("DetailsB", "B — {0}"), BuildDetails(ComparisonView, *ComparisonViewport, Result));
-	if (bTrialRequested)
-	{
-		int32 DynamicSlots = 0;
-		if (bTrialApplied && Result == EGridItemPreviewResult::Ready)
-		{
-			if (const UStaticMeshComponent* Mesh = ComparisonViewport->GetMesh())
-			{
-				for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
-				{
-					DynamicSlots += Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot)) != nullptr ? 1 : 0;
-				}
-			}
-		}
-		const FText Trial = bTrialApplied && DynamicSlots > 0
-			? FText::Format(LOCTEXT("TrialApplied", "ESSAI NON ENREGISTRÉ — teinte relative {0}, {1} slot(s) dynamique(s). Vérifier lame ET poignée.\n"),
-				FText::FromString(ColorTrialTint.ToString()), FText::AsNumber(DynamicSlots))
-			: LOCTEXT("TrialUnavailable", "ESSAI NON APPLIQUÉ — projection ou matériau incompatible.\n");
-		ComparisonDetails = FText::Format(LOCTEXT("TrialDetails", "{0}{1}"), Trial, ComparisonDetails);
-	}
-}
-
-void SGridItemWorkshop::StartColorTrial(const FLinearColor& RelativeTint)
-{
-	if (!Session.IsColorPilot())
-	{
-		return;
-	}
-	PendingLevel = INDEX_NONE;
-	PendingComparisonLevel = INDEX_NONE;
-	if (!Session.SelectLevel(1))
-	{
-		ResetColorTrial();
-		RefreshSelection(false);
-		return;
-	}
-	if (Context == EGridWorkshopContext::Held || Context == EGridWorkshopContext::Flight)
-	{
-		Context = EGridWorkshopContext::Examination;
-	}
-	ComparisonLevel = 2;
-	ColorTrialTint = RelativeTint;
-	RefreshSelection(false);
-	if (!bShowComparison)
-	{
-		ToggleComparison();
-	}
-	else
-	{
-		RefreshComparison(false);
-	}
-}
-
-void SGridItemWorkshop::ResetColorTrial()
-{
-	ColorTrialTint = FLinearColor::White;
-	RefreshComparison(false);
 }
 
 void SGridItemWorkshop::QueueComparisonLevel(int32 Level)
@@ -544,13 +438,10 @@ void SGridItemWorkshop::RefreshRegistry(bool bInitial)
 	bRefreshPending = false;
 	PendingLevel = INDEX_NONE;
 	PendingComparisonLevel = INDEX_NONE;
-	ColorTrialTint = FLinearColor::White;
 	Session.Rebuild();
 	if (bInitial && Session.GetSelectedId().IsNone() && !Session.GetEntries().IsEmpty())
 	{
-		const TSharedPtr<FGridWorkshopEntry>* Pilot = Session.GetEntries().FindByPredicate(
-			[](const TSharedPtr<FGridWorkshopEntry>& Entry) { return Entry->ArchetypeId == FName(TEXT("ARM014")); });
-		Session.Select(Pilot ? (*Pilot)->Id : Session.GetEntries()[0]->Id);
+		Session.Select(Session.GetEntries()[0]->Id);
 	}
 	RefreshList();
 	RefreshSelection(true);
@@ -614,7 +505,6 @@ void SGridItemWorkshop::OnSelection(TSharedPtr<FGridWorkshopEntry> Entry, ESelec
 	}
 	PendingLevel = INDEX_NONE;
 	PendingComparisonLevel = INDEX_NONE;
-	ColorTrialTint = FLinearColor::White;
 	Session.Select(Entry->Id);
 	RefreshSelection(true);
 }

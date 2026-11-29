@@ -86,41 +86,6 @@ bool FGridItemWorkshopSession::ResolveComparison(int32 Level, FGridItemInspectio
 	return FGridItemInspectionReadModel::ResolveExact(Registry.Get(), SelectedId, Level, Out);
 }
 
-bool FGridItemWorkshopSession::IsColorPilot() const
-{
-	return View.HasLevel() && !View.bPhysicalInstance &&
-		View.Item.ArchetypeId == FName(TEXT("ARM014")) &&
-		View.Item.ItemId == FName(TEXT("Weapon_StraightSword_01"));
-}
-
-bool FGridItemWorkshopSession::ResolveColorTrial(const FLinearColor& RelativeTint, FGridItemInspectionView& Out) const
-{
-	Out = FGridItemInspectionView();
-	if (!IsColorPilot() || SelectedLevel != 1 ||
-		(!RelativeTint.Equals(FLinearColor(1.25f, 1.45f, 1.65f, 1.0f)) && !RelativeTint.Equals(FLinearColor(1.25f, 0.72f, 0.32f, 1.0f))) ||
-		!ResolveComparison(2, Out) || !View.HasMeshReference() ||
-		Out.Item.WorldMesh != View.Item.WorldMesh ||
-		!Out.Item.WorldVisualTransform.Equals(View.Item.WorldVisualTransform))
-	{
-		Out = FGridItemInspectionView();
-		return false;
-	}
-
-	// A/B isolates base color against the actual N1 presentation.
-	// Only this copy is modified; N2 mechanical data and registry stay canonical.
-	Out.Item.WeaponFinish = View.Item.WeaponFinish;
-	if (Out.Item.WeaponFinish.FinishId.IsNone())
-	{
-		Out.Item.WeaponFinish.FinishId = FName(TEXT("Workshop_ARM014_ColorTrial"));
-	}
-	Out.Item.WeaponFinish.Tint = Out.Item.WeaponFinish.Tint * RelativeTint;
-	Out.Item.OrnamentMesh = View.Item.OrnamentMesh;
-	Out.Item.OrnamentTransform = View.Item.OrnamentTransform;
-	Out.Item.VisualEffects = View.Item.VisualEffects;
-	Out.Item.LightEmitter = View.Item.LightEmitter;
-	return true;
-}
-
 void FGridItemWorkshopSession::ClearSelection()
 {
 	SelectedId = NAME_None;
