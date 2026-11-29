@@ -219,8 +219,10 @@ bool FWeaponTooltipSlotIntegrationTest::RunTest(const FString&)
         View.WeaponProfile, TEXT("WeaponDice"));
     if (!TestNotNull(TEXT("Dice forwarded to slot view"), Dice))
         return false;
-    TestTrue(TEXT("Fallback tooltip contains real dice"),
-        Slot->GetTooltipText().ToString().Contains(Dice->ValueText.ToString()));
+    const auto& Profile = Dagger.Weapon.DamageDice;
+    const FString Suffix = Profile.FlatBonus == 0 ? FString() : FString::Printf(TEXT(" + %d"), Profile.FlatBonus);
+    TestEqual(TEXT("Slot presents the actual N9 dice"), Dice->ValueText.ToString(),
+        FString::Printf(TEXT("%dd%d%s"), Profile.DiceCount, Profile.DiceSides, *Suffix));
     const FGridItemTooltipEquipmentComparison* WeaponComp =
         View.EquipmentComparisons.FindByPredicate(
             [](const FGridItemTooltipEquipmentComparison& Comparison)
@@ -238,9 +240,16 @@ bool FWeaponTooltipSlotIntegrationTest::RunTest(const FString&)
         if (TestNotNull(TEXT("New weapon comparison reaches WBP read model"), WeaponDice))
         {
             TestFalse(TEXT("Dice remain purely textual"), WeaponDice->bHasDelta);
-            TestTrue(TEXT("Fallback comparison shows equipped dice"),
-                Slot->GetTooltipText().ToString().Contains(
-                    WeaponDice->EquippedText.ToString()));
+            TestEqual(TEXT("Comparison retains candidate dice"), WeaponDice->CandidateText.ToString(), Dice->ValueText.ToString());
+            FGridResolvedItem EquippedDefinition;
+            if (TestTrue(TEXT("Equipped N1 resolves"), Registry->ResolvePhysicalItem(Equipped, EquippedDefinition)))
+            {
+                const auto& EquippedDice = EquippedDefinition.Weapon.DamageDice;
+                const FString EquippedSuffix = EquippedDice.FlatBonus == 0 ? FString() :
+                    FString::Printf(TEXT(" + %d"), EquippedDice.FlatBonus);
+                TestEqual(TEXT("Comparison retains equipped N1 dice"), WeaponDice->EquippedText.ToString(),
+                    FString::Printf(TEXT("%dd%d%s"), EquippedDice.DiceCount, EquippedDice.DiceSides, *EquippedSuffix));
+            }
         }
     }
     return true;

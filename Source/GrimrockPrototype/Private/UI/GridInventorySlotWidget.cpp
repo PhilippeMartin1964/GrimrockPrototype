@@ -27,11 +27,6 @@
 DEFINE_LOG_CATEGORY_STATIC(LogGridInventoryUI, Log, All);
 namespace
 {
-    FText TooltipFormat(const TCHAR* Key, const FFormatNamedArguments& Args)
-    {
-        return FText::Format(FUILocalizationText::Get(Key), Args);
-    }
-
 	FText GetEquipmentSlotDisplayName(EGridEquipmentSlot Slot)
 	{
 		switch (Slot)
@@ -122,28 +117,6 @@ namespace
 			: FText::GetEmpty();
 	}
 
-	FText BuildUsageSummary(const FGridItemTooltipView& View)
-	{
-		TArray<FString> UsageParts;
-		if (View.bEquippable)
-		{
-			UsageParts.Add(TEXT("Équipable"));
-		}
-		if (View.bReadable)
-		{
-			UsageParts.Add(TEXT("Lisible"));
-		}
-		if (View.bCanAssignToHotbar)
-		{
-			UsageParts.Add(TEXT("Barre d'action"));
-		}
-		if (View.bProvidesLight)
-		{
-			UsageParts.Add(View.bLightEnabled ? TEXT("Lumière allumée") : TEXT("Lumière éteinte"));
-		}
-		return UsageParts.Num() > 0 ? FText::FromString(FString::Join(UsageParts, TEXT(" • "))) : FText::GetEmpty();
-	}
-
 	FString FormatTooltipNumber(float Value, bool bInteger)
 	{
 		if (bInteger)
@@ -197,61 +170,6 @@ namespace
 			{
 				AddTooltipStatLine(OutLines, Id, Label, ItemValue, EquippedValue, bInteger, bComparison);
 			});
-	}
-
-	FText BuildStatSummary(const TArray<FGridItemTooltipStatLine>& Lines, bool bIncludeDelta)
-	{
-		TArray<FString> Parts;
-		for (const FGridItemTooltipStatLine& Line : Lines)
-		{
-			if (bIncludeDelta && Line.bHasComparison)
-			{
-				// The same localized delta is used by the native tooltip and Examine.
-				Parts.Add(FString::Printf(TEXT("%s %s %s"),
-					*Line.Label.ToString(), *Line.ValueText.ToString(), *Line.DeltaDisplayText.ToString()));
-			}
-			else
-			{
-				Parts.Add(FString::Printf(TEXT("%s %s"), *Line.Label.ToString(), *Line.ValueText.ToString()));
-			}
-		}
-		return Parts.Num() > 0 ? FText::FromString(FString::Join(Parts, TEXT("\n"))) : FText::GetEmpty();
-	}
-
-	FText BuildComparisonSummary(const TArray<FGridItemTooltipEquipmentComparison>& Comparisons)
-	{
-		TArray<FString> Sections;
-		for (const FGridItemTooltipEquipmentComparison& Comparison : Comparisons)
-		{
-			const FString EquippedLabel = Comparison.EquippedItemDisplayText.ToString();
-			FString Section = FString::Printf(TEXT("%s — %s"), *Comparison.SlotLabel.ToString(), *EquippedLabel);
-			const FText Stats = BuildStatSummary(Comparison.StatLines, true);
-			if (!Stats.IsEmpty())
-			{
-				Section += TEXT("\n");
-				Section += Stats.ToString();
-			}
-            for (const FGridWeaponTooltipComparisonFact& Fact : Comparison.WeaponFacts)
-            {
-                FFormatNamedArguments Args;
-                Args.Add(TEXT("Label"), Fact.Label);
-                Args.Add(TEXT("Candidate"), Fact.CandidateText);
-                Args.Add(TEXT("Equipped"), Fact.EquippedText);
-                FText Line = TooltipFormat(
-                    TEXT("Inventory.Tooltip.Fallback.ComparisonFact"), Args);
-                if (Fact.bHasDelta)
-                {
-                    FFormatNamedArguments DeltaArgs;
-                    DeltaArgs.Add(TEXT("Line"), Line);
-                    DeltaArgs.Add(TEXT("Delta"), Fact.DeltaText);
-                    Line = TooltipFormat(
-                        TEXT("Inventory.Tooltip.Fallback.ComparisonDelta"), DeltaArgs);
-                }
-                Section += TEXT("\n") + Line.ToString();
-            }
-			Sections.Add(MoveTemp(Section));
-		}
-		return Sections.Num() > 0 ? FText::FromString(FString::Join(Sections, TEXT("\n\n"))) : FText::GetEmpty();
 	}
 }
 
@@ -503,82 +421,6 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 		}
 	}
 	return View;
-}
-
-FText UGridInventorySlotWidget::GetTooltipText() const
-{
-	const FGridItemTooltipView View = GetTooltipView();
-	if (!View.bValid)
-	{
-		return FText::GetEmpty();
-	}
-
-	TArray<FString> Sections;
-	Sections.Add(View.DisplayName.ToString());
-	if (!View.ItemType.IsEmpty())
-	{
-		Sections.Add(View.ItemType.ToString());
-	}
-	if (!View.Description.IsEmpty())
-	{
-		Sections.Add(View.Description.ToString());
-	}
-
-	TArray<FString> Facts;
-	if (View.Quantity > 1)
-	{
-		FFormatNamedArguments QuantityArgs;
-		QuantityArgs.Add(TEXT("Quantity"), FText::AsNumber(View.Quantity));
-		Facts.Add(TooltipFormat(TEXT("Inventory.Tooltip.Fallback.Quantity"), QuantityArgs).ToString());
-	}
-	FFormatNamedArguments WeightArgs;
-	WeightArgs.Add(TEXT("Weight"), View.WeightText);
-	Facts.Add(TooltipFormat(TEXT("Inventory.Tooltip.Fallback.Weight"), WeightArgs).ToString());
-	if (!View.CompatibleSlotsText.IsEmpty())
-	{
-		FFormatNamedArguments EquipmentArgs;
-		EquipmentArgs.Add(TEXT("Slots"), View.CompatibleSlotsText);
-		Facts.Add(TooltipFormat(TEXT("Inventory.Tooltip.Fallback.Equipment"), EquipmentArgs).ToString());
-	}
-	const FText UsageSummary = BuildUsageSummary(View);
-	if (!UsageSummary.IsEmpty())
-	{
-		Facts.Add(UsageSummary.ToString());
-	}
-	if (Facts.Num() > 0)
-	{
-		Sections.Add(FString::Join(Facts, TEXT("\n")));
-	}
-    if (View.WeaponProfile.bHasProfile)
-    {
-        FFormatNamedArguments HeadingArguments;
-        HeadingArguments.Add(TEXT("Level"), View.WeaponProfile.ItemLevel);
-        TArray<FString> WeaponLines = {
-            FText::Format(
-                FUILocalizationText::Get(TEXT("Inventory.Tooltip.Fallback.WeaponLevel")),
-                HeadingArguments).ToString()
-        };
-        for (const FGridWeaponTooltipFact& Fact : View.WeaponProfile.Facts)
-        {
-            FFormatNamedArguments WeaponFactArgs;
-            WeaponFactArgs.Add(TEXT("Label"), Fact.Label);
-            WeaponFactArgs.Add(TEXT("Value"), Fact.ValueText);
-            WeaponLines.Add(TooltipFormat(
-                TEXT("Inventory.Tooltip.Fallback.WeaponFact"), WeaponFactArgs).ToString());
-        }
-        Sections.Add(FString::Join(WeaponLines, TEXT("\n")));
-    }
-	const FText StatSummary = BuildStatSummary(View.StatLines, false);
-	if (!StatSummary.IsEmpty())
-	{
-		Sections.Add(StatSummary.ToString());
-	}
-	const FText ComparisonSummary = BuildComparisonSummary(View.EquipmentComparisons);
-	if (!ComparisonSummary.IsEmpty())
-	{
-		Sections.Add(ComparisonSummary.ToString());
-	}
-	return FText::FromString(FString::Join(Sections, TEXT("\n\n")));
 }
 
 UTexture2D* UGridInventorySlotWidget::GetIconTexture() const

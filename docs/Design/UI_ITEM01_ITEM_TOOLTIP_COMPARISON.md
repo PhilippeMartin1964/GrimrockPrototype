@@ -69,7 +69,7 @@ FGridItemTooltipStatLine
 
 Le Blueprint peut donc choisir ses couleurs et sa typographie sans recalculer les valeurs.
 
-Depuis UI-ITEM01-CLEAN01, le read model ne transporte plus de résumés textuels parallèles (`UsageSummary`, `StatSummary`, `ComparisonSummary`). Les tableaux structurés sont l'unique projection visuelle ; `GetTooltipText()` construit son fallback textuel à la demande pour l'action Examiner.
+Depuis UI-ITEM01-CLEAN01, le read model ne transporte plus de résumés textuels parallèles (`UsageSummary`, `StatSummary`, `ComparisonSummary`). Les tableaux structurés sont l'unique projection visuelle du tooltip. Depuis ARMEMENT-INSPECTION-CLEAN01.2C, l'ancien `GetTooltipText()` du slot est retiré ; Examiner dispose de sa propre présentation native issue du système d'objets.
 
 ## Statistiques projetées
 
@@ -151,9 +151,9 @@ La règle `Readable` est désormais partagée avec `UGridItemContextActionLibrar
 
 Les usages dépendant d'une cible monde, par exemple clé/serrure ou gemme/réceptacle, restent résolus par le système d'actions contextuelles et ne sont pas inventés par le tooltip.
 
-## Fallback texte
+## Présentation actuelle
 
-`GetTooltipText()` utilise le même `FGridItemTooltipView` structuré et formate à la demande les informations d'usage, les stats et les comparaisons.
+`GetTooltipView()` alimente le WBP_ItemTooltip via sa présentation native. L'ancien résumé textuel du slot n'a plus de consommateur ; les trois nœuds inactifs du WBP_InventorySlot ont été retirés et validés en PIE puis par le contrôle Blueprint natif. Le getter homonyme du portrait HUD est indépendant et conservé.
 
 Aucun résumé textuel préformaté n'est stocké en parallèle dans le read model.
 

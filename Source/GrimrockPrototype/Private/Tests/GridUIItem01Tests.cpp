@@ -106,8 +106,6 @@ bool FGridUIItem01TooltipProjectionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Tooltip reports enabled light state"), View.bLightEnabled);
 	TestEqual(TEXT("Tooltip light presentation is projected"), View.LightStateText.ToString(), FString(TEXT("Lumière : allumée")));
 	TestTrue(TEXT("Tooltip exposes the Belt compatibility"), View.CompatibleSlotsText.ToString().Contains(TEXT("Ceinture")));
-	TestTrue(TEXT("Fallback tooltip contains the authored description"),
-		SlotWidget->GetTooltipText().ToString().Contains(TEXT("Un objet de test pour le tooltip.")));
 
 	const FGridItemTooltipStatLine* Strength = FindLine(View.StatLines, TEXT("Strength"));
 	TestNotNull(TEXT("Strength stat line exists"), Strength);
@@ -202,7 +200,6 @@ bool FGridUIItem01EmptyEquipmentComparisonTest::RunTest(const FString& Parameter
 		TestEqual(TEXT("Empty-slot Strength delta presentation is projected"), Strength->DeltaDisplayText.ToString(), FString(TEXT("(Δ +2)")));
 	}
 
-	TestTrue(TEXT("Fallback tooltip labels the empty equipment reference"), SlotWidget->GetTooltipText().ToString().Contains(TEXT("vide")));
 	return true;
 }
 

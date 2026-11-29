@@ -78,10 +78,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory|Tooltip")
 	FGridItemTooltipView GetTooltipView() const;
 
-
-	UFUNCTION(BlueprintCallable, Category = "Inventory|Slot")
-	FText GetTooltipText() const;
-
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Slot")
 	UTexture2D* GetIconTexture() const;
 

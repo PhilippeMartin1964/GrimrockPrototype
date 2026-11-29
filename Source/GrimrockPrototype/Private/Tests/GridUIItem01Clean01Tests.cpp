@@ -22,7 +22,8 @@ bool FGridUIItem01Clean01NoLegacyTooltipProjectionTest::RunTest(const FString& P
 	const FName RemovedFunctions[] = {
 		TEXT("GetItemTypeDisplayText"),
 		TEXT("GetCompatibleEquipmentSlotsText"),
-		TEXT("GetLightTooltipText")
+		TEXT("GetLightTooltipText"),
+		TEXT("GetTooltipText")
 	};
 	for (const FName FunctionName : RemovedFunctions)
 	{
@@ -34,7 +35,6 @@ bool FGridUIItem01Clean01NoLegacyTooltipProjectionTest::RunTest(const FString& P
 	TestNotNull(TEXT("Slot quantity helper remains for WBP_InventorySlot"),
 		SlotClass->FindFunctionByName(TEXT("GetQuantityText")));
 	TestNotNull(TEXT("Canonical structured tooltip projection remains"), SlotClass->FindFunctionByName(TEXT("GetTooltipView")));
-	TestNotNull(TEXT("Blueprint-callable tooltip text remains"), SlotClass->FindFunctionByName(TEXT("GetTooltipText")));
 
 	UScriptStruct* StatLineStruct = FGridItemTooltipStatLine::StaticStruct();
 	UScriptStruct* ComparisonStruct = FGridItemTooltipEquipmentComparison::StaticStruct();
@@ -56,7 +56,7 @@ bool FGridUIItem01Clean01NoLegacyTooltipProjectionTest::RunTest(const FString& P
 		FindFProperty<FProperty>(ComparisonStruct, TEXT("EquippedItemDisplayText")));
 	TestNull(TEXT("Duplicated, preformat delta intermediate removed"),
 		FindFProperty<FProperty>(StatLineStruct, TEXT("DeltaText")));
-	TestNotNull(TEXT("Shared native/Examine delta text remains"),
+	TestNotNull(TEXT("Structured tooltip delta text remains"),
 		FindFProperty<FProperty>(StatLineStruct, TEXT("DeltaDisplayText")));
 
 	return true;
