@@ -245,7 +245,8 @@ function Assert-GatherIntegrity {
         "UMG TextBlock placeholder key" = "TextBlockDefaultValue"
         "UMG TextBlock placeholder source" = '"Text": "Text Block"'
         "test fixture subtree" = "/Game/GrimrockPrototype/Core/DataAssets/Tests/"
-        "test note fixture" = "DA_Item_TestNote"
+        # The canonical definition in Items/Definitions is a runtime asset since ARM-CLEAN06.
+        "retired test note package" = "/Game/GrimrockPrototype/Core/DataAssets/Items/DA_Item_TestNote"
         "test book page fixture" = "DA_BookPage_Test"
         "test scroll fixture" = "DA_Scroll_Test"
         "reflected spell school metadata" = "EGridSpellSchool"

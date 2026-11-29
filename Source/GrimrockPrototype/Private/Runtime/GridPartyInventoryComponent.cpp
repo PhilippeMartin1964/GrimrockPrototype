@@ -1497,7 +1497,7 @@ bool UGridPartyInventoryComponent::TryConsumeSelfRestorativeQuickItem(
     if (HealthAfter <= HealthBefore && ManaAfter <= ManaBefore)
     {
         OutError = NSLOCTEXT("GridItemActions", "ConsumeNoUsefulEffect",
-            "Aucun effet utile : les ressources du personnage sont déjà au maximum.");
+            "Les ressources du personnage sont déjà au maximum.");
         return false;
     }
 

@@ -258,7 +258,7 @@ Il échoue si réapparaissent :
 TextBlockDefaultValue
 "Text": "Text Block"
 Core/DataAssets/Tests/
-DA_Item_TestNote
+/Game/GrimrockPrototype/Core/DataAssets/Items/DA_Item_TestNote
 DA_BookPage_Test
 DA_Scroll_Test
 EGridSpellSchool
@@ -439,3 +439,7 @@ placeholders UMG, fixtures de test et dépendance à des enum DisplayName — on
 Toute nouvelle migration d'ownership de texte appartient désormais à
 `UI-LOCALIZATION03` ou à une campagne ultérieure, et ne doit pas rouvrir
 UI-LOCALIZATION02 sans régression explicitement démontrée.
+
+### Mise à jour après ARM-CLEAN06 (29.11.2026)
+
+La définition canonique `Items/Definitions/DA_Item_TestNote` appartient désormais au registre runtime. Le garde-fou interdit l'ancien chemin et le sous-arbre Tests, non le nom de la définition canonique. Les deux Readables protégés ne sont ni déplacés ni modifiés. Le pipeline continue de refuser les conflits réels. Voir ARMEMENT-INSPECTION02.5B.9A.1 pour le retour de recette et le correctif.

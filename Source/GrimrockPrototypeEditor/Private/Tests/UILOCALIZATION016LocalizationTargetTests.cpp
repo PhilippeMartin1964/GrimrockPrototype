@@ -126,6 +126,8 @@ bool FUILOCALIZATION016TargetContractTest::RunTest(const FString&)
 		TestTrue(TEXT("Smoke script restores volatile generated outputs after validation"), RunScript.Contains(TEXT("Restore-FileSnapshot")) && RunScript.Contains(TEXT("Volatile generated localization outputs restored after smoke validation")));
 		TestTrue(TEXT("Smoke script rejects UMG TextBlock placeholders"), RunScript.Contains(TEXT("TextBlockDefaultValue")));
 		TestTrue(TEXT("Smoke script rejects test fixtures in the player manifest"), RunScript.Contains(TEXT("/Game/GrimrockPrototype/Core/DataAssets/Tests/")));
+		TestTrue(TEXT("Smoke script rejects the retired note package by path"), RunScript.Contains(TEXT("/Game/GrimrockPrototype/Core/DataAssets/Items/DA_Item_TestNote")));
+		TestFalse(TEXT("Smoke script does not reject the canonical note by basename"), RunScript.Contains(TEXT("\"test note fixture\" = \"DA_Item_TestNote\"")));
 		TestTrue(TEXT("Smoke script rejects reflected enum metadata"), RunScript.Contains(TEXT("EGridSpellSchool")) && RunScript.Contains(TEXT("ERPGSkillGoverningAttribute")));
 		TestTrue(TEXT("Smoke script requires an empty localization conflict report"), RunScript.Contains(TEXT("Game_Conflicts.txt")) && RunScript.Contains(TEXT("Localization conflict report is not empty")));
 		TestFalse(TEXT("Smoke script does not contain ambiguous LASTEXITCODE interpolation"), RunScript.Contains(TEXT("$LASTEXITCODE:")));
@@ -291,7 +293,7 @@ bool FUILOCALIZATION022FullGameGatherContractTest::RunTest(const FString&)
 		TestFalse(TEXT("Materialized manifest excludes UMG TextBlock placeholder keys"), MaterializedManifest.Contains(TEXT("TextBlockDefaultValue")));
 		TestFalse(TEXT("Materialized manifest excludes UMG TextBlock placeholder source text"), MaterializedManifest.Contains(TEXT("\"Text\": \"Text Block\"")));
 		TestFalse(TEXT("Materialized manifest excludes the test fixture subtree"), MaterializedManifest.Contains(TEXT("/Game/GrimrockPrototype/Core/DataAssets/Tests/")));
-		TestFalse(TEXT("Materialized manifest excludes the test-note fixture"), MaterializedManifest.Contains(TEXT("DA_Item_TestNote")));
+		TestFalse(TEXT("Materialized manifest excludes the retired test-note package"), MaterializedManifest.Contains(TEXT("/Game/GrimrockPrototype/Core/DataAssets/Items/DA_Item_TestNote")));
 		TestFalse(TEXT("Materialized manifest excludes the test book-page fixture"), MaterializedManifest.Contains(TEXT("DA_BookPage_Test")));
 		TestFalse(TEXT("Materialized manifest excludes the test scroll fixture"), MaterializedManifest.Contains(TEXT("DA_Scroll_Test")));
 		TestFalse(TEXT("Materialized manifest excludes reflected spell-school metadata"), MaterializedManifest.Contains(TEXT("EGridSpellSchool")));
