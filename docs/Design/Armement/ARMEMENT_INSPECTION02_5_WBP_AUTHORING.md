@@ -177,3 +177,11 @@ Le commit `f7c64ec8` échoue en compilation Editor (issue #247, C2672, ligne 275
 ### ARMEMENT-INSPECTION02.5B.8A — cook Shipping
 
 Les quatre statuts de `9da08eca` (SilentTask, LocalAuto, InspectionGPU et InspectionPIE) sont success. Le lot ajoute au script de packaging le contrôle de 18 ressources de recette dans le cook Windows, puis le passage ciblé InspectionCook dans l'agent. Le jeu packagé n'est pas lancé par ce contrôle : la recette runtime, la comparaison visuelle et la localisation fr/en restent distinctes. Aucun asset de production ni réglage moteur modifié. Les chemins vérifiés correspondent aux ressources versionnées du dépôt.
+
+### ARMEMENT-INSPECTION02.5B.8B / 9A — recette utilisateur et préparation FR/EN
+
+Le propriétaire valide le 29.11.2026 les sept critères Shipping sur `e6d4be739f4c9d54069334875fb369462d3688d2` : ouverture inventaire, parité visuelle atelier, netteté au zoom, rotation/zoom/pan, flamme de la torche, animation et transparence de la potion, fermeture et retour normal au jeu. Les cinq statuts Windows de ce SHA sont success (SilentTask, LocalAuto, InspectionGPU, InspectionPIE, InspectionCook).
+
+Le script existant ApplyEnglishSmokeTranslations reçoit 63 traductions ciblées : douze libellés Examiner, libellés communs, niveau, coûts, caractéristiques, dégâts, résistances et attributs. Les 53 entrées précédentes sont inchangées et correspondaient aux traductions versionnées. Le commandlet de smoke contrôle en fr/en les douze libellés et cinq clés partagées après compilation des ressources. Le séparateur du conseil souris est conservé sans caractères non ASCII dans le script PowerShell. Aucune nouvelle clé, aucun changement de ST_UI ou WBP, aucune traduction des noms/descriptions métier inventée.
+
+Les PO et locres du dépôt ne sont pas encore régénérés : exécuter localement le pipeline existant `Scripts/Localization/RunLocalizationSmoke.ps1 -EngineRoot D:/UE_5.5 -KeepGeneratedOutputs` après synchronisation, UE fermé et état Git vérifié. Examiner le diff natif, préserver les traductions existantes, valider les références réelles du Designer et les deux cultures en jeu avant publication des projections. La recette FR/EN reste ouverte. Aucun changement de l'agent ni de l'installation moteur.

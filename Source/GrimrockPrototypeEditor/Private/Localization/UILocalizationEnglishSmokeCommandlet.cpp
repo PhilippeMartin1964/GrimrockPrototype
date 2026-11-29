@@ -168,6 +168,42 @@ int32 UUILocalizationEnglishSmokeCommandlet::Main(const FString& Params)
 	CheckText(TEXT("en"), TEXT("Combat.Targeting.SelectDungeonCell"), TEXT("Select a dungeon cell."));
 	CheckText(TEXT("en"), TEXT("Progression.LevelUp.CharacterFallback"), TEXT("Character {Index}"));
 
+	// ARMEMENT-INSPECTION02.5B.9A: exercise compiled resources, not just the PO.
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Title"), TEXT("Examiner"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Title"), TEXT("Examine"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.PreviewUnavailable"), TEXT("Aperçu 3D indisponible"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.PreviewUnavailable"), TEXT("3D preview unavailable"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.View.Front"), TEXT("Face"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.View.Front"), TEXT("Front"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.View.Side"), TEXT("Profil"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.View.Side"), TEXT("Side"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.View.Back"), TEXT("Dos"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.View.Back"), TEXT("Back"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.View.Reset"), TEXT("Recentrer"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.View.Reset"), TEXT("Reset view"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.ControlsHint"), TEXT("Glisser gauche : tourner · glisser droit ou milieu : déplacer · molette : zoom"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.ControlsHint"), TEXT("Left drag: rotate · right or middle drag: pan · wheel: zoom"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Weight"), TEXT("Poids unitaire (kg)"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Weight"), TEXT("Unit weight (kg)"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Quantity"), TEXT("Quantité"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Quantity"), TEXT("Quantity"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Stats"), TEXT("Caractéristiques"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Stats"), TEXT("Item attributes"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Actions"), TEXT("Actions associées"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Actions"), TEXT("Bound actions"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Close"), TEXT("Fermer"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Close"), TEXT("Close"));
+	CheckText(TEXT("fr"), TEXT("Inventory.Tooltip.ItemLevelFormat"), TEXT("Niveau {Level}"));
+	CheckText(TEXT("en"), TEXT("Inventory.Tooltip.ItemLevelFormat"), TEXT("Level {Level}"));
+	CheckText(TEXT("fr"), TEXT("Inventory.Tooltip.Weapon.Stat.DamageType"), TEXT("Type de dégâts"));
+	CheckText(TEXT("en"), TEXT("Inventory.Tooltip.Weapon.Stat.DamageType"), TEXT("Damage type"));
+	CheckText(TEXT("fr"), TEXT("Inventory.Tooltip.Global.Stat.CurrentPhysicalArmor"), TEXT("Armure restante"));
+	CheckText(TEXT("en"), TEXT("Inventory.Tooltip.Global.Stat.CurrentPhysicalArmor"), TEXT("Remaining armor"));
+	CheckText(TEXT("fr"), TEXT("Combat.Cost.ActionPointsMana"), TEXT("{ActionPoints} PA | {Mana} mana"));
+	CheckText(TEXT("en"), TEXT("Combat.Cost.ActionPointsMana"), TEXT("{ActionPoints} AP | {Mana} mana"));
+	CheckText(TEXT("fr"), TEXT("CharacterCreation.Attribute.Strength"), TEXT("Force"));
+	CheckText(TEXT("en"), TEXT("CharacterCreation.Attribute.Strength"), TEXT("Strength"));
+
 	Internationalization.RestoreCultureState(Snapshot);
 	LocalizationManager.RefreshResources();
 	LocalizationManager.WaitForAsyncTasks();
