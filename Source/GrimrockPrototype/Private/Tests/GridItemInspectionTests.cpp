@@ -494,6 +494,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridItemExaminationRouteTest, "Grimrock.UI.Ite
 
 bool FGridItemExaminationRouteTest::RunTest(const FString&)
 {
+	TestNull(TEXT("Legacy examination Blueprint event removed"), UGridInventoryWidget::StaticClass()->FindFunctionByName(TEXT("PresentItemExamination")));
+	TestNotNull(TEXT("Independent reading event remains"), UGridInventoryWidget::StaticClass()->FindFunctionByName(TEXT("PresentItemReading")));
 	FGridItemInstance Original = MakePhysicalItem(TEXT("Weapon_StraightSword_01"), 5);
 	Original.OwnerGuid = FGuid::NewGuid();
 	Original.OwnerCharacterIndex = 0;

@@ -413,9 +413,6 @@ public:
 	void OnItemReadPanelCloseRequested(FName Reason);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "Inventory|Context Actions")
-	void PresentItemExamination(const FGridItemInstance& Item, const FText& ExaminationText);
-
-	UFUNCTION(BlueprintImplementableEvent, Category = "Inventory|Context Actions")
 	void PresentItemReading(const FGridItemInstance& Item, const FText& Title, const FText& ReadText);
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory|Drag")
@@ -459,7 +456,6 @@ private:
 	void RemoveGeneratedInventorySlotsFromRegistry();
 	void RegisterPaperDollEquipmentSlotWidget(UGridInventorySlotWidget* SlotWidget, EGridEquipmentSlot EquipmentSlot, const TCHAR* WidgetName);
 	void RegisterPaperDollEquipmentSlotWidgets();
-	UGridInventorySlotWidget* FindRegisteredSlotWidget(EGridInventoryUiSlotType SlotType, int32 SlotIndex) const;
 	bool ExecuteResolvedInventoryContextAction(
 		const FGridItemContextAction& Action, const FGridFacingTargetContext& FacingTarget, EGridInventoryUiSlotType SourceSlotType, int32 SourceSlotIndex);
 	EGridEquipmentSlot ResolveSourceEquipmentSlot(const FGridItemContextAction& Action, EGridInventoryUiSlotType SourceSlotType) const;

@@ -115,7 +115,7 @@ Tant que ces slots ne sont pas ajoutés au modèle, les Blueprints ne doivent pa
 | Clic action menu | `WBP_ItemActionButton` | Action reconstruite et validée par index | `ExecuteInventoryContextActionByIndex` puis `ExecuteResolvedInventoryContextAction` | `RefreshInventory` si action exécutée | `GridItemActions ExecuteByIndex`, `Execute ...` |
 | Clic extérieur menu | `WBP_ItemActionMenu` click catcher | Blueprint vérifie que le clic est hors panneau | `CloseItemActionMenu("ClickOutside")` puis retrait du menu uniquement | Pas de refresh gameplay | `GridItemActionMenu Closed` |
 | Tooltip hover | `WBP_ItemTooltip` / slot widget | Lecture passive | Aucune mutation | Affichage tooltip uniquement | Pas de log requis |
-| Examiner | Menu action par index | Source et action disponibles | `PresentItemExamination` | Panneau Blueprint stable à terme | `GridItemActions Execute Examine` |
+| Examiner | Menu action par index | Source physique et action valides | `TryOpenItemExamination` | `WBP_ItemExamination`, aperçu 3D ou icône ; refus si contexte invalide | `[ItemExamination] Opened` / `Open refused` |
 | Lire | Menu action par index | Item lisible | `PresentItemReading` | Panneau Blueprint persistant | `GridItemActions Execute Read` |
 | Placement sur cible | Menu action par index | Cible face au groupe, acceptation réceptacle | `UGridItemTransferService` | Refresh + sync visuel si source équipée | `GridItemActions Execute PlaceOnTarget`, `GridItemTransfer` |
 | Insertion serrure | Menu action par index | WallLock face au groupe et clé compatible | `TransferInventorySlotToWallLock` | Refresh après succès | `GridItemActions Execute InsertIntoTarget`, `GridWallLock UnlockSuccess` |

@@ -1663,22 +1663,7 @@ bool UGridInventoryWidget::ExecuteResolvedInventoryContextAction(
 				CloseItemActionMenu(TEXT("ExaminationSourceChanged"));
 				break;
 			}
-			if (TryOpenItemExamination(Registry, SourceSlotType, SourceSlotIndex))
-			{
-				return true; // Read-only: no inventory refresh or mutation.
-			}
-			const UGridInventorySlotWidget* SourceWidget = FindRegisteredSlotWidget(SourceSlotType, SourceSlotIndex);
-			FText TooltipText = Metadata.DisplayName;
-			if (SourceWidget && SourceWidget->GetCachedItem().RuntimeObjectId == LastContextItem.RuntimeObjectId)
-			{
-				const FText FromSlot = SourceWidget->GetTooltipText();
-				if (!FromSlot.IsEmpty()) TooltipText = FromSlot;
-			}
-			UE_LOG(LogGridInventoryUI, Verbose, TEXT("GridItemActions Execute Examine Item=%s"), *LastContextItem.ItemDefinitionId.ToString());
-			UE_LOG(LogGridInventoryUI, Log, TEXT("[ItemExamination] Using legacy Blueprint fallback PresentItemExamination"));
-			PresentItemExamination(LastContextItem, TooltipText);
-			bExecuted = true;
-			break;
+			return TryOpenItemExamination(Registry, SourceSlotType, SourceSlotIndex); // Read-only: no inventory refresh or mutation.
 		}
 
 		case EGridItemActionType::Read:
@@ -2609,36 +2594,6 @@ bool UGridInventoryWidget::HandleSlotDrop(
 	ValidateOwnership();
 	RefreshInventory();
 	return bResult;
-}
-
-UGridInventorySlotWidget* UGridInventoryWidget::FindRegisteredSlotWidget(EGridInventoryUiSlotType SlotType, int32 SlotIndex) const
-{
-	switch (SlotType)
-	{
-		case EGridInventoryUiSlotType::Inventory:
-			for (UGridInventorySlotWidget* SlotWidget : RegisteredInventorySlots)
-			{
-				if (SlotWidget && SlotWidget->InventorySlotIndex == SlotIndex)
-				{
-					return SlotWidget;
-				}
-			}
-			return nullptr;
-		case EGridInventoryUiSlotType::Equipment:
-			if (const TObjectPtr<UGridInventorySlotWidget>* SlotWidget = RegisteredEquipmentSlotWidgets.Find(static_cast<EGridEquipmentSlot>(SlotIndex)))
-			{
-				return SlotWidget->Get();
-			}
-			return nullptr;
-		case EGridInventoryUiSlotType::MainHand:
-			return MainHandSlotWidget;
-		case EGridInventoryUiSlotType::OffHand:
-			return OffHandSlotWidget;
-		case EGridInventoryUiSlotType::Cursor:
-			return CursorSlotWidget;
-		default:
-			return nullptr;
-	}
 }
 
 bool UGridInventoryWidget::HandleInventorySlotClicked(int32 SlotIndex)

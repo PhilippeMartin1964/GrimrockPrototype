@@ -397,6 +397,13 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					if (Inventory->BuildContextActionsForSlot(EGridInventoryUiSlotType::Inventory, Slot, Target, Actions) &&
 						Inventory->LastContextItem.ItemDefinitionId == TEXT("Item_Torch") && Inventory->LastContextItem.bLightsEnabled)
 					{
+						const auto ExaminationClass = Party->ItemExaminationWidgetClass;
+						Party->ItemExaminationWidgetClass = nullptr;
+						const bool bOpenedWithoutClass = Inventory->ExecuteInventoryContextAction(
+							EGridItemActionType::Examine, EGridInventoryUiSlotType::Inventory, Slot);
+						Party->ItemExaminationWidgetClass = ExaminationClass;
+						TestFalse(TEXT("Missing examination class is not a successful action"), bOpenedWithoutClass);
+						TestFalse(TEXT("Missing examination class leaves no open examination"), Inventory->IsItemExaminationOpen());
 						if (TestTrue(TEXT("Inventory Examine opens in PIE"),
 							Inventory->ExecuteInventoryContextAction(EGridItemActionType::Examine, EGridInventoryUiSlotType::Inventory, Slot) &&
 							Inventory->IsItemExaminationOpen()))

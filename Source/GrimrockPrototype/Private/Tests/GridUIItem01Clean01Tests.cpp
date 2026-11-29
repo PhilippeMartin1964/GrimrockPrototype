@@ -34,7 +34,7 @@ bool FGridUIItem01Clean01NoLegacyTooltipProjectionTest::RunTest(const FString& P
 	TestNotNull(TEXT("Slot quantity helper remains for WBP_InventorySlot"),
 		SlotClass->FindFunctionByName(TEXT("GetQuantityText")));
 	TestNotNull(TEXT("Canonical structured tooltip projection remains"), SlotClass->FindFunctionByName(TEXT("GetTooltipView")));
-	TestNotNull(TEXT("Examine fallback text remains"), SlotClass->FindFunctionByName(TEXT("GetTooltipText")));
+	TestNotNull(TEXT("Blueprint-callable tooltip text remains"), SlotClass->FindFunctionByName(TEXT("GetTooltipText")));
 
 	UScriptStruct* StatLineStruct = FGridItemTooltipStatLine::StaticStruct();
 	UScriptStruct* ComparisonStruct = FGridItemTooltipEquipmentComparison::StaticStruct();
