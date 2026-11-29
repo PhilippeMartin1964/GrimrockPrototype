@@ -171,3 +171,9 @@ Contrat de noms : Image_RenderTarget, Image_FallbackIcon, Text_PreviewUnavailabl
 ### 02.5B.2 / 02.5B.4 — données complémentaires et préparation native
 
 Route `d778ec76` : SilentTask et LocalAuto success. Les bonus/résistances non-ARM, réserve magique restante/max et actions liées sont projetés dans le parent, avec une section Actions distincte. Les clés nouvelles sont strictement des libellés statiques Designer dans UI.csv ; aucune lecture C++ de ces clés avant ST_UI. Le [guide d'authoring](ARMEMENT_INSPECTION02_5_WBP_AUTHORING.md) fixe le contrat exact, les traductions proposées et la porte native. La matérialisation ST_UI, les ressources Game/fr/en, le WBP, son assignation au pawn et la recette GPU restent à exécuter. Les effets/réactions/prérequis approfondis restent hors de la première recette de base. Aucun asset binaire ni gameplay modifié.
+
+### 02.5 — clôture du périmètre joueur (29.11.2026)
+
+Le guide [Examiner](ARMEMENT_INSPECTION02_5_WBP_AUTHORING.md#armement-inspection025b9c--clôture-du-périmètre-examiner) consolide les preuves : recette Shipping 7/7 et cook sur `e6d4be73`, localisation native et recette PIE FR/EN 7/7 sur `ef88545e`, retrait Blueprint sur `a3ded288`, retrait C++ et quatre statuts Windows success sur `ca1d844b537582c5dd2c55ffe4432d2704442365`. Le périmètre de base de 02.5 est accepté. Ne pas présenter le cook antérieur comme un cook du dernier SHA ni les recettes comme une couverture exhaustive de toutes les résolutions et catégories. Traduction générale et enrichissements métier différés ; aucun travail 02.6 autorisé.
+
+**Prochaine priorité :** reprendre ARM014 au dernier état de sa [fiche](ARM014_Epee_Droite.md), après le refus du premier essai de rugosité, avec les essais de couleur et le socle d'ornement déjà présents. Aucun choix de matériau, de couleur ou d'ornement définitif n'est déduit de la clôture d'Examiner.

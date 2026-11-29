@@ -201,3 +201,22 @@ Le pipeline natif relancé le 29.11.2026 termine toutes les étapes (Gather sans
 Le propriétaire a contrôlé les deux WBP d'inventaire et la recherche globale Blueprint, supprimé l'ancien événement et validé compilation, Examiner et Lire en PIE (5/5). Seul WBP_InventoryBag a été modifié et publié au SHA `a3ded2889b638fefc701784250f7807c77cd397c`, SilentTask et LocalAuto success.
 
 Le nettoyage C++ retire PresentItemExamination, sa reconstruction textuelle de secours et le helper privé FindRegisteredSlotWidget sans autre appel. Examiner retourne directement le résultat de TryOpenItemExamination : un refus n'est plus annoncé comme un succès et n'entraîne pas de RefreshInventory. Aucun changement de l'identité physique, du widget authoré, de la capture, du repli par icône ou de PresentItemReading. GetTooltipText du slot reste exposé aux Blueprints et couvert par ses tests ; l'absence de consommateurs Blueprint n'est pas établie par le seul retrait de l'événement. Le test RouteIdentity contrôle aussi le retrait de l'événement réfléchi et la conservation de Lire. Le scénario PIEEvidence vérifie le refus sans classe assignée, restaure la classe puis exécute la recette existante. Aucun nouvel asset, texte joueur ou changement de ressources linguistiques. Validation Windows et gates de rendu à confirmer sur le SHA de ce lot avant clôture.
+
+### ARMEMENT-INSPECTION02.5B.9C — clôture du périmètre Examiner
+
+Le SHA final technique `ca1d844b537582c5dd2c55ffe4432d2704442365` reçoit SilentTask, LocalAuto, InspectionGPU et InspectionPIE success. Le raccord historique est retiré et le refus d'ouverture sans classe de widget est couvert par PIEEvidence. L'agent confirme la compilation Editor et Shipping, la campagne Automation et les trois tests RHI (StudioLightingGPU, StudioEffectsGPU, ParityEvidence) ainsi que le parcours inventaire PIE sur RHI réel.
+
+| Preuve | SHA de référence | Résultat |
+| --- | --- | --- |
+| Cook Shipping, 18 ressources | `e6d4be739f4c9d54069334875fb369462d3688d2` | InspectionCook success |
+| Exécution Shipping par le propriétaire | `e6d4be739f4c9d54069334875fb369462d3688d2` | 7/7 |
+| Ressources FR/EN et smoke | `ef88545e0cef7549ab60157d65c0a1454d196ea5` | 89 PASS dans le pipeline local, deux statuts Windows success |
+| Recette FR/EN en PIE | `ef88545e0cef7549ab60157d65c0a1454d196ea5` | 7/7 propriétaire |
+| Nettoyage WBP et lecture | `a3ded2889b638fefc701784250f7807c77cd397c` | 5/5 propriétaire, deux statuts Windows success |
+| Nettoyage C++ et non-régression | `ca1d844b537582c5dd2c55ffe4432d2704442365` | quatre statuts Windows success |
+
+La recette Shipping concerne son package identifié, et non un nouveau package du SHA final : le cook complet n'a pas été redéclenché après le nettoyage. Les contrôles de DPI sur toutes les résolutions prévues, de chaque catégorie d'objet et des transitions ne constituent pas une nouvelle recette exhaustive attestée par ces statuts. Le périmètre de base effectivement livré et accepté est clôturé ; les enrichissements métier (réactions et prérequis détaillés, traduction complète, éventuels parcours décor) restent différés, sans extension implicite du périmètre.
+
+Le présentateur isolé, le repli par icône, les tests GPU/PIE, les outils de validation et les ressources linguistiques restent utiles. GetTooltipText est conservé comme API Blueprint non prouvée morte. Les deux Readables, les sauvegardes personnelles et le worktree permanent de validation sont préservés. Les preuves locales sous Saved/Automation, Saved/Localization et les packages de recette sont conservées à titre de reproductibilité ; aucun nettoyage de fichiers locaux non inspectés ni de l'installation moteur n'est effectué. Ce lot documentaire ne modifie ni code, ni assets, ni scripts, ni données de sauvegarde.
+
+Reprendre la fiche [ARM014](ARM014_Epee_Droite.md) à son dernier état réel : les essais de rugosité ont été refusés pour visibilité insuffisante et retirés ; les contrastes de couleur restent des essais non approuvés et le socle d'ornement solide n'est pas une production définitive. La suite est la recette artistique et la reprise de la progression fine, sans réintroduire le pilote de rugosité rejeté ni écrire dans les catalogues partagés sans preuve. 02.6 reste soumis à autorisation explicite.
