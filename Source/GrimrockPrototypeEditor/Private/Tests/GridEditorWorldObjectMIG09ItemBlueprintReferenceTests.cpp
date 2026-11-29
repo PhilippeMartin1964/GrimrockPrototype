@@ -18,6 +18,7 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Modules/ModuleManager.h"
 #include "UI/GridInventorySlotWidget.h"
+#include "UI/GridPartyPortraitHudWidget.h"
 #include "UObject/UnrealType.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -229,6 +230,22 @@ bool FGridEditorWorldObjectMIG09ItemLegacyBlueprintReferenceAuditTest::RunTest(c
 			}
 
 			const FName FunctionName = CallFunction->FunctionReference.GetMemberName();
+			// CLEAN01.2: reuse this native graph scan before retiring the slot's
+			// textual projection. The portrait HUD has a distinct live getter.
+			if (FunctionName == TEXT("GetTooltipText"))
+			{
+				const UFunction* Target = CallFunction->GetTargetFunction();
+				if (!Target || Target->GetOuter() == UGridInventorySlotWidget::StaticClass())
+				{
+					AddError(FString::Printf(TEXT("CLEAN01.2 slot tooltip call requires review: %s :: Graph=%s"),
+						*BlueprintAssetData.PackageName.ToString(), *GetNameSafe(CallFunction->GetGraph())));
+				}
+				else if (Target->GetOuter() != UGridPartyPortraitHudWidget::StaticClass())
+				{
+					AddError(FString::Printf(TEXT("CLEAN01.2 ambiguous tooltip call requires review: %s :: Graph=%s"),
+						*BlueprintAssetData.PackageName.ToString(), *GetNameSafe(CallFunction->GetGraph())));
+				}
+			}
 			if (FunctionName == TEXT("ResolveFacingTarget") && CallFunction->FindPin(TEXT("ItemDefinition")))
 				ItemContractReferences.Add(BlueprintAssetData.PackageName.ToString() +
 					TEXT(" :: ResolveFacingTarget still has the historical parameter"));
