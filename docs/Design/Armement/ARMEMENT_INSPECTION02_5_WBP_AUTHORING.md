@@ -250,3 +250,24 @@ CLEAN01.6 `f070ead81518c31cf11db47d5beb708a5c0decf1` : SilentTask, LocalAuto, In
 ### CLEAN01.2B / CLEAN01.2C — retrait du dernier tooltip textuel historique
 
 Le contrôle CLEAN01.2A a identifié un appel dans WBP_InventorySlot / EventGraph (issue #248). La recette locale du propriétaire a confirmé que ses deux consommateurs n'avaient aucune entrée d'exécution ; il a supprimé les trois nœuds, compilé et sauvegardé le WBP et validé en PIE le survol d'une arme et d'un slot vide. Le commit natif `aa0511db903241f7c4bc9c91af3319328a01e00c` ne modifie que ce WBP ; SilentTask et LocalAuto success, incluant le parcours natif des références Blueprint de /Game. CLEAN01.2C retire GetTooltipText du slot, TooltipFormat, BuildUsageSummary, BuildStatSummary et BuildComparisonSummary. GetTooltipView, GetDisplayNameText, GetQuantityText, GetIconTexture, le formatage des lignes structurées et le getter homonyme du portrait HUD restent intacts. Le test de réflexion exige désormais l'absence de l'ancien getter ; les assertions sur le texte de repli sont retirées au profit des contrôles structurés déjà présents, et le scénario dague N9/N1 vérifie directement les formules de dés issues des données canoniques. Le contrôle Blueprint reste en place. Pas d'autre modification native, de traduction ni de sauvegarde ; les clés ST_UI de l'ancien repli restent en attente de leur nettoyage linguistique groupé, sans nouveau Gather. Validation Windows du SHA C++ requise avant clôture.
+
+### CLEAN01.7 — clôture du nettoyage (29.11.2026)
+
+Le dernier SHA technique `969d6596669ee52015a9acffebed24d06e40344c` reçoit SilentTask et LocalAuto success (compilation Editor et Shipping, campagne Grimrock). Les preuves consolidées par lot sont les suivantes :
+
+| Lot | SHA | Validation |
+| --- | --- | --- |
+| CLEAN01.1 diagnostics | `b92fd756` | SilentTask, LocalAuto, InspectionGPU, InspectionPIE success |
+| CLEAN01.3 simplification | `ae213717` | quatre statuts success |
+| CLEAN01.4 captures conditionnelles | `245ca994` | quatre statuts success |
+| CLEAN01.5 contributions communes | `97c906e0` | quatre statuts success |
+| CLEAN01.6 retrait pilote couleur | `f070ead8` | quatre statuts success |
+| CLEAN01.2A contrôle natif | `a98d7b71` | échec attendu de la précondition : référence inactive détectée, issue #248 |
+| CLEAN01.2B correction native | `aa0511db` | recette PIE propriétaire, SilentTask et LocalAuto success |
+| CLEAN01.2C retrait C++ | `969d6596669ee52015a9acffebed24d06e40344c` | SilentTask et LocalAuto success |
+
+Bilan du diff direct depuis `87da7677` : huit commits, vingt fichiers C++ (276 ajouts, 712 suppressions, soit -436 lignes), un seul asset natif modifié (WBP_InventorySlot), aucun script ni ressource de localisation modifié. Répartition nette : runtime/UI -141, outils éditeur hors tests -150, tests -145. Les totaux cumulés par commit comptaient une ligne ajoutée puis retirée de plus ; le diff direct est la référence.
+
+Le contrôle de référence natif demeure un test de non-régression. Les tests de rendu GPU/PIE sont validés sur les SHA qui les ont déclenchés, le dernier étant f070ead8 ; le dernier SHA C++ ne porte que les deux gates normales et ne constitue pas une nouvelle recette GPU/PIE ni un nouveau package Shipping. Aucun gain GPU chiffré sans mesure. Les clés ST_UI du repli historique sont conservées en attente du chantier linguistique groupé ; les champs d'ornement optionnels restent désactivés par défaut, sans extension ni migration. Les preuves locales, les deux Readables, les sauvegardes v27, le worktree permanent de validation et l'installation moteur sont préservés. Aucun nouveau fichier temporaire suivi ; les fichiers locaux privés n'ont pas été inspectés ni purgés à distance. Le périmètre technique CLEAN01 est clôturé, sans prétendre à l'absence absolue de toute dette dans le projet.
+
+La reprise artistique se fait sur la fiche ARM014, sans réintroduire les pilotes codés en dur de rugosité/couleur et sans déduire un choix artistique de ce nettoyage. Les cibles visuelles et le besoin réel de masques ou ornements précèdent toute nouvelle extension du code. 02.6 reste soumis à autorisation explicite.
