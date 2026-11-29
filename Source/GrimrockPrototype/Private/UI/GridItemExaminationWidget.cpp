@@ -257,32 +257,28 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	SetValue(Text_Description, View.Item.Description);
 	SetValue(Text_Weight, FText::AsNumber(View.Item.WeightKg));
 	SetValue(Text_Quantity, FText::AsNumber(View.Quantity));
-	for (const FGridWeaponTooltipFact& Fact : Data.Facts)
+	const auto PresentRows = [this](UVerticalBox* Container, UWidget* Section, const TArray<FGridWeaponTooltipFact>& Facts)
 	{
-		UGridItemTooltipWeaponLineWidget* Row = CreateWidget<UGridItemTooltipWeaponLineWidget>(this, StatRowWidgetClass);
-		if (!Row || !Row->PresentFact(Fact))
+		for (const FGridWeaponTooltipFact& Fact : Facts)
 		{
-			UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Fact=%s; check Text_Label and Text_Value"),
-				*GetNameSafe(StatRowWidgetClass.Get()), *Fact.StatId.ToString());
-			ClearExamination();
-			return false;
+			UGridItemTooltipWeaponLineWidget* Row = CreateWidget<UGridItemTooltipWeaponLineWidget>(this, StatRowWidgetClass);
+			if (!Row || !Row->PresentFact(Fact))
+			{
+				UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Fact=%s; check Text_Label and Text_Value"),
+					*GetNameSafe(StatRowWidgetClass.Get()), *Fact.StatId.ToString());
+				return false;
+			}
+			Container->AddChildToVerticalBox(Row);
 		}
-		VerticalBox_Stats->AddChildToVerticalBox(Row);
-	}
-	SetShown(Section_Stats, !Data.Facts.IsEmpty());
-	for (const FGridWeaponTooltipFact& Fact : Data.Actions)
+		SetShown(Section, !Facts.IsEmpty());
+		return true;
+	};
+	if (!PresentRows(VerticalBox_Stats, Section_Stats, Data.Facts) ||
+		!PresentRows(VerticalBox_Actions, Section_Actions, Data.Actions))
 	{
-		UGridItemTooltipWeaponLineWidget* Row = CreateWidget<UGridItemTooltipWeaponLineWidget>(this, StatRowWidgetClass);
-		if (!Row || !Row->PresentFact(Fact))
-		{
-			UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Fact=%s; check Text_Label and Text_Value"),
-				*GetNameSafe(StatRowWidgetClass.Get()), *Fact.StatId.ToString());
-			ClearExamination();
-			return false;
-		}
-		VerticalBox_Actions->AddChildToVerticalBox(Row);
+		ClearExamination();
+		return false;
 	}
-	SetShown(Section_Actions, !Data.Actions.IsEmpty());
 
 	Image_FallbackIcon->SetBrushFromTexture(View.Item.ItemIcon.LoadSynchronous(), false);
 	PresentationWorld = GetWorld();
@@ -339,8 +335,14 @@ void UGridItemExaminationWidget::HandleWorldCleanup(UWorld* World, bool, bool)
 
 void UGridItemExaminationWidget::RequestClose()
 {
-	ClearExamination();
-	OnCloseRequested.Broadcast();
+	if (OnCloseRequested.IsBound())
+	{
+		OnCloseRequested.Broadcast(); // The inventory owner closes and releases the panel.
+	}
+	else
+	{
+		ClearExamination();
+	}
 }
 
 bool UGridItemExaminationWidget::TickPreview(float DeltaSeconds)

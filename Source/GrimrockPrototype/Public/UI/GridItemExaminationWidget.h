@@ -40,7 +40,6 @@ class GRIMROCKPROTOTYPE_API UGridItemExaminationWidget : public UUserWidget
 public:
 	bool PresentItem(const UGridItemSubsystem* Registry, const FGridItemInstance& Instance);
 	void ClearExamination();
-	bool HasDesignerContract() const;
 	FGridItemExaminationCloseRequested OnCloseRequested;
 
 protected:
@@ -106,6 +105,7 @@ private:
 	UFUNCTION()
 	void FrameReset();
 
+	bool HasDesignerContract() const;
 	bool TickPreview(float DeltaSeconds);
 	void UpdatePreviewPresentation(EGridItemCaptureResult Result);
 	bool IsOverPreview(const FVector2D& ScreenPosition) const;

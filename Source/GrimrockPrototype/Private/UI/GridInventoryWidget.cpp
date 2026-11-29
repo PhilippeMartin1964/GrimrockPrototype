@@ -1553,18 +1553,12 @@ bool UGridInventoryWidget::TryOpenItemExamination(const UGridItemSubsystem* Regi
 		UE_LOG(LogGridInventoryUI, Warning, TEXT("[ItemExamination] Open refused: CreateWidget failed"));
 		return false;
 	}
-	if (!Panel->HasDesignerContract())
-	{
-		UE_LOG(LogGridInventoryUI, Warning, TEXT("[ItemExamination] Open refused: incomplete Designer contract Class=%s"), *GetNameSafe(Panel->GetClass()));
-		return false;
-	}
 	Panel->SetIsFocusable(true);
 	Panel->AddToViewport(400);
 	if (!Panel->IsInViewport() || !Panel->PresentItem(Registry, Live))
 	{
 		UE_LOG(LogGridInventoryUI, Warning, TEXT("[ItemExamination] Open refused: viewport or PresentItem failed Class=%s InViewport=%d"),
 			*GetNameSafe(Panel->GetClass()), Panel->IsInViewport() ? 1 : 0);
-		Panel->ClearExamination();
 		Panel->RemoveFromParent();
 		return false;
 	}
