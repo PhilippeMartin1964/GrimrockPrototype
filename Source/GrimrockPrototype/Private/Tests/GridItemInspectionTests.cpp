@@ -391,7 +391,7 @@ bool FGridItemRuntimePreviewTest::RunTest(const FString&)
 		Studio.DynamicGlobalIlluminationMethod == EDynamicGlobalIlluminationMethod::None);
 	TestTrue(TEXT("Preview explicitly opts out of global Lumen reflections"),
 		Studio.bOverride_ReflectionMethod && Studio.ReflectionMethod == EReflectionMethod::None);
-	TestFalse(TEXT("No continuous capture"), Capture->bCaptureEveryFrame);
+	TestFalse(TEXT("No engine-driven continuous capture"), Capture->bCaptureEveryFrame);
 	TestTrue(TEXT("Temporal history for real-time antialiasing"), Capture->bAlwaysPersistRenderingState);
 	TestFalse(TEXT("Engine host will not tick the studio a second time"), Preview.GetPreviewWorld()->ShouldTick());
 	TestTrue(TEXT("Manual exposure without physical camera"),
@@ -608,7 +608,7 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 
 	const double Deadline = FPlatformTime::Seconds() + 90.0;
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
-		[this, Host, Preview, CheckImage, HasAllTextureMips, CheckResidentMips, Deadline, Pose = 0]() mutable
+		[this, Host, Preview, CheckImage, HasAllTextureMips, CheckResidentMips, Deadline, Pose = 0, IdleFrames = 0]() mutable
 		{
 			const double PreviousTime = Preview->GetPreviewWorld()->GetTimeSeconds();
 			const bool bDetail = Pose == 5;
@@ -640,11 +640,23 @@ bool FGridItemStudioLightingGPUTest::RunTest(const FString&)
 					}
 					return false;
 				}
+				// The production sword uses static surface materials. After mips
+				// arrive and temporal history settles, idle frames must not tick.
+				if (++IdleFrames <= 20)
+				{
+					if (FPlatformTime::Seconds() >= Deadline)
+					{
+						AddError(TEXT("Static studio did not complete its idle test within 90 seconds"));
+						return true;
+					}
+					return false;
+				}
 				CheckResidentMips(TEXT("Sword"), Mesh);
 				if (Ornament->GetStaticMesh()) CheckResidentMips(TEXT("Sword ornament"), Ornament);
+				TestEqual(TEXT("Static sword stops ticking after settling"), Preview->GetPreviewWorld()->GetTimeSeconds(), PreviousTime);
 			}
 			const double Time = Preview->GetPreviewWorld()->GetTimeSeconds();
-			TestTrue(TEXT("Studio time advances with no pointer input"), Time > PreviousTime);
+			if (Pose > 0) TestTrue(TEXT("Navigation resumes the studio tick"), Time > PreviousTime);
 			Preview->RenderFrame(1.0f / 60.0f);
 			TestEqual(TEXT("One preview tick per engine frame"), Preview->GetPreviewWorld()->GetTimeSeconds(), Time);
 			if (bDetail)

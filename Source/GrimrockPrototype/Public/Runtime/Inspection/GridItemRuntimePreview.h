@@ -61,4 +61,6 @@ private:
 	FGridItemInspectionOrbit Orbit;
 	uint64 LastRenderedFrame = MAX_uint64;
 	bool bCaptureRequested = false;
+	bool bContinuousCapture = true;
+	int32 SettleFramesRemaining = 0;
 };

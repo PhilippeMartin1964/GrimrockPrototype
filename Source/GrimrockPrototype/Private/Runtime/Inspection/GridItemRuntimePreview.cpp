@@ -6,8 +6,10 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureCube.h"
+#include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/App.h"
 #include "PreviewScene.h"
@@ -16,6 +18,48 @@
 
 namespace
 {
+	// Keep temporal antialiasing alive for a short burst after each change.
+	constexpr int32 StaticSettleFrames = 12;
+
+	bool HasPotentiallyAnimatedMaterial(const UStaticMeshComponent& Component)
+	{
+		if (!Component.GetStaticMesh()) return false;
+		if (Component.GetNumMaterials() == 0) return true;
+		for (int32 Index = 0; Index < Component.GetNumMaterials(); ++Index)
+		{
+			const UMaterialInterface* Material = Component.GetMaterial(Index);
+			const UMaterial* Base = Material ? Material->GetMaterial() : nullptr;
+			// Only the documented surface masters have a known time-dependent
+			// channel (emissive pulse). Unknown shaders remain realtime.
+			if (!Base || (Base->GetFName() != TEXT("M_GrimrockSurface_Master") &&
+				Base->GetFName() != TEXT("M_GrimrockSurface_Masked_Master")))
+			{
+				return true;
+			}
+			float Pulse = 0.0f;
+			if (!Material->GetScalarParameterValue(FMaterialParameterInfo(TEXT("EmissivePulseStrength")), Pulse) ||
+				!FMath::IsNearlyZero(Pulse))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	bool AreTextureMipsResident(UStaticMeshComponent& Component)
+	{
+		TArray<UTexture*> Textures;
+		Component.GetUsedTextures(Textures, EMaterialQualityLevel::Num);
+		for (const UTexture* Texture : Textures)
+		{
+			if (const UTexture2D* Texture2D = Cast<UTexture2D>(Texture))
+			{
+				if (Texture2D->GetNumResidentMips() < Texture2D->GetNumMips()) return false;
+			}
+		}
+		return true;
+	}
+
 	bool IsPreparingRenderAssets(UStaticMeshComponent& Component)
 	{
 		const UStaticMesh* Mesh = Component.GetStaticMesh();
@@ -194,6 +238,9 @@ EGridItemPreviewResult FGridItemRuntimePreview::Present(const FGridItemInspectio
 	if (Result == EGridItemPreviewResult::Ready)
 	{
 		const UGridItemVisualEffectsComponent* Effects = Actor->GetPreviewEffects();
+		bContinuousCapture = Effects->GetConfiguredEffectCount() > 0 ||
+			HasPotentiallyAnimatedMaterial(*Actor->GetPreviewMesh()) ||
+			HasPotentiallyAnimatedMaterial(*Actor->GetPreviewOrnament());
 		for (int32 Index = 0; Index < Effects->GetConfiguredEffectCount(); ++Index)
 		{
 			if (Effects->GetEffectComponent(Index))
@@ -210,6 +257,8 @@ EGridItemPreviewResult FGridItemRuntimePreview::Present(const FGridItemInspectio
 void FGridItemRuntimePreview::Clear()
 {
 	bCaptureRequested = false;
+	bContinuousCapture = true;
+	SettleFramesRemaining = 0;
 	if (Camera.IsValid())
 	{
 		Camera->PostProcessSettings.BloomIntensity = 0.0f;
@@ -225,6 +274,7 @@ void FGridItemRuntimePreview::UpdateCamera()
 {
 	if (IsOpen() && Orbit.bReady)
 	{
+		SettleFramesRemaining = StaticSettleFrames;
 		Camera->SetWorldLocationAndRotation(Orbit.CameraLocation(), Orbit.ViewRotation());
 		// Keep the two soft sources in the camera's hemisphere as it orbits.
 		const FQuat View = Orbit.Orientation;
@@ -243,6 +293,15 @@ EGridItemCaptureResult FGridItemRuntimePreview::RenderFrame(float DeltaSeconds, 
 	{
 		return bCaptureRequested ? EGridItemCaptureResult::Ready : EGridItemCaptureResult::WaitingForAssets;
 	}
+	USceneCaptureComponent2D* CaptureComponent = Camera.Get();
+	const FIntPoint Size(FMath::Clamp(ImageSize.X, 1, CaptureResolution), FMath::Clamp(ImageSize.Y, 1, CaptureResolution));
+	const bool bSizeChanged = !CaptureComponent->TextureTarget ||
+		CaptureComponent->TextureTarget->SizeX != Size.X || CaptureComponent->TextureTarget->SizeY != Size.Y;
+	if (bSizeChanged) SettleFramesRemaining = StaticSettleFrames;
+	if (bCaptureRequested && !bContinuousCapture && SettleFramesRemaining == 0)
+	{
+		return EGridItemCaptureResult::Ready; // Keep the last valid image; no world tick or capture.
+	}
 	USkyLightComponent* SkyLight = Scene->SkyLight;
 	if (SkyLight->Cubemap && !SkyLight->GetProcessedSkyTexture())
 	{
@@ -260,8 +319,6 @@ EGridItemCaptureResult FGridItemRuntimePreview::RenderFrame(float DeltaSeconds, 
 	{
 		return EGridItemCaptureResult::WaitingForAssets;
 	}
-	USceneCaptureComponent2D* CaptureComponent = Camera.Get();
-	const FIntPoint Size(FMath::Clamp(ImageSize.X, 1, CaptureResolution), FMath::Clamp(ImageSize.Y, 1, CaptureResolution));
 	const double Aspect = static_cast<double>(FMath::Max(Size.X, Size.Y)) / FMath::Min(Size.X, Size.Y);
 	// SceneCapture's FOV describes its longer axis. Preserve framing on the short axis.
 	CaptureComponent->FOVAngle = static_cast<float>(FMath::RadiansToDegrees(2.0 *
@@ -289,6 +346,14 @@ EGridItemCaptureResult FGridItemRuntimePreview::RenderFrame(float DeltaSeconds, 
 	LastRenderedFrame = GFrameCounter;
 	GetPreviewWorld()->Tick(LEVELTICK_All, DeltaSeconds);
 	CaptureComponent->CaptureScene();
+	if (!bContinuousCapture)
+	{
+		// Do not freeze a low-resolution texture or an unfinished sky capture.
+		const bool bAssetsReady = (!SkyLight->Cubemap || SkyLight->GetProcessedSkyTexture()) &&
+			AreTextureMipsResident(*Actor->GetPreviewMesh()) &&
+			AreTextureMipsResident(*Actor->GetPreviewOrnament());
+		SettleFramesRemaining = bAssetsReady ? FMath::Max(0, SettleFramesRemaining - 1) : StaticSettleFrames;
+	}
 	bCaptureRequested = true;
 	return EGridItemCaptureResult::Ready;
 }
