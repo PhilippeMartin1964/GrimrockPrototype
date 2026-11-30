@@ -7,6 +7,8 @@
 #include "Engine/TextureCube.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
 #include "Engine/Engine.h"
@@ -373,9 +375,15 @@ bool FGridItemRuntimePreviewTest::RunTest(const FString&)
 	}
 	FGridItemRuntimePreview Preview;
 	FGridItemRuntimePreview Other;
+	FGridItemStudioSettings Custom;
+	Custom.ExposureBias = 0.5f;
+	Custom.BloomIntensity = 0.25f;
+	Custom.bShowBackdrop = true;
+	Custom.BackdropMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	Custom.BackdropMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
 	TestFalse(TEXT("Null player world refused"), Preview.Open(nullptr));
 	if (!TestTrue(TEXT("Private runtime preview opens"), Preview.Open(Host.World)) ||
-		!TestTrue(TEXT("Second private preview opens"), Other.Open(Host.World)))
+		!TestTrue(TEXT("Second private preview opens"), Other.Open(Host.World, Custom)))
 	{
 		return false;
 	}
@@ -387,6 +395,20 @@ bool FGridItemRuntimePreviewTest::RunTest(const FString&)
 	const USceneCaptureComponent2D* Capture = Preview.GetCaptureForTest();
 	if (!TestTrue(TEXT("Capture exists"), Capture != nullptr)) return false;
 	const FPostProcessSettings& Studio = Capture->PostProcessSettings;
+	TestNull(TEXT("Default backdrop remains disabled"), Preview.GetBackdropForTest());
+	const UStaticMeshComponent* CustomBackdrop = Other.GetBackdropForTest();
+	if (TestNotNull(TEXT("Configured opaque backdrop is actual geometry"), CustomBackdrop))
+	{
+		TestTrue(TEXT("Backdrop belongs only to its studio"), CustomBackdrop->GetWorld() == Other.GetPreviewWorld());
+		TestTrue(TEXT("Backdrop has no collision"), CustomBackdrop->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
+		TestTrue(TEXT("Backdrop has independent material instance"), Cast<UMaterialInstanceDynamic>(CustomBackdrop->GetMaterial(0)) != nullptr);
+	}
+	if (const USceneCaptureComponent2D* CustomCapture = Other.GetCaptureForTest())
+	{
+		TestEqual(TEXT("Configured exposure reaches isolated capture"), CustomCapture->PostProcessSettings.AutoExposureBias, 0.5f);
+		TestEqual(TEXT("Configured bloom reaches isolated capture"), CustomCapture->PostProcessSettings.BloomIntensity, 0.25f);
+	}
+	TestEqual(TEXT("Default exposure unchanged in other studio"), Studio.AutoExposureBias, -0.75f);
 	TestTrue(TEXT("Preview explicitly opts out of global Lumen GI"), Studio.bOverride_DynamicGlobalIlluminationMethod &&
 		Studio.DynamicGlobalIlluminationMethod == EDynamicGlobalIlluminationMethod::None);
 	TestTrue(TEXT("Preview explicitly opts out of global Lumen reflections"),

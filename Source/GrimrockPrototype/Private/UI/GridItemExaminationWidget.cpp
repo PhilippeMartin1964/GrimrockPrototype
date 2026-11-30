@@ -271,7 +271,7 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	Image_FallbackIcon->SetBrushFromTexture(View.Item.ItemIcon.LoadSynchronous(), false);
 	PresentationWorld = GetWorld();
 	bPresented = true;
-	if (View.HasMeshReference() && Preview.Open(PresentationWorld.Get()) && Preview.Present(View) == EGridItemPreviewResult::Ready)
+	if (View.HasMeshReference() && Preview.Open(PresentationWorld.Get(), PreviewStudio) && Preview.Present(View) == EGridItemPreviewResult::Ready)
 	{
 		UpdatePreviewPresentation(EGridItemCaptureResult::WaitingForAssets);
 		PreviewTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UGridItemExaminationWidget::TickPreview));
@@ -336,7 +336,7 @@ void UGridItemExaminationWidget::RequestClose()
 bool UGridItemExaminationWidget::TickPreview(float DeltaSeconds)
 {
 	const FVector2D Area = Image_RenderTarget->GetCachedGeometry().GetAbsoluteSize();
-	constexpr int32 Resolution = FGridItemRuntimePreview::CaptureResolution;
+	const int32 Resolution = FMath::Clamp(PreviewStudio.MaxResolution, 512, FGridItemRuntimePreview::CaptureResolution);
 	FIntPoint Size(Resolution, Resolution);
 	if (Area.X > 0.0 && Area.Y > 0.0)
 	{

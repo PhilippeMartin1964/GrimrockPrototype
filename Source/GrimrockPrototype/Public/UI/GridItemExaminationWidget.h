@@ -52,6 +52,9 @@ protected:
 	virtual FReply NativeOnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual void NativeOnMouseCaptureLost(const FCaptureLostEvent& Event) override;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Inspection|Preview Studio")
+	FGridItemStudioSettings PreviewStudio;
+
 	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
 	TSubclassOf<UGridItemTooltipWeaponLineWidget> StatRowWidgetClass;
 
