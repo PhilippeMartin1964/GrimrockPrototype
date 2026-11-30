@@ -47,9 +47,16 @@ AGridItemPreviewActor::AGridItemPreviewActor()
 
 EGridItemPreviewResult AGridItemPreviewActor::ApplyPreview(const FGridItemInspectionView& View)
 {
+	return ApplyPreviewInternal(View, false);
+}
+
+EGridItemPreviewResult AGridItemPreviewActor::ApplyPreviewInternal(const FGridItemInspectionView& View, bool bDungeonPresentation)
+{
 	ClearPreview();
 	const UWorld* World = GetWorld();
-	if (!World || (World->WorldType != EWorldType::EditorPreview && World->WorldType != EWorldType::GamePreview))
+	if (!World || (bDungeonPresentation
+			? (!HasAnyFlags(RF_Transient) || (World->WorldType != EWorldType::Game && World->WorldType != EWorldType::PIE))
+			: (World->WorldType != EWorldType::EditorPreview && World->WorldType != EWorldType::GamePreview)))
 	{
 		return EGridItemPreviewResult::InvalidHost;
 	}

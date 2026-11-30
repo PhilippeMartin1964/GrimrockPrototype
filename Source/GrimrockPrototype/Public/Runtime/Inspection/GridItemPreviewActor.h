@@ -5,6 +5,7 @@
 #include "Runtime/Inspection/GridItemInspectionTypes.h"
 #include "GridItemPreviewActor.generated.h"
 
+class FGridItemRuntimePreview;
 class UGridItemVisualEffectsComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
@@ -38,6 +39,9 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	friend class FGridItemRuntimePreview;
+	EGridItemPreviewResult ApplyPreviewInternal(const FGridItemInspectionView& View, bool bDungeonPresentation);
+
 	/** Runtime environment lighting only; hard reference for cook. */
 	UPROPERTY()
 	TObjectPtr<UTextureCube> StudioCubemap;

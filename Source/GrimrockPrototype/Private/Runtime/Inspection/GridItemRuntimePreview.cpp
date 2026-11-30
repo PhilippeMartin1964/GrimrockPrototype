@@ -1,5 +1,9 @@
 #include "Runtime/Inspection/GridItemRuntimePreview.h"
 
+#include "Camera/CameraActor.h"
+#include "Engine/TargetPoint.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SkyLightComponent.h"
@@ -207,8 +211,70 @@ bool FGridItemRuntimePreview::Open(UWorld* PlayerWorld, const FGridItemStudioSet
 	return true;
 }
 
+bool FGridItemRuntimePreview::OpenDungeon(APlayerController* Controller, const FGridItemInspectionView& View)
+{
+	Close();
+	UWorld* World = IsValid(Controller) ? Controller->GetWorld() : nullptr;
+	if (!World || !Controller->IsLocalController() || !IsValid(Controller->GetViewTarget()) ||
+		(World->WorldType != EWorldType::Game && World->WorldType != EWorldType::PIE) || !View.HasMeshReference())
+	{
+		return false;
+	}
+
+	ACameraActor* RoomCamera = nullptr;
+	for (TActorIterator<ACameraActor> It(World); It; ++It)
+	{
+		if (It->ActorHasTag(TEXT("InspectionStudioCamera")))
+		{
+			if (RoomCamera) return false;
+			RoomCamera = *It;
+		}
+	}
+	ATargetPoint* Target = nullptr;
+	for (TActorIterator<ATargetPoint> It(World); It; ++It)
+	{
+		if (It->ActorHasTag(TEXT("InspectionStudioTarget")))
+		{
+			if (Target) return false;
+			Target = *It;
+		}
+	}
+	if (!RoomCamera || !Target || RoomCamera == Controller->GetViewTarget() ||
+		RoomCamera->GetLevel() != Target->GetLevel() ||
+		FVector::DotProduct(Target->GetActorLocation() - RoomCamera->GetActorLocation(), RoomCamera->GetActorForwardVector()) <= 0.0)
+	{
+		return false;
+	}
+
+	FActorSpawnParameters Params;
+	Params.ObjectFlags = RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Actor = World->SpawnActor<AGridItemPreviewActor>(Target->GetActorLocation(), Target->GetActorRotation(), Params);
+	if (!Actor.IsValid() || Actor->ApplyPreviewInternal(View, true) != EGridItemPreviewResult::Ready)
+	{
+		Close();
+		return false;
+	}
+	// Target marks the visual centre, not the mesh's authored handle pivot.
+	Actor->AddActorWorldOffset(Target->GetActorLocation() - Actor->GetPresentationBounds().Origin);
+	OwnerWorld = World;
+	DungeonController = Controller;
+	DungeonCamera = RoomCamera;
+	PreviousViewTarget = Controller->GetViewTarget();
+	Controller->SetViewTarget(RoomCamera);
+	return true;
+}
+
 void FGridItemRuntimePreview::Close()
 {
+	if (DungeonController.IsValid() && DungeonCamera.IsValid() && PreviousViewTarget.IsValid() &&
+		DungeonController->GetViewTarget() == DungeonCamera.Get())
+	{
+		DungeonController->SetViewTarget(PreviousViewTarget.Get());
+	}
+	DungeonController.Reset();
+	DungeonCamera.Reset();
+	PreviousViewTarget.Reset();
 	Clear();
 	if (AGridItemPreviewActor* PreviewActor = Actor.Get())
 	{
@@ -238,12 +304,13 @@ void FGridItemRuntimePreview::Close()
 
 bool FGridItemRuntimePreview::IsOpen() const
 {
-	return Scene && OwnerWorld.IsValid() && Actor.IsValid() && Camera.IsValid();
+	return OwnerWorld.IsValid() && Actor.IsValid() &&
+		((Scene && Camera.IsValid()) || (DungeonController.IsValid() && DungeonCamera.IsValid()));
 }
 
 UWorld* FGridItemRuntimePreview::GetPreviewWorld() const
 {
-	return Scene ? Scene->GetWorld() : nullptr;
+	return Scene ? Scene->GetWorld() : (DungeonCamera.IsValid() ? OwnerWorld.Get() : nullptr);
 }
 
 AGridItemPreviewActor* FGridItemRuntimePreview::GetPreviewActor() const
@@ -254,7 +321,7 @@ AGridItemPreviewActor* FGridItemRuntimePreview::GetPreviewActor() const
 EGridItemPreviewResult FGridItemRuntimePreview::Present(const FGridItemInspectionView& View)
 {
 	Clear();
-	if (!IsOpen())
+	if (!Scene || !IsOpen())
 	{
 		return EGridItemPreviewResult::InvalidHost;
 	}
@@ -296,7 +363,7 @@ void FGridItemRuntimePreview::Clear()
 
 void FGridItemRuntimePreview::UpdateCamera()
 {
-	if (IsOpen() && Orbit.bReady)
+	if (Scene && IsOpen() && Orbit.bReady)
 	{
 		SettleFramesRemaining = StaticSettleFrames;
 		Camera->SetWorldLocationAndRotation(Orbit.CameraLocation(), Orbit.ViewRotation());
@@ -309,7 +376,7 @@ void FGridItemRuntimePreview::UpdateCamera()
 
 EGridItemCaptureResult FGridItemRuntimePreview::RenderFrame(float DeltaSeconds, FIntPoint ImageSize)
 {
-	if (!IsOpen() || !Orbit.bReady || !FApp::CanEverRender())
+	if (!Scene || !IsOpen() || !Orbit.bReady || !FApp::CanEverRender())
 	{
 		return EGridItemCaptureResult::Unavailable;
 	}
@@ -400,7 +467,7 @@ EGridItemCaptureResult FGridItemRuntimePreview::RenderFrame(float DeltaSeconds, 
 UTextureRenderTarget2D* FGridItemRuntimePreview::GetRenderTarget() const
 {
 	// Do not display a texture left over from another item while loading.
-	return IsOpen() && Orbit.bReady && bCaptureRequested ? Camera->TextureTarget.Get() : nullptr;
+	return Scene && IsOpen() && Orbit.bReady && bCaptureRequested ? Camera->TextureTarget.Get() : nullptr;
 }
 
 void FGridItemRuntimePreview::Drag(const FVector2D& Delta)
@@ -423,7 +490,7 @@ void FGridItemRuntimePreview::Pan(const FVector2D& Delta, double ProjectionAxisP
 
 void FGridItemRuntimePreview::Frame(TOptional<FRotator> Rotation)
 {
-	if (IsOpen() && Actor->GetPreviewMesh()->GetStaticMesh())
+	if (Scene && IsOpen() && Actor->GetPreviewMesh()->GetStaticMesh())
 	{
 		const FBoxSphereBounds Bounds = Actor->GetPresentationBounds();
 		// Favour the broader side of a thin item in the opening three-quarter view.

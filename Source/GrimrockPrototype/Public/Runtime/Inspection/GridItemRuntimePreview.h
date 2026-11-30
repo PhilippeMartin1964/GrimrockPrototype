@@ -6,6 +6,8 @@
 #include "GridItemRuntimePreview.generated.h"
 
 class FPreviewScene;
+class ACameraActor;
+class APlayerController;
 class AGridItemPreviewActor;
 class UDirectionalLightComponent;
 class USceneCaptureComponent2D;
@@ -44,9 +46,10 @@ enum class EGridItemCaptureResult : uint8
 	Ready
 };
 
-/** Non-UMG runtime preview session. Owns a private GamePreview scene, never
- * inserts a pickup, light or capture into the player's dungeon world.
- * Game thread only. The eventual widget must close it on world teardown.
+/** Non-UMG examination session. The authored dungeon path uses the normal
+ * player viewport and a non-interactive transient presentation actor.
+ * The private GamePreview path remains until native room migration is validated.
+ * Game thread only; the widget must close it on world teardown.
  */
 class GRIMROCKPROTOTYPE_API FGridItemRuntimePreview
 {
@@ -57,6 +60,8 @@ public:
 	FGridItemRuntimePreview& operator=(const FGridItemRuntimePreview&) = delete;
 
 	bool Open(UWorld* PlayerWorld, const FGridItemStudioSettings& Settings = FGridItemStudioSettings());
+	/** Requires exactly one CameraActor tagged InspectionStudioCamera and one TargetPoint tagged InspectionStudioTarget. */
+	bool OpenDungeon(APlayerController* Controller, const FGridItemInspectionView& View);
 	void Close();
 	EGridItemPreviewResult Present(const FGridItemInspectionView& View);
 	void Clear();
@@ -82,6 +87,9 @@ private:
 
 	TUniquePtr<FPreviewScene> Scene;
 	TWeakObjectPtr<UWorld> OwnerWorld;
+	TWeakObjectPtr<APlayerController> DungeonController;
+	TWeakObjectPtr<ACameraActor> DungeonCamera;
+	TWeakObjectPtr<AActor> PreviousViewTarget;
 	TWeakObjectPtr<AGridItemPreviewActor> Actor;
 	TWeakObjectPtr<USceneCaptureComponent2D> Camera;
 	TWeakObjectPtr<UDirectionalLightComponent> FillLight;
