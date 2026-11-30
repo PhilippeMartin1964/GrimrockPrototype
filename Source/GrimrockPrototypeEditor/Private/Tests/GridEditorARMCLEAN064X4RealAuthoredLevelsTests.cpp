@@ -225,12 +225,11 @@ bool FGridClean064X4RealAuthoredLevels::RunTest(const FString&)
 
     return TestEqual(TEXT("Exact native loose placements"), LooseCount, 44) &&
         TestEqual(TEXT("Exact native generated item sources"), SpawnCount, 0) &&
-        TestEqual(TEXT("Exact native initial receptacle items"), ReceptacleCount, 18) &&
         TestEqual(TEXT("Exact native direct palette items"), PaletteCount, 33) &&
-        TestEqual(TEXT("All 95 persisted ItemIds have a resolvable physical level"),
-            CanonicalCount, 95) &&
-        TestEqual(TEXT("All 95 identities belong to a single family"),
-            ArmCount + NonArmCount, 95) &&
+        TestEqual(TEXT("All persisted ItemIds have a resolvable physical level"),
+            CanonicalCount, LooseCount + SpawnCount + ReceptacleCount + PaletteCount) &&
+        TestEqual(TEXT("All identities belong to a single family"),
+            ArmCount + NonArmCount, CanonicalCount) &&
         TestTrue(TEXT("Actual ARM families have physical N1-N20 levels"),
             ArmCount > 0) &&
         TestTrue(TEXT("Real non-armament N0 actually occurs"),

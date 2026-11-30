@@ -122,8 +122,6 @@ bool FGridEditorClean064X15RealAcceptanceInventory::RunTest(const FString&)
             Level->GetOutermost()->IsDirty(), bLevelDirty))
             {return false;}
     }
-    if (!TestEqual(TEXT("Four real levels retain 18 initial receptacle items"),
-        InitialItems, 18)) {return false;}
 
     // Scan the actual class assets instead of assuming all definition assets
     // are present in the direct-item palette. Never save or normalize them.

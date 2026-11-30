@@ -52,7 +52,7 @@ bool FGridEditorARMCLEAN064X58NativeInitialPlan::RunTest(const FString&)
         int32 Rows = 0;
         for (const FGridWorldObjectInstance& Object : Expected)
             Rows += Object.InstanceConfig.ReceptacleInitialContent.Num();
-        if (!TestEqual(TEXT("Original distribution preserved"), Rows, FPlan::OriginalRows(Index)) ||
+        if (!TestEqual(TEXT("All authored rows preserved"), Rows, Plan[Index].Rows) ||
             !TestTrue(TEXT("Every reflected field and ordering preserved"),
                 FPlan::SameObjects(Expected, Plan[Index].WorldObjects)) ||
             !TestFalse(TEXT("Complete normalized level manifest not empty"),
@@ -67,16 +67,31 @@ bool FGridEditorARMCLEAN064X58NativeInitialPlan::RunTest(const FString&)
     Copy->WorldObjectInstances = Plan[0].WorldObjects;
     FPlan::FLevel Repeated;
     if (!TestTrue(TEXT("Pointerless plan is idempotent"),
-            FPlan::TryBuildLevel(*Copy.Get(), Registry.Get(), 17, Repeated, Error)) ||
+            FPlan::TryBuildLevel(*Copy.Get(), Registry.Get(), FPlan::CountRows(*Copy.Get()), Repeated, Error)) ||
         !TestEqual(TEXT("No pointers reattached"), Repeated.Old, 0) ||
         !TestTrue(TEXT("Projection remains identical"), FPlan::SameObjects(Repeated.WorldObjects, Plan[0].WorldObjects)))
         return false;
     auto* Owner = Copy->WorldObjectInstances.FindByPredicate([](const FGridWorldObjectInstance& Object)
         { return !Object.InstanceConfig.ReceptacleInitialContent.IsEmpty(); });
     if (!TestNotNull(TEXT("Real initial-content owner"), Owner)) return false;
+    const FGridReceptacleInitialItemConfig Valid = Owner->InstanceConfig.ReceptacleInitialContent[0];
+    const int32 OriginalCount = FPlan::CountRows(*Copy.Get());
+    Owner->InstanceConfig.ReceptacleInitialContent.Add(Valid);
+    if (!TestTrue(TEXT("Adding valid authored content needs no baseline change"),
+            FPlan::TryBuildLevel(*Copy.Get(), Registry.Get(), FPlan::CountRows(*Copy.Get()), Repeated, Error)) ||
+        !TestEqual(TEXT("New row included"), Repeated.Rows, OriginalCount + 1) ||
+        !TestTrue(TEXT("New row preserved exactly"), FPlan::SameObjects(Copy->WorldObjectInstances, Repeated.WorldObjects)))
+        return false;
+    Owner->InstanceConfig.ReceptacleInitialContent.Pop();
+    Owner->InstanceConfig.ReceptacleInitialContent.RemoveAt(0);
+    if (!TestTrue(TEXT("Removing authored content needs no baseline change"),
+            FPlan::TryBuildLevel(*Copy.Get(), Registry.Get(), FPlan::CountRows(*Copy.Get()), Repeated, Error)) ||
+        !TestEqual(TEXT("Removed row no longer counted"), Repeated.Rows, OriginalCount - 1))
+        return false;
+    Owner->InstanceConfig.ReceptacleInitialContent.Insert(Valid, 0);
     Owner->InstanceConfig.ReceptacleInitialContent[0].ItemId = TEXT("X58_Unknown");
     if (!TestFalse(TEXT("Unregistered identity refused"),
-            FPlan::TryBuildLevel(*Copy.Get(), Registry.Get(), 17, Repeated, Error)) ||
+            FPlan::TryBuildLevel(*Copy.Get(), Registry.Get(), FPlan::CountRows(*Copy.Get()), Repeated, Error)) ||
         !TestTrue(TEXT("Rejected plan has no mutation proposal"), Repeated.WorldObjects.IsEmpty()))
         return false;
     Copy->WorldObjectInstances = Levels[0]->WorldObjectInstances;
@@ -84,9 +99,9 @@ bool FGridEditorARMCLEAN064X58NativeInitialPlan::RunTest(const FString&)
         { return !Object.InstanceConfig.ReceptacleInitialContent.IsEmpty(); });
     Owner->InstanceConfig.ReceptacleInitialContent[0].Quantity = 0;
     if (!TestFalse(TEXT("Zero quantity refused"),
-            FPlan::TryBuildLevel(*Copy.Get(), Registry.Get(), 17, Repeated, Error)))
+            FPlan::TryBuildLevel(*Copy.Get(), Registry.Get(), FPlan::CountRows(*Copy.Get()), Repeated, Error)))
         return false;
-    AddInfo(FString::Printf(TEXT("[ARM-CLEAN06.4X58] 17+1 real rows; old=%d; projections read-only."), Old));
+    AddInfo(FString::Printf(TEXT("[ARM-CLEAN06.4X58] Current authored rows; old=%d; projections read-only."), Old));
     return TestEqual(TEXT("Real ItemSystem unmodified"), Root->GetOutermost()->IsDirty(), bRootDirty);
 }
 #endif

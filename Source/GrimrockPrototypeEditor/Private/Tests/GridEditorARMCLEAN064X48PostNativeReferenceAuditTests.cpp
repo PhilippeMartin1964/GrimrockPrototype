@@ -87,7 +87,6 @@ bool FGridEditorARMCLEAN064X48PostNativeRefs::RunTest(const FString&)
             }
             SeenLoose.Add(Item.InstanceId);
         }
-        const int32 BeforeInitial = InitialTotal;
         for (const FGridWorldObjectInstance& Object : Level->WorldObjectInstances)
         {
             for (const FGridReceptacleInitialItemConfig& Item :
@@ -114,9 +113,6 @@ bool FGridEditorARMCLEAN064X48PostNativeRefs::RunTest(const FString&)
                 return false;
             }
         }
-        const int32 ExpectedInitial = LevelIndex == 0 ? 17 : LevelIndex == 1 ? 1 : 0;
-        if (!TestEqual(TEXT("Exact original per-level distribution"), InitialTotal - BeforeInitial, ExpectedInitial))
-            return false;
         if (!TestEqual(TEXT("Real level remains unmodified"), Level->GetOutermost()->IsDirty(), bWasDirty))
         {
             return false;
@@ -263,7 +259,6 @@ bool FGridEditorARMCLEAN064X48PostNativeRefs::RunTest(const FString&)
         TestEqual(TEXT("Zero old pointers among 44"), LooseOld, 0) &&
         TestEqual(TEXT("No historical item spawns"), ItemSpawns, 0) &&
         TestEqual(TEXT("X.58B initial pointers remain removed"), InitialOld, 0) &&
-        TestEqual(TEXT("18 total initial entries"), InitialTotal, 18) &&
         TestEqual(TEXT("X.59B dormant receptacle reference remains removed"), ReceptacleOverrideOld, 0) &&
         TestEqual(TEXT("X.59B dormant lock references remain removed"), LockOverrideOld, 0) &&
         TestEqual(TEXT("No activated dormant overrides"), ActiveAcceptanceOverrides, 0) &&

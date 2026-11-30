@@ -4,14 +4,13 @@
 #include "EditorTools/GridEditorItemLevelPolicy.h"
 #include "UObject/UnrealType.h"
 
-/** X.58: only the original 17+1 authored receptacle contents.
+/** X.58: validate all currently authored receptacle contents.
  * Plans are ordinary value copies, never native package edits or saves.
  */
 struct FGridEditorNativeInitialContentPlan
 {
     static constexpr int32 LevelCount = 4;
     static constexpr int32 TargetCount = 2;
-    static constexpr int32 ExpectedRows = 18;
     static const TCHAR* Path(int32 Index)
     {
         static const TCHAR* Paths[] = {
@@ -24,9 +23,12 @@ struct FGridEditorNativeInitialContentPlan
         return Paths[Index];
     }
 
-    static int32 OriginalRows(int32 Index)
+    static int32 CountRows(const UGridLevelAsset& Level)
     {
-        return Index == 0 ? 17 : Index == 1 ? 1 : 0;
+        int32 Rows = 0;
+        for (const FGridWorldObjectInstance& Object : Level.WorldObjectInstances)
+            Rows += Object.InstanceConfig.ReceptacleInitialContent.Num();
+        return Rows;
     }
 
     struct FLevel
@@ -123,7 +125,7 @@ struct FGridEditorNativeInitialContentPlan
                 return false;
             }
             FLevel Candidate;
-            if (!TryBuildLevel(*Level, Registry, OriginalRows(Index), Candidate, Error))
+            if (!TryBuildLevel(*Level, Registry, CountRows(*Level), Candidate, Error))
                 return false;
             Count += Candidate.Old;
             Plans.Add(MoveTemp(Candidate));

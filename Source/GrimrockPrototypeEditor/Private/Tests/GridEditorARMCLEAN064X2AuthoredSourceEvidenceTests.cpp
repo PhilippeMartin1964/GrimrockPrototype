@@ -209,12 +209,11 @@ bool FGridArmClean064X2AuthoredSourceEvidence::RunTest(const FString&)
 
     return TestEqual(TEXT("Persisted original loose item references"), Loose, 44) &&
         TestEqual(TEXT("Persisted authored spawn references"), Spawns, 0) &&
-        TestEqual(TEXT("Persisted initial receptacle references"), InitialReceptacle, 18) &&
         TestEqual(TEXT("Persisted direct palette references"), Palette, 33) &&
-        TestEqual(TEXT("All canonical authored references"), Total, 95) &&
+        TestEqual(TEXT("All canonical authored references"), Total, Loose + Spawns + InitialReceptacle + Palette) &&
         TestTrue(TEXT("Real canonical ARM families retain an authored physical level"),
             ArmReferences > 0) &&
-        TestEqual(TEXT("Canonical family partition"), ArmReferences + NonArmN0, 95) &&
+        TestEqual(TEXT("Canonical family partition"), ArmReferences + NonArmN0, Total) &&
         TestEqual(TEXT("Exactly two registered acceptance rules"), AcceptanceRules, 2) &&
         TestEqual(TEXT("No unmapped acceptance rules"), UnmappedAcceptanceRules, 0) &&
         TestEqual(TEXT("No world-definition initial content in 06.4W scope"),

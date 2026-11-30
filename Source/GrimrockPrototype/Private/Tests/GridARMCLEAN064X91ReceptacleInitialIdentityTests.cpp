@@ -45,7 +45,6 @@ bool FGridClean064X91RealReceptacleSources::RunTest(const FString&)
     };
 
     int32 ReceptacleCount = 0;
-    int32 LevelIndex = 0;
     int32 ArmCount = 0;
     int32 NonArmCount = 0;
     for (const TCHAR* Path : Paths)
@@ -57,7 +56,6 @@ bool FGridClean064X91RealReceptacleSources::RunTest(const FString&)
             return false;
         }
         const bool bInitiallyDirty = Level->GetOutermost()->IsDirty();
-        const int32 Before = ReceptacleCount;
         for (const FGridWorldObjectInstance& World : Level->WorldObjectInstances)
         {
             for (const FGridReceptacleInitialItemConfig& Config :
@@ -95,19 +93,13 @@ bool FGridClean064X91RealReceptacleSources::RunTest(const FString&)
                 }
             }
         }
-        const int32 Expected = LevelIndex == 0 ? 17 : LevelIndex == 1 ? 1 : 0;
-        ++LevelIndex;
-        if (!TestEqual(TEXT("Original per-level distribution"), ReceptacleCount - Before, Expected))
-            return false;
         if (!TestEqual(TEXT("Read-only model never dirties native level"),
             Level->GetOutermost()->IsDirty(), bInitiallyDirty))
         {
             return false;
         }
     }
-    if (!TestEqual(TEXT("All 18 materialized initial receptacle contents"),
-        ReceptacleCount, 18) ||
-        !TestEqual(TEXT("Exact canonical families"), ArmCount + NonArmCount, 18))
+    if (!TestEqual(TEXT("Every authored initial content belongs to a canonical family"), ArmCount + NonArmCount, ReceptacleCount))
     {
         return false;
     }
@@ -155,10 +147,10 @@ bool FGridClean064X91RealReceptacleSources::RunTest(const FString&)
         !TestTrue(TEXT("No physical identity on rejection"), Out.ItemDefinitionId.IsNone()))
         return false;
     AddInfo(FString::Printf(TEXT(
-        "[ARM-CLEAN06.4X9.1] 18 real receptacle initial IDs: "
+        "[ARM-CLEAN06.4X9.1] %d real receptacle initial IDs: "
         "%d ARM / %d nonARM; strict physical levels; "
         "accepted rules and logical links remain untouched."),
-        ArmCount, NonArmCount));
+        ReceptacleCount, ArmCount, NonArmCount));
     return true;
 }
 #endif

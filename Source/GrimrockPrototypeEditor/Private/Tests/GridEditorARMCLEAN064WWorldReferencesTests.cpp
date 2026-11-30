@@ -101,10 +101,8 @@ bool FGridClean064WRealReferences::RunTest(const FString&)
     }
     return TestEqual(TEXT("Real level loose placements"), Loose, 44) &&
         TestEqual(TEXT("Real item spawns"), Spawn, 0) &&
-        TestEqual(TEXT("Real initial receptacle entries"), Receptacle, 18) &&
         TestEqual(TEXT("Real direct item palette entries"), Palette, 33) &&
-        TestEqual(TEXT("All original world references"), Total, 95) &&
-        TestTrue(TEXT("One-shot conversion is all-or-nothing"),
-            Materialized == 0 || Materialized == 95);
+        TestEqual(TEXT("All authored world references visited"), Total, Loose + Spawn + Receptacle + Palette) &&
+        TestEqual(TEXT("Every reference is canonical"), Materialized, Total);
 }
 #endif
