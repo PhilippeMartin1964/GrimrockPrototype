@@ -2,6 +2,14 @@
 
 #include "../EditorTools/Inspection/SGridItemWorkshopViewport.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Engine/GameInstance.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Runtime/GridItemActor.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Image.h"
 #include "Editor.h"
@@ -173,7 +181,8 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 	const TSharedRef<bool> bFixtureSlotOwned = MakeShared<bool>(false);
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
 		[this, FixtureSlot, bFixtureSlotOwned, Deadline = FPlatformTime::Seconds() + 120.0, Phase = 0, Count = 0,
-			PreviewWorld = TWeakObjectPtr<UWorld>(), bPreviewWorldObserved = false]() mutable
+			PreviewWorld = TWeakObjectPtr<UWorld>(), bPreviewWorldObserved = false,
+			Probe = TWeakObjectPtr<AGridItemActor>(), Capture = TWeakObjectPtr<USceneCaptureComponent2D>()]() mutable
 		{
 			if (FPlatformTime::Seconds() >= Deadline)
 			{
@@ -292,7 +301,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			// Preserve a short warm-up for the real UMG render target. No benchmark
 			// sampling or screenshot files in the automatic gate.
 			if ((Phase == 1 || Phase == 2) && ++Count < 25) return false;
-			Count = 0;
+			if (Phase <= 3) Count = 0;
 			if (Phase == 1)
 			{
 				for (int32 Slot = 0; Slot < 100; ++Slot)
@@ -329,9 +338,109 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				Phase = 3;
 				return false;
 			}
-			TestTrue(TEXT("Preview world was created during examination"), bPreviewWorldObserved);
-			TestTrue(TEXT("Preview world released from the engine after closing"),
-				!PreviewWorld.IsValid() || !GEngine->GetWorldContextFromWorld(PreviewWorld.Get()));
+			if (Phase == 3)
+			{
+				TestTrue(TEXT("Preview world was created during examination"), bPreviewWorldObserved);
+				TestTrue(TEXT("Preview world released from the engine after closing"),
+					!PreviewWorld.IsValid() || !GEngine->GetWorldContextFromWorld(PreviewWorld.Get()));
+				Party->ToggleInventoryWidget();
+				Phase = 4;
+				return false;
+			}
+
+			// VISU-STUDIO01: same production potion, actual dungeon, same camera
+			// pose; no asset mutation, no registered pickup and no further save.
+			if (!PC->PlayerCameraManager || !Viewport->Viewport) return false;
+			const FMinimalViewInfo& POV = PC->PlayerCameraManager->GetCameraCacheView();
+			const FIntPoint Size = Viewport->Viewport->GetSizeXY();
+			if (Size.X <= 0 || Size.Y <= 0) return false;
+			if (Phase == 4)
+			{
+				if (++Count < 25) return false;
+				FGridItemInstance Item;
+				Item.ItemDefinitionId = TEXT("Item_Potion_Healing_01");
+				Item.RuntimeObjectId = FGuid::NewGuid();
+				Item.Quantity = 1;
+				UGameInstance* GI = World->GetGameInstance();
+				const UGridItemSubsystem* Registry = GI ? GI->GetSubsystem<UGridItemSubsystem>() : nullptr;
+				FActorSpawnParameters Params;
+				Params.ObjectFlags = RF_Transient;
+				Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				AGridItemActor* Potion = World->SpawnActor<AGridItemActor>(POV.Location, FRotator::ZeroRotator, Params);
+				Probe = Potion;
+				if (!TestTrue(TEXT("Real dungeon potion initialized from canonical registry"),
+					Potion && Potion->InitializeFromItemInstance(Item, Registry))) return true;
+				Potion->SetActorEnableCollision(false);
+				UStaticMeshComponent* Mesh = Potion->MeshComponent.Get();
+				Mesh->UpdateBounds();
+				const double Distance = FMath::Max(30.0, Mesh->Bounds.SphereRadius * 2.6);
+				Potion->AddActorWorldOffset(POV.Location + POV.Rotation.Vector() * Distance - Mesh->Bounds.Origin);
+				Mesh->SetTextureForceResidentFlag(true);
+				USceneCaptureComponent2D* Camera = NewObject<USceneCaptureComponent2D>(Potion, NAME_None, RF_Transient);
+				Camera->bCaptureEveryFrame = false;
+				Camera->bCaptureOnMovement = false;
+				Camera->bAlwaysPersistRenderingState = true;
+				Camera->CaptureSource = SCS_FinalToneCurveHDR;
+				Camera->PostProcessSettings = POV.PostProcessSettings;
+				Camera->PostProcessBlendWeight = 1.0f;
+				Camera->PostProcessSettings.bOverride_DynamicGlobalIlluminationMethod = true;
+				Camera->PostProcessSettings.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+				Camera->PostProcessSettings.bOverride_ReflectionMethod = true;
+				Camera->PostProcessSettings.ReflectionMethod = EReflectionMethod::Lumen;
+				UTextureRenderTarget2D* Target = NewObject<UTextureRenderTarget2D>(Camera, NAME_None, RF_Transient);
+				Target->RenderTargetFormat = RTF_RGBA8_SRGB;
+				Target->bForceLinearGamma = false;
+				Target->InitAutoFormat(Size.X, Size.Y);
+				Target->UpdateResourceImmediate(true);
+				Camera->TextureTarget = Target;
+				Potion->AddInstanceComponent(Camera);
+				Camera->RegisterComponent();
+				Capture = Camera;
+				Count = 0;
+				Phase = 5;
+				return false;
+			}
+			if (!TestTrue(TEXT("Dungeon comparison fixture remains valid"), Probe.IsValid() && Capture.IsValid()))
+				return true;
+			USceneCaptureComponent2D* Camera = Capture.Get();
+			Camera->SetWorldLocationAndRotation(POV.Location, POV.Rotation);
+			Camera->FOVAngle = POV.FOV;
+			Camera->CaptureScene();
+			if (++Count < 40) return false;
+
+			const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() /
+				TEXT("Saved/Automation/InspectionParity/VISU-STUDIO01"));
+			IFileManager::Get().MakeDirectory(*Directory, true);
+			const auto SaveEvidence = [this, &Directory](const TCHAR* Name, const FIntPoint& Extent, const TArray<FColor>& Pixels)
+			{
+				if (!TestTrue(Name, Extent.X > 0 && Extent.Y > 0 && Pixels.Num() == Extent.X * Extent.Y))
+					return false;
+				return TestTrue(Name, FFileHelper::CreateBitmap(*(Directory / Name), Extent.X, Extent.Y,
+					Pixels.GetData(), nullptr, &IFileManager::Get()));
+			};
+			TArray<FColor> Pixels;
+			UTextureRenderTarget2D* Target = Camera->TextureTarget;
+			if (Phase == 5)
+			{
+				if (!TestTrue(TEXT("Dungeon viewport readback"), Viewport->Viewport->ReadPixels(Pixels)) ||
+					!SaveEvidence(TEXT("01_Viewport.bmp"), Size, Pixels)) return true;
+				Pixels.Reset();
+			}
+			if (!TestTrue(TEXT("Dungeon scene capture readback"), Target && Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels)) ||
+				!SaveEvidence(Phase == 5 ? TEXT("02_Capture_Lumen.bmp") : TEXT("03_Capture_NoLumen.bmp"),
+					FIntPoint(Target->SizeX, Target->SizeY), Pixels)) return true;
+			if (Phase == 5)
+			{
+				Camera->PostProcessSettings.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None;
+				Camera->PostProcessSettings.ReflectionMethod = EReflectionMethod::None;
+				Camera->bCameraCutThisFrame = true;
+				Count = 0;
+				Phase = 6;
+				return false;
+			}
+			Probe->MeshComponent->SetTextureForceResidentFlag(false);
+			Probe->Destroy();
+			AddInfo(TEXT("VISU-STUDIO01: three local BMPs recorded; glass quality requires visual comparison."));
 			return true;
 		}));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
