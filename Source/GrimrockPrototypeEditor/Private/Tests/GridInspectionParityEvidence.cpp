@@ -15,7 +15,6 @@
 #include "Editor.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
-#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Misc/AutomationTest.h"
@@ -31,7 +30,6 @@
 #include "Tests/GridCanonicalRegistryFixture.h"
 #include "Tests/GridAutomationSaveIsolation.h"
 #include "Tests/AutomationEditorCommon.h"
-#include "TextureResource.h"
 #include "Slate/SceneViewport.h"
 #include "Widgets/SWindow.h"
 #include "UI/GridInventoryWidget.h"
@@ -39,11 +37,9 @@
 
 namespace
 {
-	struct FParityEvidence
+	struct FWorkshopEvidence
 	{
 		FGridCanonicalRegistryFixture Registry;
-		FGridItemRuntimePreview Preview;
-		UWorld* Host = UWorld::CreateWorld(EWorldType::Game, false);
 		TSharedRef<SGridItemWorkshopViewport> Workshop = SNew(SGridItemWorkshopViewport);
 		TSharedRef<SWindow> Window = SNew(SWindow).Title(FText::FromString(TEXT("Inspection GPU")))
 			.ClientSize(FVector2D(800, 800)).SizingRule(ESizingRule::FixedSize)[Workshop];
@@ -52,22 +48,20 @@ namespace
 		FGridItemInspectionView View;
 		double Start = FPlatformTime::Seconds();
 
-		~FParityEvidence()
+		~FWorkshopEvidence()
 		{
-			Preview.Close();
-			if (Host) Host->DestroyWorld(false);
 			FSlateApplication::Get().RequestDestroyWindow(Window);
 		}
 	};
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridInspectionParityEvidence, "Game.UI.Items.Inspection.ParityEvidence",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridInspectionWorkshopGPU, "Game.UI.Items.Inspection.WorkshopGPU",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter | EAutomationTestFlags::NonNullRHI)
 
-bool FGridInspectionParityEvidence::RunTest(const FString&)
+bool FGridInspectionWorkshopGPU::RunTest(const FString&)
 {
-	const auto State = MakeShared<FParityEvidence>();
-	if (!TestTrue(TEXT("Registry and runtime studio"), State->Registry.bReady && State->Preview.Open(State->Host)))
+	const auto State = MakeShared<FWorkshopEvidence>();
+	if (!TestTrue(TEXT("Canonical registry for workshop"), State->Registry.bReady))
 	{
 		return false;
 	}
@@ -99,37 +93,19 @@ bool FGridInspectionParityEvidence::RunTest(const FString&)
 					++State->Index;
 					return false;
 				}
-				if (!TestTrue(*Name, State->Preview.Present(State->View) == EGridItemPreviewResult::Ready &&
-					State->Workshop->Display(State->View, true) == EGridItemPreviewResult::Ready))
+				if (!TestTrue(*Name, State->Workshop->Display(State->View, true) == EGridItemPreviewResult::Ready))
 				{
 					++State->Index;
 					return false;
 				}
-				State->Preview.Frame(FRotator(-10.0, 75.0, 0.0));
-				State->Preview.Zoom(1.5);
-				const UStaticMeshComponent* RuntimeMesh = State->Preview.GetPreviewActor()->GetPreviewMesh();
-				const UStaticMeshComponent* WorkshopMesh = State->Workshop->GetMesh();
-				if (!TestTrue(TEXT("Both hosts use the same production mesh"),
-					RuntimeMesh && WorkshopMesh && RuntimeMesh->GetStaticMesh() &&
-					RuntimeMesh->GetStaticMesh() == WorkshopMesh->GetStaticMesh()))
-				{
+				State->Workshop->Frame(FRotator(-10.0, 75.0, 0.0));
+				State->Workshop->OrbitZoom(1.5);
+				const UStaticMeshComponent* Mesh = State->Workshop->GetMesh();
+				if (!TestTrue(TEXT("Workshop uses canonical mesh"), Mesh && Mesh->GetStaticMesh() == State->View.Item.WorldMesh.Get()))
 					return true;
-				}
 				State->Frame = 1;
 			}
-			const EGridItemCaptureResult Result = State->Preview.RenderFrame(1.0f / 60.0f);
-			if (Result != EGridItemCaptureResult::Ready)
-			{
-				return false;
-			}
 			++State->Frame;
-			if (State->Frame == 3)
-			{
-				State->Workshop->Display(State->View, true);
-				State->Workshop->Frame(State->Preview.GetOrbit().ViewRotation());
-				const double InitialDistance = State->Preview.GetOrbit().Radius * 3.5;
-				State->Workshop->OrbitZoom(FMath::Loge(State->Preview.GetOrbit().RequestedDistance / InitialDistance) / FMath::Loge(0.85));
-			}
 			// Let temporal rendering and asset preparation settle before readback.
 			if (State->Frame < 40)
 			{
@@ -142,16 +118,8 @@ bool FGridInspectionParityEvidence::RunTest(const FString&)
 					return FMath::Max3(Pixel.R, Pixel.G, Pixel.B) > 8;
 				});
 			};
-			UTextureRenderTarget2D* Target = State->Preview.GetRenderTarget();
-			TArray<FColor> Pixels;
-			if (TestTrue(*FString::Printf(TEXT("%s: runtime readback"), *Name),
-				Target && Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels) &&
-				Pixels.Num() == Target->SizeX * Target->SizeY && !Pixels.IsEmpty()))
-			{
-				TestTrue(*FString::Printf(TEXT("%s: runtime visible pixels"), *Name), HasVisiblePixels(Pixels));
-			}
 			const auto Viewport = State->Workshop->GetSceneViewport();
-			Pixels.Reset();
+			TArray<FColor> Pixels;
 			if (TestTrue(TEXT("Workshop viewport exists"), Viewport.IsValid()))
 			{
 				Viewport->Draw(false);
@@ -181,7 +149,6 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 	const TSharedRef<bool> bFixtureSlotOwned = MakeShared<bool>(false);
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
 		[this, FixtureSlot, bFixtureSlotOwned, Deadline = FPlatformTime::Seconds() + 120.0, Phase = 0, Count = 0,
-			PreviewWorld = TWeakObjectPtr<UWorld>(), bPreviewWorldObserved = false,
 			RoomCamera = TWeakObjectPtr<ACameraActor>(),
 			RoomTarget = TWeakObjectPtr<ATargetPoint>(), OriginalView = TWeakObjectPtr<AActor>(),
 			InventoryVisibility = ESlateVisibility::Visible]() mutable
@@ -258,54 +225,29 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					AddError(Error.ToString());
 					return true;
 				}
-				// The test owns its anchors in this PIE copy. Ignore authored tags
-				// so the fallback and room routes are both exercised deterministically.
-				for (TActorIterator<ACameraActor> It(World); It; ++It) It->Tags.Remove(TEXT("InspectionStudioCamera"));
-				for (TActorIterator<ATargetPoint> It(World); It; ++It) It->Tags.Remove(TEXT("InspectionStudioTarget"));
+				// Verify the actual published anchors, then temporarily remove the
+				// camera tag in PIE only to exercise the icon fallback.
+				for (TActorIterator<ACameraActor> It(World); It; ++It)
+				{
+					if (!It->ActorHasTag(TEXT("InspectionStudioCamera"))) continue;
+					if (RoomCamera.IsValid()) { AddError(TEXT("Duplicate authored camera")); return true; }
+					RoomCamera = *It;
+				}
+				for (TActorIterator<ATargetPoint> It(World); It; ++It)
+				{
+					if (!It->ActorHasTag(TEXT("InspectionStudioTarget"))) continue;
+					if (RoomTarget.IsValid()) { AddError(TEXT("Duplicate authored target")); return true; }
+					RoomTarget = *It;
+				}
+				if (!TestTrue(TEXT("Published studio anchors"), RoomCamera.IsValid() && RoomTarget.IsValid())) return true;
+				RoomCamera->Tags.Remove(TEXT("InspectionStudioCamera"));
+				OriginalView = PC->GetViewTarget();
 				Party->ToggleInventoryWidget();
 				if (!TestNotNull(TEXT("PIE inventory"), Party->GetInventoryWidget())) return true;
 				Phase = 1;
 				return false;
 			}
 			UGridInventoryWidget* Inventory = Party->GetInventoryWidget();
-			if (Phase == 2)
-			{
-				TArray<UUserWidget*> Widgets;
-				UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
-				UImage* Image = Widgets.IsEmpty() ? nullptr : Cast<UImage>(Widgets[0]->GetWidgetFromName(TEXT("Image_RenderTarget")));
-				UTextureRenderTarget2D* Target = Image ? Cast<UTextureRenderTarget2D>(Image->GetBrush().GetResourceObject()) : nullptr;
-				if (!Target) return false;
-				if (Count == 24)
-				{
-					if (!TestTrue(TEXT("PIE examination render target is rectangular"),
-						Target->SizeX > 0 && Target->SizeY > 0 && Target->SizeX != Target->SizeY)) return true;
-					TArray<FColor> Pixels;
-					if (!TestTrue(TEXT("PIE examination render target can be read back"),
-						Target->GameThread_GetRenderTargetResource()->ReadPixels(Pixels) &&
-							Pixels.Num() == Target->SizeX * Target->SizeY)) return true;
-					int32 VisiblePixelCount = 0;
-					for (const FColor& Pixel : Pixels)
-					{
-						if (FMath::Max3(Pixel.R, Pixel.G, Pixel.B) > 8) ++VisiblePixelCount;
-					}
-					if (!TestTrue(TEXT("PIE examination render target contains visible item pixels"), VisiblePixelCount > 0))
-					{
-						return true;
-					}
-					AddInfo(FString::Printf(TEXT("PIE rect %dx%d visiblePixels=%d"),
-						Target->SizeX, Target->SizeY, VisiblePixelCount));
-				}
-				for (const FWorldContext& Context : GEngine->GetWorldContexts())
-				{
-					if (Context.WorldType == EWorldType::GamePreview)
-					{
-						PreviewWorld = Context.World();
-						bPreviewWorldObserved = true;
-					}
-				}
-			}
-			// Preserve a short warm-up for the real UMG render target. No benchmark
-			// sampling or screenshot files in the automatic gate.
 			if ((Phase == 1 || Phase == 2) && ++Count < 25) return false;
 			if (Phase <= 3) Count = 0;
 			if (Phase == 1)
@@ -339,6 +281,11 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			}
 			if (Phase == 2)
 			{
+				TArray<UUserWidget*> Widgets;
+				UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
+				UImage* Icon = Widgets.IsEmpty() ? nullptr : Cast<UImage>(Widgets[0]->GetWidgetFromName(TEXT("Image_FallbackIcon")));
+				TestTrue(TEXT("Missing room uses only the icon"), Icon && Icon->IsVisible() && Icon->GetBrush().GetResourceObject());
+				TestTrue(TEXT("Missing room preserves camera"), PC->GetViewTarget() == OriginalView.Get());
 				Inventory->CloseItemExamination();
 				TestFalse(TEXT("Close Examine via inventory"), Inventory->IsItemExaminationOpen());
 				Phase = 3;
@@ -346,9 +293,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			}
 			if (Phase == 3)
 			{
-				TestTrue(TEXT("Preview world was created during examination"), bPreviewWorldObserved);
-				TestTrue(TEXT("Preview world released from the engine after closing"),
-					!PreviewWorld.IsValid() || !GEngine->GetWorldContextFromWorld(PreviewWorld.Get()));
+				RoomCamera->Tags.AddUnique(TEXT("InspectionStudioCamera"));
 				Phase = 4;
 				return false;
 			}
@@ -358,18 +303,8 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			if (Phase == 4)
 			{
 				if (++Count < 25) return false;
-				const FMinimalViewInfo POV = PC->PlayerCameraManager->GetCameraCacheView();
 				OriginalView = PC->GetViewTarget();
 				InventoryVisibility = Inventory->GetVisibility();
-				FActorSpawnParameters Params;
-				Params.ObjectFlags = RF_Transient;
-				Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-				RoomCamera = World->SpawnActor<ACameraActor>(POV.Location, POV.Rotation, Params);
-				RoomTarget = World->SpawnActor<ATargetPoint>(POV.Location + POV.Rotation.Vector() * 75.0, FRotator::ZeroRotator, Params);
-				if (!TestTrue(TEXT("Temporary room anchors"), RoomCamera.IsValid() && RoomTarget.IsValid())) return true;
-				RoomCamera->Tags.Add(TEXT("InspectionStudioCamera"));
-				RoomTarget->Tags.Add(TEXT("InspectionStudioTarget"));
-				RoomCamera->GetCameraComponent()->SetFieldOfView(POV.FOV);
 				for (int32 Slot = 0; Slot < 100; ++Slot)
 				{
 					FGridFacingTargetContext Target;
@@ -394,11 +329,17 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			TArray<UUserWidget*> Widgets;
 			UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
 			UImage* Image = Widgets.IsEmpty() ? nullptr : Cast<UImage>(Widgets[0]->GetWidgetFromName(TEXT("Image_RenderTarget")));
-			if (TestNotNull(TEXT("Designer preview area"), Image))
+			if (Image)
 			{
 				TestNull(TEXT("No intermediate render target"), Image->GetBrush().GetResourceObject());
 				TestTrue(TEXT("Preview area preserves layout without drawing"), Image->GetVisibility() == ESlateVisibility::Hidden);
 			}
+			TArray<FColor> Pixels;
+			const FIntPoint Size = Viewport->Viewport->GetSizeXY();
+			TestTrue(TEXT("Real viewport renders published room"), Viewport->Viewport->ReadPixels(Pixels) &&
+				Size.X > 0 && Size.Y > 0 && Pixels.Num() == Size.X * Size.Y);
+			TestTrue(TEXT("Real viewport has visible pixels"), Pixels.ContainsByPredicate([](const FColor& Pixel)
+				{ return FMath::Max3(Pixel.R, Pixel.G, Pixel.B) > 8; }));
 			AGridItemPreviewActor* Visual = nullptr;
 			for (TActorIterator<AGridItemPreviewActor> It(World); It; ++It)
 			{
@@ -473,8 +414,6 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				Navigation.Close();
 				TestTrue(TEXT("View restored after navigation fixture"), PC->GetViewTarget() == OriginalView.Get());
 			}
-			if (RoomCamera.IsValid()) RoomCamera->Destroy();
-			if (RoomTarget.IsValid()) RoomTarget->Destroy();
 			return true;
 		}));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());

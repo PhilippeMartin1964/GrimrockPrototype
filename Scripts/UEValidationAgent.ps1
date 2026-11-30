@@ -277,7 +277,7 @@ function Get-PublicSafeDiagnostics {
                         $TestPath = [string]$Test.fullTestPath
                         if ($State -match '^(?i:fail|failed|error)$' -and
                             ($TestPath -cmatch '^Grimrock\.[A-Za-z0-9_.]{1,180}$' -or
-                             $TestPath -cin @('Game.UI.Items.Inspection.StudioLightingGPU','Game.UI.Items.Inspection.StudioEffectsGPU','Game.UI.Items.Inspection.ParityEvidence','Game.UI.Items.Inspection.PIEEvidence'))) {
+                             $TestPath -cin @('Game.UI.Items.Inspection.WorkshopGPU','Game.UI.Items.Inspection.PIEEvidence'))) {
                             $Record = 'Test : ' + $TestPath
                             if (-not $Safe.Contains($Record)) { $Safe.Add($Record) }
                         }
@@ -422,10 +422,10 @@ function Get-PublicSafeDiagnostics {
                     $Site = [regex]::Match($Line, '(?i)(?<file>D3D12Query\.cpp|D3D12Viewport\.cpp|D3D12Util\.cpp|D3D12RHIPrivate\.h|D3D12Resources\.cpp|SlateRHIRenderer\.cpp|SlateApplication\.cpp|WindowsWindow\.cpp|SceneCaptureRendering\.cpp|RenderGraphValidation\.cpp|RenderGraphBuilder\.cpp|NiagaraWorldManager\.cpp|NiagaraSystemInstance\.cpp|GridInspectionParityEvidence\.cpp|GridItemInspectionTests\.cpp|GridItemRuntimePreview\.cpp)(?:\]|:|\()\s*(?:\[?Line:\s*)?(?<line>\d{1,6})')
                     if ($Site.Success) { [void]$CrashSites.Add($Site.Groups['file'].Value + ':' + $Site.Groups['line'].Value) }
                 }
-                $Started = [regex]::Match($Line, 'Test Started\.\s*Name=\{[^}]{1,128}\}\s*Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:ParityEvidence|StudioEffectsGPU|StudioLightingGPU|PIEEvidence))\}')
+                $Started = [regex]::Match($Line, 'Test Started\.\s*Name=\{[^}]{1,128}\}\s*Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:WorkshopGPU|PIEEvidence))\}')
                 if ($Started.Success) { $LastStarted = $Started.Groups['test'].Value }
                 $Finished = [regex]::Match($Line,
-                    'Test Completed\.\s*Result=\{(?<state>Success|Failed|Fail|Error|Passed|Aborted)\}.*?Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:ParityEvidence|StudioEffectsGPU|StudioLightingGPU|PIEEvidence))\}')
+                    'Test Completed\.\s*Result=\{(?<state>Success|Failed|Fail|Error|Passed|Aborted)\}.*?Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:WorkshopGPU|PIEEvidence))\}')
                 if ($Finished.Success) {
                     $LastFinished = $Finished.Groups['test'].Value
                     $LastFinishState = $Finished.Groups['state'].Value.ToUpperInvariant()
@@ -760,8 +760,7 @@ try {
             Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionGPU' -Description 'Tests studio 3D sur RHI reel en cours'
             # Separate fresh processes: a failure must identify one fixed test,
             # without sharing a view state, Slate window or Niagara world.
-            $GpuTests = @('Game.UI.Items.Inspection.StudioLightingGPU',
-                'Game.UI.Items.Inspection.StudioEffectsGPU', 'Game.UI.Items.Inspection.ParityEvidence')
+            $GpuTests = @('Game.UI.Items.Inspection.WorkshopGPU')
             foreach ($GpuFilter in $GpuTests) {
                 $GpuTestName = $GpuFilter.Substring('Game.UI.Items.Inspection.'.Length)
                 $ReportRoot = Join-Path (Join-Path $RunDir 'InspectionGPU') $GpuTestName
@@ -794,11 +793,11 @@ try {
             if ($GpuHead.Count -ne 1 -or $GpuHead[0] -cne $Sha -or $GpuChanges.Count -ne 0) {
                 throw 'Le worktree GPU a change pendant la validation.'
             }
-            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionGPU' -Description '3 tests RHI studio OK : parite, Niagara, eclairage et zoom'
+            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionGPU' -Description 'Atelier 3D : rendu RHI des 5 objets OK'
             $InspectionGpuCompleted = $true
 
             # A separate real-PIE gate exercises the production inventory action,
-            # WBP render target and preview-world teardown in its own RHI process.
+            # native room and camera restoration in its own RHI process.
             $Phase = 'inspection_pie'
             $InspectionPIEStarted = $true
             Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionPIE' -Description 'Examen depuis inventaire PIE sur RHI reel en cours'
@@ -832,7 +831,7 @@ try {
             if ($PieHead.Count -ne 1 -or $PieHead[0] -cne $Sha -or $PieChanges.Count -ne 0) {
                 throw 'Le worktree PIE a change pendant la validation.'
             }
-            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionPIE' -Description 'PIE inventory Examine, rendu UMG et liberation du monde OK'
+            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionPIE' -Description 'PIE Examiner : salle native, navigation et restauration OK'
             $InspectionPIECompleted = $true
         }
         # Run the expensive full package gate when its explicit contract changes.

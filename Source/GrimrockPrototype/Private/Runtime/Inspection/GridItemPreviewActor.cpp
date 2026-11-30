@@ -3,8 +3,6 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Engine/TextureCube.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
@@ -14,14 +12,6 @@ AGridItemPreviewActor::AGridItemPreviewActor()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	SetActorEnableCollision(false);
-
-	// Native runtime asset reference, not an editor-only preview profile.
-	// Retain on the class for cooking; never change the item's materials.
-	static ConstructorHelpers::FObjectFinder<UTextureCube> Studio(
-		TEXT("/Engine/MapTemplates/Sky/DaylightAmbientCubemap.DaylightAmbientCubemap"));
-	StudioCubemap = Studio.Object;
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> BackdropPlane(TEXT("/Engine/BasicShapes/Plane.Plane"));
-	StudioBackdropMesh = BackdropPlane.Object;
 
 	USceneComponent* ObservationRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ObservationRoot"));
 	SetRootComponent(ObservationRoot);
@@ -56,7 +46,7 @@ EGridItemPreviewResult AGridItemPreviewActor::ApplyPreviewInternal(const FGridIt
 	const UWorld* World = GetWorld();
 	if (!World || (bDungeonPresentation
 			? (!HasAnyFlags(RF_Transient) || (World->WorldType != EWorldType::Game && World->WorldType != EWorldType::PIE))
-			: (World->WorldType != EWorldType::EditorPreview && World->WorldType != EWorldType::GamePreview)))
+			: World->WorldType != EWorldType::EditorPreview))
 	{
 		return EGridItemPreviewResult::InvalidHost;
 	}
@@ -78,12 +68,6 @@ EGridItemPreviewResult AGridItemPreviewActor::ApplyPreviewInternal(const FGridIt
 			return EGridItemPreviewResult::MissingOrnament;
 		}
 	}
-	if (World->WorldType == EWorldType::GamePreview)
-	{
-		// Component-local LOD selection; it does not replace a valid Nanite proxy.
-		MeshComponent->SetForcedLodModel(1);
-		OrnamentComponent->SetForcedLodModel(1);
-	}
 	FGridItemMeshPresentation::SetMesh(MeshComponent, Mesh, View.Item.WeaponFinish, FinishMaterials);
 	// Keep the authored scale/offset relative to the independent observation root.
 	MeshComponent->SetRelativeTransform(View.Item.WorldVisualTransform);
@@ -91,13 +75,6 @@ EGridItemPreviewResult AGridItemPreviewActor::ApplyPreviewInternal(const FGridIt
 	{
 		OrnamentComponent->SetStaticMesh(Ornament);
 		OrnamentComponent->SetRelativeTransform(View.Item.OrnamentTransform);
-	}
-	if (World->WorldType == EWorldType::GamePreview)
-	{
-		// Meshes and materials are assigned: force only their mips for this
-		// isolated examination session, not for the player's world.
-		MeshComponent->SetTextureForceResidentFlag(true);
-		OrnamentComponent->SetTextureForceResidentFlag(true);
 	}
 	EffectsComponent->SetItemLightState(View.bPhysicalInstance && View.bItemLightsEnabled);
 	EffectsComponent->ApplyConfig(View.Item.VisualEffects);
@@ -119,7 +96,6 @@ void AGridItemPreviewActor::ClearPreview()
 {
 	if (IsValid(OrnamentComponent.Get()))
 	{
-		OrnamentComponent->SetTextureForceResidentFlag(false);
 		OrnamentComponent->SetStaticMesh(nullptr);
 		OrnamentComponent->SetRelativeTransform(FTransform::Identity);
 	}
@@ -130,7 +106,6 @@ void AGridItemPreviewActor::ClearPreview()
 	}
 	if (IsValid(MeshComponent.Get()))
 	{
-		MeshComponent->SetTextureForceResidentFlag(false);
 		FGridItemMeshPresentation::SetMesh(MeshComponent, nullptr, FGridWeaponFinish(), FinishMaterials);
 		MeshComponent->SetRelativeTransform(FTransform::Identity);
 	}

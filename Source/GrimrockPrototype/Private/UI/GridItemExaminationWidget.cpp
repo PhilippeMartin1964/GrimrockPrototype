@@ -7,7 +7,6 @@
 #include "Components/VerticalBox.h"
 #include "Components/Widget.h"
 #include "Engine/Texture2D.h"
-#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "Input/Events.h"
 #include "Input/Reply.h"
@@ -174,7 +173,6 @@ bool UGridItemExaminationWidget::HasDesignerContract() const
 	{
 		if (!bPresent) Missing.Add(Name);
 	};
-	Require(Image_RenderTarget != nullptr, TEXT("Image_RenderTarget"));
 	Require(Image_FallbackIcon != nullptr, TEXT("Image_FallbackIcon"));
 	Require(Text_PreviewUnavailable != nullptr, TEXT("Text_PreviewUnavailable"));
 	Require(Text_ItemName != nullptr, TEXT("Text_ItemName"));
@@ -272,23 +270,17 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	Image_FallbackIcon->SetBrushFromTexture(View.Item.ItemIcon.LoadSynchronous(), false);
 	PresentationWorld = GetWorld();
 	bPresented = true;
-	bDungeonPresentation = View.HasMeshReference() && Preview.OpenDungeon(GetOwningPlayer(), View);
-	if (bDungeonPresentation)
+	const bool bRoomReady = View.HasMeshReference() && Preview.OpenDungeon(GetOwningPlayer(), View);
+	if (bRoomReady)
 	{
 		HideUnderlyingWidgets();
-		UpdatePreviewPresentation(EGridItemCaptureResult::Ready);
 		PreviewTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UGridItemExaminationWidget::TickPreview));
 	}
-	else if (View.HasMeshReference() && Preview.Open(PresentationWorld.Get(), PreviewStudio) && Preview.Present(View) == EGridItemPreviewResult::Ready)
+	else if (View.HasMeshReference())
 	{
-		UpdatePreviewPresentation(EGridItemCaptureResult::WaitingForAssets);
-		PreviewTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UGridItemExaminationWidget::TickPreview));
+		UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Native room unavailable; check camera and target tags."));
 	}
-	else
-	{
-		Preview.Close();
-		UpdatePreviewPresentation(EGridItemCaptureResult::Unavailable);
-	}
+	UpdatePreviewPresentation(bRoomReady);
 	return true;
 }
 
@@ -301,11 +293,10 @@ void UGridItemExaminationWidget::ClearExamination()
 		FTSTicker::RemoveTicker(PreviewTicker);
 		PreviewTicker.Reset();
 	}
-	PreviewResult = EGridItemCaptureResult::Unavailable;
 	PresentationWorld.Reset();
 	if (Image_RenderTarget) Image_RenderTarget->SetBrushResourceObject(nullptr);
 	if (Image_FallbackIcon) Image_FallbackIcon->SetBrushResourceObject(nullptr);
-	SetShown(Image_RenderTarget, false);
+	if (Image_RenderTarget) Image_RenderTarget->SetVisibility(ESlateVisibility::Hidden);
 	SetShown(Image_FallbackIcon, false);
 	SetShown(Text_PreviewUnavailable, false);
 	SetShown(Border_LevelBadge, false);
@@ -319,7 +310,6 @@ void UGridItemExaminationWidget::ClearExamination()
 	if (VerticalBox_Stats) VerticalBox_Stats->ClearChildren();
 	if (VerticalBox_Actions) VerticalBox_Actions->ClearChildren();
 	Preview.Close();
-	bDungeonPresentation = false;
 	RestoreUnderlyingWidgets();
 }
 
@@ -371,56 +361,26 @@ void UGridItemExaminationWidget::RequestClose()
 	}
 }
 
-bool UGridItemExaminationWidget::TickPreview(float DeltaSeconds)
+bool UGridItemExaminationWidget::TickPreview(float)
 {
-	if (bDungeonPresentation)
+	if (!Preview.IsDungeonViewActive())
 	{
-		if (!Preview.IsDungeonViewActive())
-		{
-			RequestClose();
-			return false;
-		}
-		return true; // The normal game viewport renders the room, no second capture.
+		RequestClose();
+		return false;
 	}
-	const FVector2D Area = Image_RenderTarget->GetCachedGeometry().GetAbsoluteSize();
-	constexpr int32 Resolution = FGridItemRuntimePreview::CaptureResolution;
-	FIntPoint Size(Resolution, Resolution);
-	if (Area.X > 0.0 && Area.Y > 0.0)
-	{
-		// The Designer owns the display area. Render with its aspect so the
-		// sampled image keeps the object's proportions in rectangular panels.
-		const FVector2D Pixels = Area * (Resolution / FMath::Max(Area.X, Area.Y));
-		Size = FIntPoint(FMath::RoundToInt(Pixels.X), FMath::RoundToInt(Pixels.Y));
-	}
-	const EGridItemCaptureResult Result = Preview.RenderFrame(DeltaSeconds, Size);
-	if (Result != PreviewResult)
-	{
-		UpdatePreviewPresentation(Result);
-	}
-	return Result != EGridItemCaptureResult::Unavailable;
+	return true;
 }
 
-void UGridItemExaminationWidget::UpdatePreviewPresentation(EGridItemCaptureResult Result)
+void UGridItemExaminationWidget::UpdatePreviewPresentation(bool bRoomReady)
 {
-	PreviewResult = Result;
-	UTextureRenderTarget2D* Target = Result == EGridItemCaptureResult::Ready ? Preview.GetRenderTarget() : nullptr;
-	Image_RenderTarget->SetBrushResourceObject(Target);
-	if (bDungeonPresentation)
-	{
-		// Preserve the Designer's reserved area without drawing a texture.
-		Image_RenderTarget->SetVisibility(ESlateVisibility::Hidden);
-	}
-	else
-	{
-		SetShown(Image_RenderTarget, Target != nullptr);
-	}
-	SetShown(Image_FallbackIcon, !bDungeonPresentation && !Target && Image_FallbackIcon->GetBrush().GetResourceObject() != nullptr);
-	SetShown(Text_PreviewUnavailable, Result == EGridItemCaptureResult::Unavailable);
-	const bool bCanNavigate = bDungeonPresentation ? Preview.IsDungeonViewActive() : Target != nullptr;
-	Button_Front->SetIsEnabled(bCanNavigate);
-	Button_Profile->SetIsEnabled(bCanNavigate);
-	Button_Back->SetIsEnabled(bCanNavigate);
-	Button_Reset->SetIsEnabled(bCanNavigate);
+	// Keep the existing Designer spacer until its native layout is cleaned.
+	if (Image_RenderTarget) Image_RenderTarget->SetVisibility(ESlateVisibility::Hidden);
+	SetShown(Image_FallbackIcon, !bRoomReady && Image_FallbackIcon->GetBrush().GetResourceObject() != nullptr);
+	SetShown(Text_PreviewUnavailable, !bRoomReady);
+	Button_Front->SetIsEnabled(bRoomReady);
+	Button_Profile->SetIsEnabled(bRoomReady);
+	Button_Back->SetIsEnabled(bRoomReady);
+	Button_Reset->SetIsEnabled(bRoomReady);
 }
 
 void UGridItemExaminationWidget::FrameFront()
@@ -445,13 +405,8 @@ void UGridItemExaminationWidget::FrameReset()
 
 bool UGridItemExaminationWidget::IsOverPreview(const FVector2D& ScreenPosition) const
 {
-	if (bDungeonPresentation)
-	{
-		return bPresented && Preview.IsDungeonViewActive() &&
-			(Preview_InputArea ? Preview_InputArea->GetCachedGeometry() : GetCachedGeometry()).IsUnderLocation(ScreenPosition);
-	}
-	return bPresented && Preview.GetOrbit().bReady && Image_RenderTarget &&
-		Preview.GetRenderTarget() && Image_RenderTarget->GetCachedGeometry().IsUnderLocation(ScreenPosition);
+	return bPresented && Preview.IsDungeonViewActive() &&
+		(Preview_InputArea ? Preview_InputArea->GetCachedGeometry() : GetCachedGeometry()).IsUnderLocation(ScreenPosition);
 }
 
 FReply UGridItemExaminationWidget::NativeOnKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
@@ -495,12 +450,12 @@ FReply UGridItemExaminationWidget::NativeOnMouseMove(const FGeometry& Geometry, 
 {
 	if (DragButton.IsValid())
 	{
-		if (!Event.IsMouseButtonDown(DragButton) || !bPresented || !Image_RenderTarget)
+		if (!Event.IsMouseButtonDown(DragButton) || !bPresented || !Preview.IsDungeonViewActive())
 		{
 			DragButton = FKey();
 			return FReply::Handled().ReleaseMouseCapture();
 		}
-		const FGeometry& Surface = bDungeonPresentation ? GetCachedGeometry() : Image_RenderTarget->GetCachedGeometry();
+		const FGeometry& Surface = GetCachedGeometry();
 		const FVector2D Delta = Surface.AbsoluteToLocal(Event.GetScreenSpacePosition()) -
 			Surface.AbsoluteToLocal(Event.GetLastScreenSpacePosition());
 		if (DragButton == EKeys::LeftMouseButton)
@@ -510,7 +465,7 @@ FReply UGridItemExaminationWidget::NativeOnMouseMove(const FGeometry& Geometry, 
 		else
 		{
 			const FVector2D Size = Surface.GetLocalSize();
-			Preview.Pan(Delta, bDungeonPresentation ? Size.X : FMath::Min(Size.X, Size.Y));
+			Preview.Pan(Delta, Size.X);
 		}
 		return FReply::Handled();
 	}

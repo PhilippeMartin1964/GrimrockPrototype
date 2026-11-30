@@ -52,12 +52,10 @@ protected:
 	virtual FReply NativeOnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual void NativeOnMouseCaptureLost(const FCaptureLostEvent& Event) override;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Inspection|Preview Studio")
-	FGridItemStudioSettings PreviewStudio;
-
 	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
 	TSubclassOf<UGridItemTooltipWeaponLineWidget> StatRowWidgetClass;
 
+	/** Existing Designer spacer; remove in native cleanup once layout is preserved. */
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UImage> Image_RenderTarget;
 	/** Optional transparent Designer surface for mouse navigation in the native viewport. */
@@ -113,7 +111,7 @@ private:
 
 	bool HasDesignerContract() const;
 	bool TickPreview(float DeltaSeconds);
-	void UpdatePreviewPresentation(EGridItemCaptureResult Result);
+	void UpdatePreviewPresentation(bool bRoomReady);
 	bool IsOverPreview(const FVector2D& ScreenPosition) const;
 	void HideUnderlyingWidgets();
 	void RestoreUnderlyingWidgets();
@@ -124,7 +122,5 @@ private:
 	FDelegateHandle WorldCleanupHandle;
 	FTSTicker::FDelegateHandle PreviewTicker;
 	FKey DragButton;
-	EGridItemCaptureResult PreviewResult = EGridItemCaptureResult::Unavailable;
 	bool bPresented = false;
-	bool bDungeonPresentation = false;
 };
