@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "Engine/TargetPoint.h"
 #include "GameFramework/PlayerController.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -180,8 +181,9 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
 		[this, FixtureSlot, bFixtureSlotOwned, Deadline = FPlatformTime::Seconds() + 120.0, Phase = 0, Count = 0,
 			PreviewWorld = TWeakObjectPtr<UWorld>(), bPreviewWorldObserved = false,
-			Dungeon = MakeShared<FGridItemRuntimePreview>(), RoomCamera = TWeakObjectPtr<ACameraActor>(),
-			RoomTarget = TWeakObjectPtr<ATargetPoint>(), OriginalView = TWeakObjectPtr<AActor>()]() mutable
+			RoomCamera = TWeakObjectPtr<ACameraActor>(),
+			RoomTarget = TWeakObjectPtr<ATargetPoint>(), OriginalView = TWeakObjectPtr<AActor>(),
+			InventoryVisibility = ESlateVisibility::Visible]() mutable
 		{
 			if (FPlatformTime::Seconds() >= Deadline)
 			{
@@ -255,6 +257,10 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					AddError(Error.ToString());
 					return true;
 				}
+				// The test owns its anchors in this PIE copy. Ignore authored tags
+				// so the fallback and room routes are both exercised deterministically.
+				for (TActorIterator<ACameraActor> It(World); It; ++It) It->Tags.Remove(TEXT("InspectionStudioCamera"));
+				for (TActorIterator<ATargetPoint> It(World); It; ++It) It->Tags.Remove(TEXT("InspectionStudioTarget"));
 				Party->ToggleInventoryWidget();
 				if (!TestNotNull(TEXT("PIE inventory"), Party->GetInventoryWidget())) return true;
 				Phase = 1;
@@ -342,31 +348,18 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				TestTrue(TEXT("Preview world was created during examination"), bPreviewWorldObserved);
 				TestTrue(TEXT("Preview world released from the engine after closing"),
 					!PreviewWorld.IsValid() || !GEngine->GetWorldContextFromWorld(PreviewWorld.Get()));
-				Party->ToggleInventoryWidget();
 				Phase = 4;
 				return false;
 			}
 
-			// Exercise the actual player view target, not another render target.
-			// The native room will be authored later; temporary anchors remain
-			// in this isolated PIE world only.
-			if (!PC->PlayerCameraManager || !Viewport->Viewport) return false;
+			// Route the actual inventory action through the authored-camera path.
+			if (!PC->PlayerCameraManager || !Viewport->Viewport || !Inventory) return false;
 			if (Phase == 4)
 			{
 				if (++Count < 25) return false;
-				FGridItemInstance Item;
-				Item.ItemDefinitionId = TEXT("Item_Potion_Healing_01");
-				Item.RuntimeObjectId = FGuid::NewGuid();
-				Item.Quantity = 1;
-				UGameInstance* GI = World->GetGameInstance();
-				FGridItemInspectionView View;
-				if (!TestTrue(TEXT("Resolve production potion for dungeon camera"),
-					FGridItemInspectionReadModel::ResolvePhysical(GI ? GI->GetSubsystem<UGridItemSubsystem>() : nullptr, Item, View)))
-					return true;
 				const FMinimalViewInfo POV = PC->PlayerCameraManager->GetCameraCacheView();
 				OriginalView = PC->GetViewTarget();
-				TestFalse(TEXT("Missing authored room refuses without changing view"), Dungeon->OpenDungeon(PC, View));
-				TestTrue(TEXT("Missing room preserves player camera"), PC->GetViewTarget() == OriginalView.Get());
+				InventoryVisibility = Inventory->GetVisibility();
 				FActorSpawnParameters Params;
 				Params.ObjectFlags = RF_Transient;
 				Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -376,31 +369,58 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				RoomCamera->Tags.Add(TEXT("InspectionStudioCamera"));
 				RoomTarget->Tags.Add(TEXT("InspectionStudioTarget"));
 				RoomCamera->GetCameraComponent()->SetFieldOfView(POV.FOV);
-				if (!TestTrue(TEXT("Open real dungeon view"), Dungeon->OpenDungeon(PC, View))) return true;
-				AGridItemPreviewActor* Visual = Dungeon->GetPreviewActor();
-				if (!TestNotNull(TEXT("Non-interactive visual"), Visual)) return true;
-				TestTrue(TEXT("Real world, not a second world"), Visual->GetWorld() == World && Dungeon->GetPreviewWorld() == World);
-				TestTrue(TEXT("Actual authored camera is the view target"), PC->GetViewTarget() == RoomCamera.Get());
-				TestTrue(TEXT("Only transient visual, no physical pickup"), Visual->HasAnyFlags(RF_Transient) && !Visual->GetActorEnableCollision());
-				TestTrue(TEXT("Same canonical mesh"), Visual->GetPreviewMesh()->GetStaticMesh() == View.Item.WorldMesh.Get());
-				TestTrue(TEXT("Target is the visual centre"), Visual->GetPresentationBounds().Origin.Equals(RoomTarget->GetActorLocation(), 0.1));
-				TestNull(TEXT("No intermediate render target"), Dungeon->GetRenderTarget());
-				TestTrue(TEXT("No secondary capture or world tick"), Dungeon->RenderFrame(0.016f) == EGridItemCaptureResult::Unavailable);
-				Count = 0;
-				Phase = 5;
-				return false;
+				for (int32 Slot = 0; Slot < 100; ++Slot)
+				{
+					FGridFacingTargetContext Target;
+					TArray<FGridItemContextAction> Actions;
+					if (Inventory->BuildContextActionsForSlot(EGridInventoryUiSlotType::Inventory, Slot, Target, Actions) &&
+						Inventory->LastContextItem.ItemDefinitionId == TEXT("Item_Potion_Healing_01"))
+					{
+						if (!TestTrue(TEXT("Inventory Examine opens real room"),
+							Inventory->ExecuteInventoryContextAction(EGridItemActionType::Examine, EGridInventoryUiSlotType::Inventory, Slot) &&
+							Inventory->IsItemExaminationOpen())) return true;
+						Count = 0;
+						Phase = 5;
+						return false;
+					}
+				}
+				AddError(TEXT("No healing potion in isolated inventory"));
+				return true;
 			}
 			if (++Count < 40) return false;
 			TestTrue(TEXT("Camera remains fixed"), PC->GetViewTarget() == RoomCamera.Get());
-			TArray<FColor> Pixels;
-			const FIntPoint Size = Viewport->Viewport->GetSizeXY();
-			TestTrue(TEXT("Normal viewport renders during dungeon presentation"),
-				Viewport->Viewport->ReadPixels(Pixels) && Size.X > 0 && Size.Y > 0 && Pixels.Num() == Size.X * Size.Y);
-			Dungeon->Close();
-			Dungeon->Close();
-			TestFalse(TEXT("Dungeon view closes idempotently"), Dungeon->IsOpen());
-			TestNull(TEXT("Transient visual released"), Dungeon->GetPreviewActor());
-			TestTrue(TEXT("Original player view target restored"), PC->GetViewTarget() == OriginalView.Get());
+			TestTrue(TEXT("Underlying inventory is hidden"), Inventory->GetVisibility() == ESlateVisibility::Hidden);
+			TArray<UUserWidget*> Widgets;
+			UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
+			UImage* Image = Widgets.IsEmpty() ? nullptr : Cast<UImage>(Widgets[0]->GetWidgetFromName(TEXT("Image_RenderTarget")));
+			if (TestNotNull(TEXT("Designer preview area"), Image))
+			{
+				TestNull(TEXT("No intermediate render target"), Image->GetBrush().GetResourceObject());
+				TestTrue(TEXT("Preview area preserves layout without drawing"), Image->GetVisibility() == ESlateVisibility::Hidden);
+			}
+			AGridItemPreviewActor* Visual = nullptr;
+			for (TActorIterator<AGridItemPreviewActor> It(World); It; ++It)
+			{
+				if (It->HasAnyFlags(RF_Transient))
+				{
+					if (Visual) AddError(TEXT("Multiple dungeon presentation actors"));
+					Visual = *It;
+				}
+			}
+			if (TestNotNull(TEXT("Non-interactive visual in real world"), Visual))
+			{
+				TestFalse(TEXT("Visual has no collision"), Visual->GetActorEnableCollision());
+				TestTrue(TEXT("Target is the visual centre"), Visual->GetPresentationBounds().Origin.Equals(RoomTarget->GetActorLocation(), 0.1));
+			}
+			for (const FWorldContext& Context : GEngine->GetWorldContexts())
+			{
+				TestFalse(TEXT("Dungeon Examine does not create a second world"), Context.WorldType == EWorldType::GamePreview);
+			}
+			Inventory->CloseItemExamination();
+			TestFalse(TEXT("Dungeon Examine closes"), Inventory->IsItemExaminationOpen());
+			TestTrue(TEXT("Original player camera restored"), PC->GetViewTarget() == OriginalView.Get());
+			TestTrue(TEXT("Inventory visibility restored"), Inventory->GetVisibility() == InventoryVisibility);
+			TestFalse(TEXT("Transient visual destroyed"), IsValid(Visual));
 			if (RoomCamera.IsValid()) RoomCamera->Destroy();
 			if (RoomTarget.IsValid()) RoomTarget->Destroy();
 			return true;

@@ -308,6 +308,12 @@ bool FGridItemRuntimePreview::IsOpen() const
 		((Scene && Camera.IsValid()) || (DungeonController.IsValid() && DungeonCamera.IsValid()));
 }
 
+bool FGridItemRuntimePreview::IsDungeonViewActive() const
+{
+	return IsOpen() && DungeonController.IsValid() && DungeonCamera.IsValid() &&
+		DungeonController->GetViewTarget() == DungeonCamera.Get();
+}
+
 UWorld* FGridItemRuntimePreview::GetPreviewWorld() const
 {
 	return Scene ? Scene->GetWorld() : (DungeonCamera.IsValid() ? OwnerWorld.Get() : nullptr);

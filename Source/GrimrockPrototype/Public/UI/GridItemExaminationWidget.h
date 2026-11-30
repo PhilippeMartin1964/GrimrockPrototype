@@ -112,12 +112,16 @@ private:
 	bool TickPreview(float DeltaSeconds);
 	void UpdatePreviewPresentation(EGridItemCaptureResult Result);
 	bool IsOverPreview(const FVector2D& ScreenPosition) const;
+	void HideUnderlyingWidgets();
+	void RestoreUnderlyingWidgets();
 	void HandleWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources);
 	FGridItemRuntimePreview Preview;
+	TMap<TWeakObjectPtr<UUserWidget>, ESlateVisibility> HiddenWidgets;
 	TWeakObjectPtr<UWorld> PresentationWorld;
 	FDelegateHandle WorldCleanupHandle;
 	FTSTicker::FDelegateHandle PreviewTicker;
 	FKey DragButton;
 	EGridItemCaptureResult PreviewResult = EGridItemCaptureResult::Unavailable;
 	bool bPresented = false;
+	bool bDungeonPresentation = false;
 };

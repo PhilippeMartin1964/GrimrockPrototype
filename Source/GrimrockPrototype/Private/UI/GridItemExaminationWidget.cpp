@@ -1,5 +1,6 @@
 #include "UI/GridItemExaminationWidget.h"
 
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
@@ -271,7 +272,14 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	Image_FallbackIcon->SetBrushFromTexture(View.Item.ItemIcon.LoadSynchronous(), false);
 	PresentationWorld = GetWorld();
 	bPresented = true;
-	if (View.HasMeshReference() && Preview.Open(PresentationWorld.Get(), PreviewStudio) && Preview.Present(View) == EGridItemPreviewResult::Ready)
+	bDungeonPresentation = View.HasMeshReference() && Preview.OpenDungeon(GetOwningPlayer(), View);
+	if (bDungeonPresentation)
+	{
+		HideUnderlyingWidgets();
+		UpdatePreviewPresentation(EGridItemCaptureResult::Ready);
+		PreviewTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UGridItemExaminationWidget::TickPreview));
+	}
+	else if (View.HasMeshReference() && Preview.Open(PresentationWorld.Get(), PreviewStudio) && Preview.Present(View) == EGridItemPreviewResult::Ready)
 	{
 		UpdatePreviewPresentation(EGridItemCaptureResult::WaitingForAssets);
 		PreviewTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UGridItemExaminationWidget::TickPreview));
@@ -311,6 +319,36 @@ void UGridItemExaminationWidget::ClearExamination()
 	if (VerticalBox_Stats) VerticalBox_Stats->ClearChildren();
 	if (VerticalBox_Actions) VerticalBox_Actions->ClearChildren();
 	Preview.Close();
+	bDungeonPresentation = false;
+	RestoreUnderlyingWidgets();
+}
+
+void UGridItemExaminationWidget::HideUnderlyingWidgets()
+{
+	TArray<UUserWidget*> Widgets;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, Widgets, UUserWidget::StaticClass(), true);
+	for (UUserWidget* Widget : Widgets)
+	{
+		if (IsValid(Widget) && Widget != this && Widget->IsInViewport() && Widget->IsVisible() &&
+			(!Widget->GetOwningPlayer() || Widget->GetOwningPlayer() == GetOwningPlayer()))
+		{
+			HiddenWidgets.Add(TWeakObjectPtr<UUserWidget>(Widget), Widget->GetVisibility());
+			Widget->SetVisibility(ESlateVisibility::Hidden);
+		}
+	}
+}
+
+void UGridItemExaminationWidget::RestoreUnderlyingWidgets()
+{
+	for (const auto& Entry : HiddenWidgets)
+	{
+		if (UUserWidget* Widget = Entry.Key.Get(); Widget && Widget->IsInViewport() &&
+			Widget->GetVisibility() == ESlateVisibility::Hidden)
+		{
+			Widget->SetVisibility(Entry.Value);
+		}
+	}
+	HiddenWidgets.Reset();
 }
 
 void UGridItemExaminationWidget::HandleWorldCleanup(UWorld* World, bool, bool)
@@ -335,6 +373,15 @@ void UGridItemExaminationWidget::RequestClose()
 
 bool UGridItemExaminationWidget::TickPreview(float DeltaSeconds)
 {
+	if (bDungeonPresentation)
+	{
+		if (!Preview.IsDungeonViewActive())
+		{
+			RequestClose();
+			return false;
+		}
+		return true; // The normal game viewport renders the room, no second capture.
+	}
 	const FVector2D Area = Image_RenderTarget->GetCachedGeometry().GetAbsoluteSize();
 	constexpr int32 Resolution = FGridItemRuntimePreview::CaptureResolution;
 	FIntPoint Size(Resolution, Resolution);
@@ -358,8 +405,16 @@ void UGridItemExaminationWidget::UpdatePreviewPresentation(EGridItemCaptureResul
 	PreviewResult = Result;
 	UTextureRenderTarget2D* Target = Result == EGridItemCaptureResult::Ready ? Preview.GetRenderTarget() : nullptr;
 	Image_RenderTarget->SetBrushResourceObject(Target);
-	SetShown(Image_RenderTarget, Target != nullptr);
-	SetShown(Image_FallbackIcon, !Target && Image_FallbackIcon->GetBrush().GetResourceObject() != nullptr);
+	if (bDungeonPresentation)
+	{
+		// Preserve the Designer's reserved area without drawing a texture.
+		Image_RenderTarget->SetVisibility(ESlateVisibility::Hidden);
+	}
+	else
+	{
+		SetShown(Image_RenderTarget, Target != nullptr);
+	}
+	SetShown(Image_FallbackIcon, !bDungeonPresentation && !Target && Image_FallbackIcon->GetBrush().GetResourceObject() != nullptr);
 	SetShown(Text_PreviewUnavailable, Result == EGridItemCaptureResult::Unavailable);
 	Button_Front->SetIsEnabled(Target != nullptr);
 	Button_Profile->SetIsEnabled(Target != nullptr);

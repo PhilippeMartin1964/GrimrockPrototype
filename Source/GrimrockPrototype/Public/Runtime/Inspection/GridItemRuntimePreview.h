@@ -73,6 +73,7 @@ public:
 	void Frame(TOptional<FRotator> Rotation = {});
 
 	bool IsOpen() const;
+	bool IsDungeonViewActive() const;
 	UWorld* GetPreviewWorld() const;
 	AGridItemPreviewActor* GetPreviewActor() const;
 	UTextureRenderTarget2D* GetRenderTarget() const;
