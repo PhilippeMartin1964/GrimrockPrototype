@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Image.h"
+#include "Components/Button.h"
 #include "Editor.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -411,6 +412,20 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			{
 				TestFalse(TEXT("Visual has no collision"), Visual->GetActorEnableCollision());
 				TestTrue(TEXT("Target is the visual centre"), Visual->GetPresentationBounds().Origin.Equals(RoomTarget->GetActorLocation(), 0.1));
+				UButton* Profile = Widgets.IsEmpty() ? nullptr : Cast<UButton>(Widgets[0]->GetWidgetFromName(TEXT("Button_Profile")));
+				UButton* Reset = Widgets.IsEmpty() ? nullptr : Cast<UButton>(Widgets[0]->GetWidgetFromName(TEXT("Button_Reset")));
+				if (TestNotNull(TEXT("Profile button"), Profile) && TestNotNull(TEXT("Reset button"), Reset))
+				{
+					const FTransform CameraTransform = RoomCamera->GetActorTransform();
+					const FTransform Initial = Visual->GetActorTransform();
+					TestTrue(TEXT("Navigation enabled"), Profile->GetIsEnabled() && Reset->GetIsEnabled());
+					Profile->OnClicked.Broadcast();
+					TestFalse(TEXT("Profile rotates the object"), Visual->GetActorQuat().Equals(Initial.GetRotation()));
+					TestTrue(TEXT("Profile preserves centre"), Visual->GetPresentationBounds().Origin.Equals(RoomTarget->GetActorLocation(), 0.1));
+					Reset->OnClicked.Broadcast();
+					TestTrue(TEXT("Reset restores object transform"), Visual->GetActorTransform().Equals(Initial, 0.1));
+					TestTrue(TEXT("Camera transform unchanged"), RoomCamera->GetActorTransform().Equals(CameraTransform));
+				}
 			}
 			for (const FWorldContext& Context : GEngine->GetWorldContexts())
 			{
@@ -421,6 +436,43 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			TestTrue(TEXT("Original player camera restored"), PC->GetViewTarget() == OriginalView.Get());
 			TestTrue(TEXT("Inventory visibility restored"), Inventory->GetVisibility() == InventoryVisibility);
 			TestFalse(TEXT("Transient visual destroyed"), IsValid(Visual));
+
+			// The session methods are also used by the mouse handlers. Exercise
+			// their geometry without synthetic Slate input or another screenshot.
+			UGameInstance* GI = World->GetGameInstance();
+			FGridItemInstance Item;
+			Item.ItemDefinitionId = TEXT("Item_Potion_Healing_01");
+			Item.RuntimeObjectId = FGuid::NewGuid();
+			Item.Quantity = 1;
+			FGridItemInspectionView View;
+			FGridItemRuntimePreview Navigation;
+			if (TestTrue(TEXT("Resolve navigation fixture"), FGridItemInspectionReadModel::ResolvePhysical(
+				GI ? GI->GetSubsystem<UGridItemSubsystem>() : nullptr, Item, View)) &&
+				TestTrue(TEXT("Open navigation fixture"), Navigation.OpenDungeon(PC, View)))
+			{
+				AGridItemPreviewActor* Object = Navigation.GetPreviewActor();
+				const FTransform Initial = Object->GetActorTransform();
+				const FTransform CameraTransform = RoomCamera->GetActorTransform();
+				const float Fov = RoomCamera->GetCameraComponent()->FieldOfView;
+				const FVector Center = Object->GetPresentationBounds().Origin;
+				const FVector Eye = RoomCamera->GetActorLocation();
+				Navigation.Drag(FVector2D(120.0, 30.0));
+				TestFalse(TEXT("Drag rotates object"), Object->GetActorQuat().Equals(Initial.GetRotation()));
+				Navigation.Zoom(2.0);
+				TestTrue(TEXT("Wheel moves object closer"), FVector::Dist(Eye, Object->GetPresentationBounds().Origin) < FVector::Dist(Eye, Center));
+				const FVector BeforePan = Object->GetPresentationBounds().Origin;
+				Navigation.Pan(FVector2D(80.0, 0.0), 800.0);
+				TestTrue(TEXT("Pan moves object right"), FVector::DotProduct(Object->GetPresentationBounds().Origin - BeforePan,
+					RoomCamera->GetActorRightVector()) > 0.0);
+				TestTrue(TEXT("Real object scale preserved"), Object->GetActorScale3D().Equals(Initial.GetScale3D()));
+				TestTrue(TEXT("Fixed camera transform preserved"), RoomCamera->GetActorTransform().Equals(CameraTransform));
+				TestEqual(TEXT("Fixed camera FOV preserved"), RoomCamera->GetCameraComponent()->FieldOfView, Fov);
+				Navigation.Frame();
+				TestTrue(TEXT("Reset restores initial centre"), Object->GetPresentationBounds().Origin.Equals(Center, 0.1));
+				TestTrue(TEXT("Reset restores initial pose"), Object->GetActorTransform().Equals(Initial, 0.1));
+				Navigation.Close();
+				TestTrue(TEXT("View restored after navigation fixture"), PC->GetViewTarget() == OriginalView.Get());
+			}
 			if (RoomCamera.IsValid()) RoomCamera->Destroy();
 			if (RoomTarget.IsValid()) RoomTarget->Destroy();
 			return true;

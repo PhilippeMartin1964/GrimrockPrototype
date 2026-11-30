@@ -1,6 +1,7 @@
 #include "Runtime/Inspection/GridItemRuntimePreview.h"
 
 #include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -256,7 +257,14 @@ bool FGridItemRuntimePreview::OpenDungeon(APlayerController* Controller, const F
 		return false;
 	}
 	// Target marks the visual centre, not the mesh's authored handle pivot.
-	Actor->AddActorWorldOffset(Target->GetActorLocation() - Actor->GetPresentationBounds().Origin);
+	const FBoxSphereBounds Bounds = Actor->GetPresentationBounds();
+	Actor->AddActorWorldOffset(Target->GetActorLocation() - Bounds.Origin);
+	DungeonAnchor = FTransform(Target->GetActorRotation(), Target->GetActorLocation());
+	DungeonLocalCenter = Actor->GetActorTransform().InverseTransformPosition(Target->GetActorLocation());
+	DungeonRadius = Bounds.SphereRadius;
+	DungeonRotation = DungeonAnchor.GetRotation();
+	DungeonPan = FVector2D::ZeroVector;
+	DungeonDistanceFactor = 1.0;
 	OwnerWorld = World;
 	DungeonController = Controller;
 	DungeonCamera = RoomCamera;
@@ -476,26 +484,80 @@ UTextureRenderTarget2D* FGridItemRuntimePreview::GetRenderTarget() const
 	return Scene && IsOpen() && Orbit.bReady && bCaptureRequested ? Camera->TextureTarget.Get() : nullptr;
 }
 
+void FGridItemRuntimePreview::UpdateDungeonObject()
+{
+	if (!IsDungeonViewActive()) return;
+	const FVector Eye = DungeonCamera->GetActorLocation();
+	const FVector Ray = DungeonAnchor.GetLocation() - Eye;
+	const double InitialDepth = FVector::DotProduct(Ray, DungeonCamera->GetActorForwardVector());
+	if (InitialDepth <= KINDA_SMALL_NUMBER) return;
+
+	// Keep the camera and its FOV fixed. Use physical translation, never
+	// scale the mesh. Reserve room for the full rotated bounding sphere.
+	const double MinDepth = FMath::Min(InitialDepth, DungeonRadius + 15.0);
+	const double Depth = FMath::Clamp(InitialDepth * DungeonDistanceFactor, MinDepth, InitialDepth * 1.5);
+	DungeonDistanceFactor = Depth / InitialDepth;
+	const double HalfFov = FMath::DegreesToRadians(DungeonCamera->GetCameraComponent()->FieldOfView * 0.5);
+	const double Width = 2.0 * Depth * FMath::Tan(HalfFov);
+	const FVector Center = Eye + Ray * DungeonDistanceFactor +
+		DungeonCamera->GetActorRightVector() * (DungeonPan.X * Width) -
+		DungeonCamera->GetActorUpVector() * (DungeonPan.Y * Width);
+	Actor->SetActorLocationAndRotation(Center - DungeonRotation.RotateVector(DungeonLocalCenter), DungeonRotation);
+}
+
 void FGridItemRuntimePreview::Drag(const FVector2D& Delta)
 {
+	if (IsDungeonViewActive())
+	{
+		const FQuat Horizontal(FVector::UpVector, FMath::DegreesToRadians(-Delta.X * 0.35));
+		const FQuat Vertical(DungeonCamera->GetActorRightVector(), FMath::DegreesToRadians(-Delta.Y * 0.35));
+		DungeonRotation = (Horizontal * Vertical * DungeonRotation).GetNormalized();
+		UpdateDungeonObject();
+		return;
+	}
 	Orbit.Drag(Delta);
 	UpdateCamera();
 }
 
 void FGridItemRuntimePreview::Zoom(double WheelDelta)
 {
+	if (IsDungeonViewActive())
+	{
+		DungeonDistanceFactor *= FMath::Pow(0.85, FMath::Clamp(WheelDelta, -20.0, 20.0));
+		UpdateDungeonObject();
+		return;
+	}
 	Orbit.Zoom(WheelDelta);
 	UpdateCamera();
 }
 
 void FGridItemRuntimePreview::Pan(const FVector2D& Delta, double ProjectionAxisPixels)
 {
+	if (IsDungeonViewActive())
+	{
+		if (ProjectionAxisPixels > 0.0)
+		{
+			DungeonPan += Delta / ProjectionAxisPixels;
+			DungeonPan.X = FMath::Clamp(DungeonPan.X, -0.5, 0.5);
+			DungeonPan.Y = FMath::Clamp(DungeonPan.Y, -0.5, 0.5);
+			UpdateDungeonObject();
+		}
+		return;
+	}
 	Orbit.Pan(Delta, ProjectionAxisPixels);
 	UpdateCamera();
 }
 
 void FGridItemRuntimePreview::Frame(TOptional<FRotator> Rotation)
 {
+	if (IsDungeonViewActive())
+	{
+		DungeonRotation = (DungeonAnchor.GetRotation() * Rotation.Get(FRotator::ZeroRotator).Quaternion().Inverse()).GetNormalized();
+		DungeonDistanceFactor = 1.0;
+		DungeonPan = FVector2D::ZeroVector;
+		UpdateDungeonObject();
+		return;
+	}
 	if (Scene && IsOpen() && Actor->GetPreviewMesh()->GetStaticMesh())
 	{
 		const FBoxSphereBounds Bounds = Actor->GetPresentationBounds();

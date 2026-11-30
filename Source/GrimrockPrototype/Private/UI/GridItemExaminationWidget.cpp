@@ -416,10 +416,11 @@ void UGridItemExaminationWidget::UpdatePreviewPresentation(EGridItemCaptureResul
 	}
 	SetShown(Image_FallbackIcon, !bDungeonPresentation && !Target && Image_FallbackIcon->GetBrush().GetResourceObject() != nullptr);
 	SetShown(Text_PreviewUnavailable, Result == EGridItemCaptureResult::Unavailable);
-	Button_Front->SetIsEnabled(Target != nullptr);
-	Button_Profile->SetIsEnabled(Target != nullptr);
-	Button_Back->SetIsEnabled(Target != nullptr);
-	Button_Reset->SetIsEnabled(Target != nullptr);
+	const bool bCanNavigate = bDungeonPresentation ? Preview.IsDungeonViewActive() : Target != nullptr;
+	Button_Front->SetIsEnabled(bCanNavigate);
+	Button_Profile->SetIsEnabled(bCanNavigate);
+	Button_Back->SetIsEnabled(bCanNavigate);
+	Button_Reset->SetIsEnabled(bCanNavigate);
 }
 
 void UGridItemExaminationWidget::FrameFront()
@@ -444,6 +445,11 @@ void UGridItemExaminationWidget::FrameReset()
 
 bool UGridItemExaminationWidget::IsOverPreview(const FVector2D& ScreenPosition) const
 {
+	if (bDungeonPresentation)
+	{
+		return bPresented && Preview.IsDungeonViewActive() &&
+			(Preview_InputArea ? Preview_InputArea->GetCachedGeometry() : GetCachedGeometry()).IsUnderLocation(ScreenPosition);
+	}
 	return bPresented && Preview.GetOrbit().bReady && Image_RenderTarget &&
 		Preview.GetRenderTarget() && Image_RenderTarget->GetCachedGeometry().IsUnderLocation(ScreenPosition);
 }
@@ -494,7 +500,7 @@ FReply UGridItemExaminationWidget::NativeOnMouseMove(const FGeometry& Geometry, 
 			DragButton = FKey();
 			return FReply::Handled().ReleaseMouseCapture();
 		}
-		const FGeometry& Surface = Image_RenderTarget->GetCachedGeometry();
+		const FGeometry& Surface = bDungeonPresentation ? GetCachedGeometry() : Image_RenderTarget->GetCachedGeometry();
 		const FVector2D Delta = Surface.AbsoluteToLocal(Event.GetScreenSpacePosition()) -
 			Surface.AbsoluteToLocal(Event.GetLastScreenSpacePosition());
 		if (DragButton == EKeys::LeftMouseButton)
@@ -504,7 +510,7 @@ FReply UGridItemExaminationWidget::NativeOnMouseMove(const FGeometry& Geometry, 
 		else
 		{
 			const FVector2D Size = Surface.GetLocalSize();
-			Preview.Pan(Delta, FMath::Min(Size.X, Size.Y));
+			Preview.Pan(Delta, bDungeonPresentation ? Size.X : FMath::Min(Size.X, Size.Y));
 		}
 		return FReply::Handled();
 	}

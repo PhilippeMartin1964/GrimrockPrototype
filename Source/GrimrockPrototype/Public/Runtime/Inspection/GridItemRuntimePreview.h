@@ -85,12 +85,19 @@ public:
 
 private:
 	void UpdateCamera();
+	void UpdateDungeonObject();
 
 	TUniquePtr<FPreviewScene> Scene;
 	TWeakObjectPtr<UWorld> OwnerWorld;
 	TWeakObjectPtr<APlayerController> DungeonController;
 	TWeakObjectPtr<ACameraActor> DungeonCamera;
 	TWeakObjectPtr<AActor> PreviousViewTarget;
+	FTransform DungeonAnchor;
+	FVector DungeonLocalCenter = FVector::ZeroVector;
+	FQuat DungeonRotation = FQuat::Identity;
+	FVector2D DungeonPan = FVector2D::ZeroVector;
+	double DungeonDistanceFactor = 1.0;
+	double DungeonRadius = 0.0;
 	TWeakObjectPtr<AGridItemPreviewActor> Actor;
 	TWeakObjectPtr<USceneCaptureComponent2D> Camera;
 	TWeakObjectPtr<UDirectionalLightComponent> FillLight;
