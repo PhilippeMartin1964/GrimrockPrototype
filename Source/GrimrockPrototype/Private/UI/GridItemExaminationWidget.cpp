@@ -336,7 +336,7 @@ void UGridItemExaminationWidget::RequestClose()
 bool UGridItemExaminationWidget::TickPreview(float DeltaSeconds)
 {
 	const FVector2D Area = Image_RenderTarget->GetCachedGeometry().GetAbsoluteSize();
-	const int32 Resolution = FMath::Clamp(PreviewStudio.MaxResolution, 512, FGridItemRuntimePreview::CaptureResolution);
+	constexpr int32 Resolution = FGridItemRuntimePreview::CaptureResolution;
 	FIntPoint Size(Resolution, Resolution);
 	if (Area.X > 0.0 && Area.Y > 0.0)
 	{

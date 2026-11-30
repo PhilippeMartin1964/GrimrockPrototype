@@ -11,7 +11,6 @@
 #include "Engine/World.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Math/RotationMatrix.h"
 #include "Misc/App.h"
 #include "PreviewScene.h"
@@ -146,20 +145,13 @@ bool FGridItemRuntimePreview::Open(UWorld* PlayerWorld, const FGridItemStudioSet
 	}
 
 	Scene->DirectionalLight->SetMobility(EComponentMobility::Movable);
-	Scene->DirectionalLight->SetLightSourceAngle(FMath::Clamp(Settings.KeyLightSourceAngle, 0.0f, 180.0f));
-	Scene->DirectionalLight->SetLightColor(Settings.KeyLightColor);
-	Scene->SetSkyCubemap(Settings.EnvironmentCubemap ? Settings.EnvironmentCubemap.Get() : Actor->GetStudioCubemap());
-	KeyLightRotation = Settings.KeyLightRotation;
-	FillLightRotation = Settings.FillLightRotation;
-	BloomIntensity = FMath::Max(0.0f, Settings.BloomIntensity);
-	EffectsBloomIntensity = FMath::Max(0.0f, Settings.EffectsBloomIntensity);
-	FramingMultiplier = FMath::Clamp(Settings.FramingMultiplier, 1.0f, 5.0f);
+	Scene->DirectionalLight->SetLightSourceAngle(12.0f);
+	Scene->SetSkyCubemap(Actor->GetStudioCubemap());
 
 	UDirectionalLightComponent* Fill = NewObject<UDirectionalLightComponent>(GetTransientPackage(), NAME_None, RF_Transient);
 	Fill->SetMobility(EComponentMobility::Movable);
 	Fill->SetIntensity(FMath::Max(0.0f, Settings.FillLightIntensity));
-	Fill->SetLightColor(Settings.FillLightColor);
-	Fill->SetLightSourceAngle(FMath::Clamp(Settings.FillLightSourceAngle, 0.0f, 180.0f));
+	Fill->SetLightSourceAngle(30.0f);
 	Fill->SetCastShadows(false);
 	Scene->AddComponent(Fill, FTransform::Identity, false);
 	FillLight = Fill;
@@ -180,7 +172,7 @@ bool FGridItemRuntimePreview::Open(UWorld* PlayerWorld, const FGridItemStudioSet
 	StudioSettings.bOverride_ReflectionMethod = true;
 	StudioSettings.ReflectionMethod = EReflectionMethod::None;
 	StudioSettings.bOverride_BloomIntensity = true;
-	StudioSettings.BloomIntensity = BloomIntensity;
+	StudioSettings.BloomIntensity = 0.0f;
 	StudioSettings.bOverride_VignetteIntensity = true;
 	StudioSettings.VignetteIntensity = 0.0f;
 	StudioSettings.bOverride_LocalExposureHighlightContrastScale = true;
@@ -196,34 +188,21 @@ bool FGridItemRuntimePreview::Open(UWorld* PlayerWorld, const FGridItemStudioSet
 	Scene->AddComponent(CaptureComponent, FTransform::Identity, false);
 	Camera = CaptureComponent;
 
-	// Unlike RenderTarget.ClearColor, opaque geometry contributes to scene
-	// color before the glass/liquid translucency and refraction passes.
-	if (Settings.bShowBackdrop && Settings.BackdropMesh && Settings.BackdropMaterial &&
-		Settings.BackdropMaterial->GetBlendMode() == BLEND_Opaque)
+	// A single fixed-camera image from an authored dungeon is sufficient:
+	// draw it as opaque scene geometry before glass/liquid refraction.
+	if (Settings.BackdropMaterial && Settings.BackdropMaterial->GetBlendMode() == BLEND_Opaque &&
+		Actor->GetStudioBackdropMesh())
 	{
-		const FVector Extent = Settings.BackdropMesh->GetBounds().BoxExtent;
-		if (Extent.X > KINDA_SMALL_NUMBER && Extent.Y > KINDA_SMALL_NUMBER)
-		{
-			UStaticMeshComponent* Plane = NewObject<UStaticMeshComponent>(GetTransientPackage(), NAME_None, RF_Transient);
-			Plane->SetMobility(EComponentMobility::Movable);
-			Plane->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Plane->SetCanEverAffectNavigation(false);
-			Plane->SetCastShadow(false);
-			Plane->SetStaticMesh(Settings.BackdropMesh);
-			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Settings.BackdropMaterial.Get(), Plane);
-			if (Material)
-			{
-				FLinearColor ExistingColor;
-				if (Material->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BackgroundColor")), ExistingColor))
-				{
-					Material->SetVectorParameterValue(TEXT("BackgroundColor"), Settings.BackgroundColor);
-				}
-				Plane->SetMaterial(0, Material);
-				Scene->AddComponent(Plane, FTransform::Identity, false);
-				Plane->SetTextureForceResidentFlag(true);
-				Backdrop = Plane;
-			}
-		}
+		UStaticMeshComponent* Plane = NewObject<UStaticMeshComponent>(GetTransientPackage(), NAME_None, RF_Transient);
+		Plane->SetMobility(EComponentMobility::Movable);
+		Plane->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Plane->SetCanEverAffectNavigation(false);
+		Plane->SetCastShadow(false);
+		Plane->SetStaticMesh(Actor->GetStudioBackdropMesh());
+		Plane->SetMaterial(0, Settings.BackdropMaterial.Get());
+		Scene->AddComponent(Plane, FTransform::Identity, false);
+		Plane->SetTextureForceResidentFlag(true);
+		Backdrop = Plane;
 	}
 	return true;
 }
@@ -290,7 +269,7 @@ EGridItemPreviewResult FGridItemRuntimePreview::Present(const FGridItemInspectio
 		{
 			if (Effects->GetEffectComponent(Index))
 			{
-				Camera->PostProcessSettings.BloomIntensity = EffectsBloomIntensity;
+				Camera->PostProcessSettings.BloomIntensity = 0.675f;
 				break;
 			}
 		}
@@ -306,7 +285,7 @@ void FGridItemRuntimePreview::Clear()
 	SettleFramesRemaining = 0;
 	if (Camera.IsValid())
 	{
-		Camera->PostProcessSettings.BloomIntensity = BloomIntensity;
+		Camera->PostProcessSettings.BloomIntensity = 0.0f;
 	}
 	Orbit.Clear();
 	if (AGridItemPreviewActor* PreviewActor = Actor.Get())
@@ -323,8 +302,8 @@ void FGridItemRuntimePreview::UpdateCamera()
 		Camera->SetWorldLocationAndRotation(Orbit.CameraLocation(), Orbit.ViewRotation());
 		// Keep the two soft sources in the camera's hemisphere as it orbits.
 		const FQuat View = Orbit.Orientation;
-		Scene->DirectionalLight->SetWorldRotation((View * KeyLightRotation.Quaternion()).Rotator());
-		FillLight->SetWorldRotation((View * FillLightRotation.Quaternion()).Rotator());
+		Scene->DirectionalLight->SetWorldRotation((View * FRotator(-30.0, 35.0, 0.0).Quaternion()).Rotator());
+		FillLight->SetWorldRotation((View * FRotator(10.0, -30.0, 0.0).Quaternion()).Rotator());
 	}
 }
 
@@ -378,7 +357,7 @@ EGridItemCaptureResult FGridItemRuntimePreview::RenderFrame(float DeltaSeconds, 
 		const FVector Forward = CaptureComponent->GetForwardVector();
 		const FQuat Rotation = FRotationMatrix::MakeFromZX(-Forward, CaptureComponent->GetRightVector()).ToQuat();
 		const FBoxSphereBounds Bounds = Plane->GetStaticMesh()->GetBounds();
-		const FVector Scale(HalfSize / Bounds.BoxExtent.X, HalfSize / Bounds.BoxExtent.Y, 1.0);
+		const FVector Scale(HalfSize / FMath::Max(Bounds.BoxExtent.X, 1.0), HalfSize / FMath::Max(Bounds.BoxExtent.Y, 1.0), 1.0);
 		const FVector Center = CaptureComponent->GetComponentLocation() + Forward * Distance;
 		Plane->SetWorldTransform(FTransform(Rotation, Center - Rotation.RotateVector(Bounds.Origin * Scale), Scale));
 	}
@@ -449,7 +428,7 @@ void FGridItemRuntimePreview::Frame(TOptional<FRotator> Rotation)
 		const FBoxSphereBounds Bounds = Actor->GetPresentationBounds();
 		// Favour the broader side of a thin item in the opening three-quarter view.
 		const FRotator DefaultRotation(-12.0, Bounds.BoxExtent.X > Bounds.BoxExtent.Y ? 65.0 : 25.0, 0.0);
-		Orbit.SetBounds(Bounds, true, Rotation.Get(DefaultRotation), FramingMultiplier);
+		Orbit.SetBounds(Bounds, true, Rotation.Get(DefaultRotation), 1.85);
 		Camera->bCameraCutThisFrame = true;
 		UpdateCamera();
 	}

@@ -7,8 +7,6 @@
 #include "Engine/TextureCube.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInterface.h"
-#include "Materials/Material.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "TextureResource.h"
 #include "Engine/Engine.h"
@@ -377,10 +375,9 @@ bool FGridItemRuntimePreviewTest::RunTest(const FString&)
 	FGridItemRuntimePreview Other;
 	FGridItemStudioSettings Custom;
 	Custom.ExposureBias = 0.5f;
-	Custom.BloomIntensity = 0.25f;
-	Custom.bShowBackdrop = true;
-	Custom.BackdropMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
-	Custom.BackdropMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
+	Custom.BackdropMaterial = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Engine/EngineMaterials/DefaultMaterial.DefaultMaterial"));
+	if (!TestNotNull(TEXT("Opaque fixture material"), Custom.BackdropMaterial.Get())) return false;
 	TestFalse(TEXT("Null player world refused"), Preview.Open(nullptr));
 	if (!TestTrue(TEXT("Private runtime preview opens"), Preview.Open(Host.World)) ||
 		!TestTrue(TEXT("Second private preview opens"), Other.Open(Host.World, Custom)))
@@ -401,12 +398,12 @@ bool FGridItemRuntimePreviewTest::RunTest(const FString&)
 	{
 		TestTrue(TEXT("Backdrop belongs only to its studio"), CustomBackdrop->GetWorld() == Other.GetPreviewWorld());
 		TestTrue(TEXT("Backdrop has no collision"), CustomBackdrop->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
-		TestTrue(TEXT("Backdrop has independent material instance"), Cast<UMaterialInstanceDynamic>(CustomBackdrop->GetMaterial(0)) != nullptr);
+		TestTrue(TEXT("Backdrop uses the authored material without mutation"), CustomBackdrop->GetMaterial(0) == Custom.BackdropMaterial.Get());
 	}
 	if (const USceneCaptureComponent2D* CustomCapture = Other.GetCaptureForTest())
 	{
 		TestEqual(TEXT("Configured exposure reaches isolated capture"), CustomCapture->PostProcessSettings.AutoExposureBias, 0.5f);
-		TestEqual(TEXT("Configured bloom reaches isolated capture"), CustomCapture->PostProcessSettings.BloomIntensity, 0.25f);
+		TestEqual(TEXT("Static bloom retains its validated value"), CustomCapture->PostProcessSettings.BloomIntensity, 0.0f);
 	}
 	TestEqual(TEXT("Default exposure unchanged in other studio"), Studio.AutoExposureBias, -0.75f);
 	TestTrue(TEXT("Preview explicitly opts out of global Lumen GI"), Studio.bOverride_DynamicGlobalIlluminationMethod &&

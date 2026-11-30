@@ -20,6 +20,8 @@ AGridItemPreviewActor::AGridItemPreviewActor()
 	static ConstructorHelpers::FObjectFinder<UTextureCube> Studio(
 		TEXT("/Engine/MapTemplates/Sky/DaylightAmbientCubemap.DaylightAmbientCubemap"));
 	StudioCubemap = Studio.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BackdropPlane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	StudioBackdropMesh = BackdropPlane.Object;
 
 	USceneComponent* ObservationRoot = CreateDefaultSubobject<USceneComponent>(TEXT("ObservationRoot"));
 	SetRootComponent(ObservationRoot);

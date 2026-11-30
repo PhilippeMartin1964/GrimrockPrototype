@@ -7,6 +7,7 @@
 
 class UGridItemVisualEffectsComponent;
 class UStaticMeshComponent;
+class UStaticMesh;
 class UMaterialInstanceDynamic;
 class UTextureCube;
 
@@ -28,6 +29,7 @@ public:
 	UStaticMeshComponent* GetPreviewOrnament() const { return OrnamentComponent; }
 	FBoxSphereBounds GetPresentationBounds() const;
 	UTextureCube* GetStudioCubemap() const { return StudioCubemap.Get(); }
+	UStaticMesh* GetStudioBackdropMesh() const { return StudioBackdropMesh.Get(); }
 	UGridItemVisualEffectsComponent* GetPreviewEffects() const { return EffectsComponent; }
 
 	virtual void Destroyed() override;
@@ -39,6 +41,10 @@ private:
 	/** Runtime environment lighting only; hard reference for cook. */
 	UPROPERTY()
 	TObjectPtr<UTextureCube> StudioCubemap;
+
+	/** Standard runtime plane, retained for cooking. No custom mesh asset needed. */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> StudioBackdropMesh;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> MeshComponent;
