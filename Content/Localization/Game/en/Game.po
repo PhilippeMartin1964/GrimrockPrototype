@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Game\n"
-"POT-Creation-Date: 2026-12-01 09:17\n"
-"PO-Revision-Date: 2026-12-01 09:17\n"
+"POT-Creation-Date: 2026-12-01 09:46\n"
+"PO-Revision-Date: 2026-12-01 09:46\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -6273,7 +6273,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Combat.Cost.ActionPoints"
 msgid "{ActionPoints} PA"
-msgstr ""
+msgstr "{ActionPoints} AP"
 
 #. Key:	Combat.Cost.ActionPointsMana
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -6929,7 +6929,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Combat.Tooltip.Label.Damage"
 msgid "Dégâts :"
-msgstr ""
+msgstr "Damage:"
 
 #. Key:	Combat.Tooltip.Label.Defender
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -6953,7 +6953,7 @@ msgstr "Defense:"
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Combat.Tooltip.Label.Health"
 msgid "Points de vie :"
-msgstr ""
+msgstr "Health:"
 
 #. Key:	Combat.Tooltip.Outcome.AlwaysHit
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9033,7 +9033,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.AreaRadiusCells"
 msgid "Rayon :"
-msgstr ""
+msgstr "Radius:"
 
 #. Key:	Talent.Detail.Cooldown
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9049,7 +9049,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.CooldownRounds"
 msgid "Recharge :"
-msgstr ""
+msgstr "Cooldown:"
 
 #. Key:	Talent.Detail.ItemCost
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9057,7 +9057,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.ItemCost"
 msgid "Objet consommé"
-msgstr ""
+msgstr "Items consumed:"
 
 #. Key:	Talent.Detail.LevelRequirement
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9073,7 +9073,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.LineOfSight"
 msgid "Ligne de vue :"
-msgstr ""
+msgstr "Line of sight:"
 
 #. Key:	Talent.Detail.ManaCost
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9081,7 +9081,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.ManaCost"
 msgid "Mana :"
-msgstr ""
+msgstr "Mana:"
 
 #. Key:	Talent.Detail.Prerequisite
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9129,7 +9129,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.ResolutionCount"
 msgid "Résolutions :"
-msgstr ""
+msgstr "Resolutions:"
 
 #. Key:	Talent.Detail.Status
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9137,7 +9137,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.Status"
 msgid "Statut :"
-msgstr ""
+msgstr "Status:"
 
 #. Key:	Talent.Detail.Status.AfterSuccessfulHit
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9145,7 +9145,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.Status.AfterSuccessfulHit"
 msgid "Après un coup réussi"
-msgstr ""
+msgstr "After a successful hit"
 
 #. Key:	Talent.Detail.Status.MagicalArmorDepleted
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9153,7 +9153,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.Status.MagicalArmorDepleted"
 msgid "Si l'armure magique est épuisée après les dégâts"
-msgstr ""
+msgstr "If magical armor is depleted after damage"
 
 #. Key:	Talent.Detail.Status.PhysicalArmorDepleted
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9161,7 +9161,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.Status.PhysicalArmorDepleted"
 msgid "Si l'armure physique est épuisée après les dégâts"
-msgstr ""
+msgstr "If physical armor is depleted after damage"
 
 #. Key:	Talent.Detail.StatusCharges
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9225,7 +9225,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.Target"
 msgid "Cible :"
-msgstr ""
+msgstr "Target:"
 
 #. Key:	Talent.Effect.Accuracy
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9993,7 +9993,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.Ally"
 msgid "Soi-même ou un allié vivant"
-msgstr ""
+msgstr "Self or a living ally"
 
 #. Key:	Talent.Target.AllyOrHostile
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10001,7 +10001,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.AllyOrHostile"
 msgid "Un allié ou un ennemi"
-msgstr ""
+msgstr "An ally or an enemy"
 
 #. Key:	Talent.Target.Area
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10009,7 +10009,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.Area"
 msgid "Une zone"
-msgstr ""
+msgstr "An area"
 
 #. Key:	Talent.Target.Cell
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10017,7 +10017,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.Cell"
 msgid "Une cellule"
-msgstr ""
+msgstr "One tile"
 
 #. Key:	Talent.Target.FirstAxialTarget
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10025,7 +10025,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.FirstAxialTarget"
 msgid "Première cible dans l'axe"
-msgstr ""
+msgstr "First target in line"
 
 #. Key:	Talent.Target.FrontRowParty
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10033,7 +10033,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.FrontRowParty"
 msgid "Membres vivants du rang avant"
-msgstr ""
+msgstr "Living front-row party members"
 
 #. Key:	Talent.Target.Hostile
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10041,7 +10041,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.Hostile"
 msgid "Un ennemi"
-msgstr ""
+msgstr "One enemy"
 
 #. Key:	Talent.Target.Party
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10049,7 +10049,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.Party"
 msgid "Tous les membres vivants du groupe"
-msgstr ""
+msgstr "All living party members"
 
 #. Key:	Talent.Target.Self
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10057,7 +10057,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Target.Self"
 msgid "Soi-même"
-msgstr ""
+msgstr "Self"
 
 #. Key:	Talent.Type.Active
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10121,7 +10121,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Value.Required"
 msgid "Requise"
-msgstr ""
+msgstr "Required"
 
 #. Key:	UI.Section.Description
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
