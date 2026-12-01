@@ -12,7 +12,6 @@ class UButton;
 class UTextBlock;
 class UVerticalBox;
 class UWidget;
-class UGridItemTooltipWeaponLineWidget;
 class UGridItemExaminationStatWidget;
 class UGridItemExaminationActionWidget;
 class UGridItemSubsystem;
@@ -55,10 +54,7 @@ protected:
 	virtual FReply NativeOnMouseWheel(const FGeometry& Geometry, const FPointerEvent& Event) override;
 	virtual void NativeOnMouseCaptureLost(const FCaptureLostEvent& Event) override;
 
-	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
-	TSubclassOf<UGridItemTooltipWeaponLineWidget> StatRowWidgetClass;
-
-	/** Native authoring transition: assign WBP_ItemExaminationStat in Class Defaults. */
+	/** Required Designer-authored stat row, independent of tooltip presentation. */
 	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
 	TSubclassOf<UGridItemExaminationStatWidget> ExaminationStatRowWidgetClass;
 

@@ -13,8 +13,7 @@
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 #include "../Runtime/Combat/GridEquippedAttackReadModel.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
-#include "UI/GridItemTooltipWidget.h"
-#include "UI/GridItemTooltipWeaponLineWidget.h"
+#include "GridItemPresentationText.h"
 #include "UI/GridWeaponTooltipProjection.h"
 #include "GridEquipmentTooltipStats.h"
 #include "UI/UILocalizationText.h"
@@ -166,7 +165,7 @@ bool UGridItemExaminationWidget::HasDesignerContract() const
 	Require(Button_Profile != nullptr, TEXT("Button_Profile"));
 	Require(Button_Back != nullptr, TEXT("Button_Back"));
 	Require(Button_Reset != nullptr, TEXT("Button_Reset"));
-	Require(ExaminationStatRowWidgetClass.Get() != nullptr || StatRowWidgetClass.Get() != nullptr,
+	Require(ExaminationStatRowWidgetClass.Get() != nullptr,
 		TEXT("ExaminationStatRowWidgetClass (Class Defaults)"));
 	Require(ActionRowWidgetClass.Get() != nullptr, TEXT("ActionRowWidgetClass (Class Defaults)"));
 	if (!Missing.IsEmpty())
@@ -223,40 +222,23 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 		return false;
 	}
 	SetValue(Text_ItemName, View.Item.DisplayName);
-	SetValue(Text_ItemLevel, View.HasLevel() ? UGridItemTooltipWidget::FormatItemLevel(View.Item.ItemLevel) : FText::GetEmpty());
+	SetValue(Text_ItemLevel, View.HasLevel() ? GridItemPresentationText::FormatLevel(View.Item.ItemLevel) : FText::GetEmpty());
 	SetShown(Border_LevelBadge, View.HasLevel());
 	SetValue(Text_Description, View.Item.Description);
 	SetValue(Text_Weight, FText::AsNumber(View.Item.WeightKg));
 	SetValue(Text_Quantity, FText::AsNumber(View.Quantity));
 	for (const FGridWeaponTooltipFact& Fact : Data.Facts)
 	{
-		if (ExaminationStatRowWidgetClass)
+		UGridItemExaminationStatWidget* Row =
+			CreateWidget<UGridItemExaminationStatWidget>(this, ExaminationStatRowWidgetClass);
+		if (!Row || !Row->PresentFact(Fact))
 		{
-			UGridItemExaminationStatWidget* Row =
-				CreateWidget<UGridItemExaminationStatWidget>(this, ExaminationStatRowWidgetClass);
-			if (!Row || !Row->PresentFact(Fact))
-			{
-				UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Stat=%s"),
-					*GetNameSafe(ExaminationStatRowWidgetClass.Get()), *Fact.StatId.ToString());
-				ClearExamination();
-				return false;
-			}
-			VerticalBox_Stats->AddChildToVerticalBox(Row);
+			UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Stat=%s"),
+				*GetNameSafe(ExaminationStatRowWidgetClass.Get()), *Fact.StatId.ToString());
+			ClearExamination();
+			return false;
 		}
-		else
-		{
-			// Temporary native authoring adapter: remove once the new WBP is published.
-			UGridItemTooltipWeaponLineWidget* Row =
-				CreateWidget<UGridItemTooltipWeaponLineWidget>(this, StatRowWidgetClass);
-			if (!Row || !Row->PresentFact(Fact))
-			{
-				UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Stat=%s"),
-					*GetNameSafe(StatRowWidgetClass.Get()), *Fact.StatId.ToString());
-				ClearExamination();
-				return false;
-			}
-			VerticalBox_Stats->AddChildToVerticalBox(Row);
-		}
+		VerticalBox_Stats->AddChildToVerticalBox(Row);
 	}
 	SetShown(Section_Stats, !Data.Facts.IsEmpty());
 	for (const FGridCombatActionDefinition& Action : Data.Actions)

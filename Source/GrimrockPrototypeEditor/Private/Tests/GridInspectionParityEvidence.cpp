@@ -36,6 +36,7 @@
 #include "UI/GridInventoryWidget.h"
 #include "UI/GridItemExaminationWidget.h"
 #include "UI/GridItemExaminationActionWidget.h"
+#include "UI/GridItemExaminationStatWidget.h"
 
 namespace
 {
@@ -358,6 +359,12 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				TestNull(TEXT("No retired fallback icon"), Widgets[0]->GetWidgetFromName(TEXT("Image_FallbackIcon")));
 				TestNull(TEXT("No retired unavailable text"), Widgets[0]->GetWidgetFromName(TEXT("Text_PreviewUnavailable")));
 				TestNull(TEXT("No retired controls hint"), Widgets[0]->GetWidgetFromName(TEXT("Text_ControlsHint")));
+				UVerticalBox* Stats = Cast<UVerticalBox>(Widgets[0]->GetWidgetFromName(TEXT("VerticalBox_Stats")));
+				if (TestNotNull(TEXT("Native stat container"), Stats))
+					TestEqual(TEXT("Potion has no stat rows"), Stats->GetChildrenCount(), 0);
+				UWidget* StatsSection = Widgets[0]->GetWidgetFromName(TEXT("Section_Stats"));
+				if (TestNotNull(TEXT("Native stat section"), StatsSection))
+					TestTrue(TEXT("Empty stat section is collapsed"), StatsSection->GetVisibility() == ESlateVisibility::Collapsed);
 				UVerticalBox* Actions = Cast<UVerticalBox>(Widgets[0]->GetWidgetFromName(TEXT("VerticalBox_Actions")));
 				if (TestNotNull(TEXT("Native action container"), Actions) &&
 					TestEqual(TEXT("Healing potion has one visible action row"), Actions->GetChildrenCount(), 1))
@@ -421,6 +428,53 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			TestTrue(TEXT("Original player camera restored"), PC->GetViewTarget() == OriginalView.Get());
 			TestTrue(TEXT("Inventory visibility restored"), Inventory->GetVisibility() == InventoryVisibility);
 			TestFalse(TEXT("Transient visual destroyed"), IsValid(Visual));
+
+			// Reopen through the real inventory route with an item that has stats.
+			const UGridItemSubsystem* Registry = World->GetGameInstance()->GetSubsystem<UGridItemSubsystem>();
+			bool bFoundSword = false;
+			for (int32 Slot = 0; Slot < 100; ++Slot)
+			{
+				FGridFacingTargetContext Target;
+				TArray<FGridItemContextAction> ContextActions;
+				if (!Inventory->BuildContextActionsForSlot(EGridInventoryUiSlotType::Inventory, Slot, Target, ContextActions) ||
+					Inventory->LastContextItem.ItemDefinitionId != TEXT("Weapon_LongSword_01")) continue;
+				bFoundSword = true;
+				const FGridItemInstance Sword = Inventory->LastContextItem;
+				FGridItemExaminationData Expected;
+				if (!TestTrue(TEXT("Resolve physical sword stats"), FGridItemExaminationData::Build(Registry, Sword, Expected)) ||
+					!TestTrue(TEXT("Sword has canonical stats"), !Expected.Facts.IsEmpty())) break;
+				if (!TestTrue(TEXT("Inventory Examine opens sword"), Inventory->ExecuteInventoryContextAction(
+					EGridItemActionType::Examine, EGridInventoryUiSlotType::Inventory, Slot) &&
+					Inventory->IsItemExaminationOpen())) break;
+				Widgets.Reset();
+				UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
+				if (TestEqual(TEXT("One reopened examination widget"), Widgets.Num(), 1))
+				{
+					UVerticalBox* Stats = Cast<UVerticalBox>(Widgets[0]->GetWidgetFromName(TEXT("VerticalBox_Stats")));
+					if (TestNotNull(TEXT("Sword stat container"), Stats) &&
+						TestEqual(TEXT("One native stat row per canonical fact"), Stats->GetChildrenCount(), Expected.Facts.Num()))
+					{
+						for (int32 Index = 0; Index < Expected.Facts.Num(); ++Index)
+						{
+							const FGridWeaponTooltipFact& Fact = Expected.Facts[Index];
+							UGridItemExaminationStatWidget* Row = Cast<UGridItemExaminationStatWidget>(Stats->GetChildAt(Index));
+							if (!TestNotNull(TEXT("Dedicated stat row, no tooltip adapter"), Row)) continue;
+							UTextBlock* Label = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Text_Label")));
+							UTextBlock* Value = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Text_Value")));
+							if (TestNotNull(TEXT("Authored stat label"), Label))
+								TestTrue(TEXT("Displayed stat label equals canonical fact"), Label->GetText().EqualTo(Fact.Label));
+							if (TestNotNull(TEXT("Authored stat value"), Value))
+								TestTrue(TEXT("Displayed stat value equals canonical fact"), Value->GetText().EqualTo(Fact.ValueText));
+						}
+					}
+				}
+				Inventory->CloseItemExamination();
+				TestFalse(TEXT("Sword examination closes"), Inventory->IsItemExaminationOpen());
+				TestTrue(TEXT("Sword close restores camera"), PC->GetViewTarget() == OriginalView.Get());
+				TestTrue(TEXT("Sword close restores inventory"), Inventory->GetVisibility() == InventoryVisibility);
+				break;
+			}
+			TestTrue(TEXT("Long sword in isolated inventory"), bFoundSword);
 
 			// The session methods are also used by the mouse handlers. Exercise
 			// their geometry without synthetic Slate input or another screenshot.

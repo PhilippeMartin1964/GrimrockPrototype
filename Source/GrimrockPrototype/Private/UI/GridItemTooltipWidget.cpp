@@ -8,6 +8,7 @@
 #include "UI/GridItemTooltipWeaponLineWidget.h"
 #include "UI/GridItemTooltipEquipmentComparisonWidget.h"
 #include "UI/UILocalizationText.h"
+#include "GridItemPresentationText.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGridItemTooltip, Log, All);
 
@@ -35,14 +36,7 @@ namespace
 
 FText UGridItemTooltipWidget::FormatItemLevel(int32 Level)
 {
-    if (Level < 1 || Level > 20)
-    {
-        return FText::GetEmpty();
-    }
-    FFormatNamedArguments Args;
-    Args.Add(TEXT("Level"), FText::AsNumber(Level));
-    return FText::Format(
-        FUILocalizationText::Get(TEXT("Inventory.Tooltip.ItemLevelFormat")), Args);
+    return GridItemPresentationText::FormatLevel(Level);
 }
 
 bool UGridItemTooltipWidget::PresentFromInventorySlot(UGridInventorySlotWidget* InInventorySlot)
