@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Game\n"
-"POT-Creation-Date: 2026-11-29 06:40\n"
-"PO-Revision-Date: 2026-11-29 06:40\n"
+"POT-Creation-Date: 2026-12-01 09:17\n"
+"PO-Revision-Date: 2026-12-01 09:17\n"
 "Language-Team: \n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
@@ -7963,22 +7963,6 @@ msgctxt "ST_UI,Item.Examination.Close"
 msgid "Fermer"
 msgstr "Fermer"
 
-#. Key:	Item.Examination.ControlsHint
-#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
-#. InfoMetaData:	"Comment" : "Libellé statique du Designer examen objet"
-#: /Game/Localization/StringTables/ST_UI.ST_UI
-msgctxt "ST_UI,Item.Examination.ControlsHint"
-msgid "Glisser gauche : tourner · glisser droit ou milieu : déplacer · molette : zoom"
-msgstr "Glisser gauche : tourner · glisser droit ou milieu : déplacer · molette : zoom"
-
-#. Key:	Item.Examination.PreviewUnavailable
-#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
-#. InfoMetaData:	"Comment" : "Libellé statique du Designer examen objet"
-#: /Game/Localization/StringTables/ST_UI.ST_UI
-msgctxt "ST_UI,Item.Examination.PreviewUnavailable"
-msgid "Aperçu 3D indisponible"
-msgstr "Aperçu 3D indisponible"
-
 #. Key:	Item.Examination.Quantity
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
 #. InfoMetaData:	"Comment" : "Libellé statique du Designer examen objet"
@@ -12200,6 +12184,132 @@ msgctxt "GridDungeonBuildProgressWidget,DungeonBuildPercentFormat"
 msgid "{0} %"
 msgstr "{0} %"
 
+#. Key:	StatStrength
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(13)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(13)
+msgctxt "GridInventoryTooltip,StatStrength"
+msgid "Force"
+msgstr "Force"
+
+#. Key:	StatDexterity
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(15)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(15)
+msgctxt "GridInventoryTooltip,StatDexterity"
+msgid "Dextérité"
+msgstr "Dextérité"
+
+#. Key:	StatConstitution
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(17)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(17)
+msgctxt "GridInventoryTooltip,StatConstitution"
+msgid "Constitution"
+msgstr "Constitution"
+
+#. Key:	StatIntelligence
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(19)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(19)
+msgctxt "GridInventoryTooltip,StatIntelligence"
+msgid "Intelligence"
+msgstr "Intelligence"
+
+#. Key:	StatWisdom
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(21)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(21)
+msgctxt "GridInventoryTooltip,StatWisdom"
+msgid "Sagesse"
+msgstr "Sagesse"
+
+#. Key:	StatCharisma
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(23)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(23)
+msgctxt "GridInventoryTooltip,StatCharisma"
+msgid "Charisme"
+msgstr "Charisme"
+
+#. Key:	StatHealth
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(25)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(25)
+msgctxt "GridInventoryTooltip,StatHealth"
+msgid "PV max"
+msgstr "PV max"
+
+#. Key:	StatMana
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(27)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(27)
+msgctxt "GridInventoryTooltip,StatMana"
+msgid "Mana max"
+msgstr "Mana max"
+
+#. Key:	StatCarry
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(29)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(29)
+msgctxt "GridInventoryTooltip,StatCarry"
+msgid "Charge max"
+msgstr "Charge max"
+
+#. Key:	StatArmor
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(31)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(31)
+msgctxt "GridInventoryTooltip,StatArmor"
+msgid "Armure physique"
+msgstr "Armure physique"
+
+#. Key:	ResPhysical
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(33)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(33)
+msgctxt "GridInventoryTooltip,ResPhysical"
+msgid "Résistance physique"
+msgstr "Résistance physique"
+
+#. Key:	ResFire
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(35)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(35)
+msgctxt "GridInventoryTooltip,ResFire"
+msgid "Résistance feu"
+msgstr "Résistance feu"
+
+#. Key:	ResIce
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(37)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(37)
+msgctxt "GridInventoryTooltip,ResIce"
+msgid "Résistance glace"
+msgstr "Résistance glace"
+
+#. Key:	ResLightning
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(39)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(39)
+msgctxt "GridInventoryTooltip,ResLightning"
+msgid "Résistance foudre"
+msgstr "Résistance foudre"
+
+#. Key:	ResPoison
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(41)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(41)
+msgctxt "GridInventoryTooltip,ResPoison"
+msgid "Résistance poison"
+msgstr "Résistance poison"
+
+#. Key:	ResHoly
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(43)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(43)
+msgctxt "GridInventoryTooltip,ResHoly"
+msgid "Résistance sacrée"
+msgstr "Résistance sacrée"
+
+#. Key:	ResNecrotic
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(45)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(45)
+msgctxt "GridInventoryTooltip,ResNecrotic"
+msgid "Résistance nécrotique"
+msgstr "Résistance nécrotique"
+
+#. Key:	ResArcane
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(47)
+#: Source/GrimrockPrototype/Private/UI/GridEquipmentTooltipStats.h(47)
+msgctxt "GridInventoryTooltip,ResArcane"
+msgid "Résistance arcanique"
+msgstr "Résistance arcanique"
+
 #. Key:	GameplayTimestampFormat
 #. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridEventFeedWidget.cpp(681)
 #: Source/GrimrockPrototype/Private/UI/GridEventFeedWidget.cpp(681)
@@ -12229,393 +12339,267 @@ msgid "Discussion"
 msgstr "Discussion"
 
 #. Key:	DeltaDisplayFormat
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(184)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(184)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(158)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(158)
 msgctxt "GridInventoryTooltip,DeltaDisplayFormat"
 msgid "(Δ {Delta})"
 msgstr "(Δ {Delta})"
 
-#. Key:	StatStrength
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(198)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(198)
-msgctxt "GridInventoryTooltip,StatStrength"
-msgid "Force"
-msgstr "Force"
-
-#. Key:	StatDexterity
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(200)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(200)
-msgctxt "GridInventoryTooltip,StatDexterity"
-msgid "Dextérité"
-msgstr "Dextérité"
-
-#. Key:	StatConstitution
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(202)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(202)
-msgctxt "GridInventoryTooltip,StatConstitution"
-msgid "Constitution"
-msgstr "Constitution"
-
-#. Key:	StatIntelligence
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(204)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(204)
-msgctxt "GridInventoryTooltip,StatIntelligence"
-msgid "Intelligence"
-msgstr "Intelligence"
-
-#. Key:	StatWisdom
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(206)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(206)
-msgctxt "GridInventoryTooltip,StatWisdom"
-msgid "Sagesse"
-msgstr "Sagesse"
-
-#. Key:	StatCharisma
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(208)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(208)
-msgctxt "GridInventoryTooltip,StatCharisma"
-msgid "Charisme"
-msgstr "Charisme"
-
-#. Key:	StatHealth
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(210)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(210)
-msgctxt "GridInventoryTooltip,StatHealth"
-msgid "PV max"
-msgstr "PV max"
-
-#. Key:	StatMana
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(212)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(212)
-msgctxt "GridInventoryTooltip,StatMana"
-msgid "Mana max"
-msgstr "Mana max"
-
-#. Key:	StatCarry
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(214)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(214)
-msgctxt "GridInventoryTooltip,StatCarry"
-msgid "Charge max"
-msgstr "Charge max"
-
-#. Key:	StatArmor
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(216)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(216)
-msgctxt "GridInventoryTooltip,StatArmor"
-msgid "Armure physique"
-msgstr "Armure physique"
-
-#. Key:	ResPhysical
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(219)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(219)
-msgctxt "GridInventoryTooltip,ResPhysical"
-msgid "Résistance physique"
-msgstr "Résistance physique"
-
-#. Key:	ResFire
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(221)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(221)
-msgctxt "GridInventoryTooltip,ResFire"
-msgid "Résistance feu"
-msgstr "Résistance feu"
-
-#. Key:	ResIce
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(223)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(223)
-msgctxt "GridInventoryTooltip,ResIce"
-msgid "Résistance glace"
-msgstr "Résistance glace"
-
-#. Key:	ResLightning
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(225)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(225)
-msgctxt "GridInventoryTooltip,ResLightning"
-msgid "Résistance foudre"
-msgstr "Résistance foudre"
-
-#. Key:	ResPoison
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(227)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(227)
-msgctxt "GridInventoryTooltip,ResPoison"
-msgid "Résistance poison"
-msgstr "Résistance poison"
-
-#. Key:	ResHoly
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(229)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(229)
-msgctxt "GridInventoryTooltip,ResHoly"
-msgid "Résistance sacrée"
-msgstr "Résistance sacrée"
-
-#. Key:	ResNecrotic
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(231)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(231)
-msgctxt "GridInventoryTooltip,ResNecrotic"
-msgid "Résistance nécrotique"
-msgstr "Résistance nécrotique"
-
-#. Key:	ResArcane
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(233)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(233)
-msgctxt "GridInventoryTooltip,ResArcane"
-msgid "Résistance arcanique"
-msgstr "Résistance arcanique"
-
-#. Key:	EquipmentSlotMainHand
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(38)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(38)
-msgctxt "GridInventoryTooltip,EquipmentSlotMainHand"
-msgid "Main directrice"
-msgstr "Main directrice"
-
-#. Key:	EquipmentSlotOffHand
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(39)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(39)
-msgctxt "GridInventoryTooltip,EquipmentSlotOffHand"
-msgid "Main secondaire"
-msgstr "Main secondaire"
-
-#. Key:	EquipmentSlotHead
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(40)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(40)
-msgctxt "GridInventoryTooltip,EquipmentSlotHead"
-msgid "Tête"
-msgstr "Tête"
-
-#. Key:	EquipmentSlotChest
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(41)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(41)
-msgctxt "GridInventoryTooltip,EquipmentSlotChest"
-msgid "Torse"
-msgstr "Torse"
-
 #. Key:	ItemTypeUnknown
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(417)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(417)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(300)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(300)
 msgctxt "GridInventoryTooltip,ItemTypeUnknown"
 msgid "Objet"
 msgstr "Objet"
 
-#. Key:	EquipmentSlotLegs
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(42)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(42)
-msgctxt "GridInventoryTooltip,EquipmentSlotLegs"
-msgid "Jambes"
-msgstr "Jambes"
-
 #. Key:	StackQuantityFormat
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(424)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(424)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(307)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(307)
 msgctxt "GridInventoryTooltip,StackQuantityFormat"
 msgid "({Quantity}x)"
 msgstr "({Quantity}x)"
 
-#. Key:	EquipmentSlotFeet
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(43)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(43)
-msgctxt "GridInventoryTooltip,EquipmentSlotFeet"
-msgid "Pieds"
-msgstr "Pieds"
-
-#. Key:	EquipmentSlotAmulet
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(44)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(44)
-msgctxt "GridInventoryTooltip,EquipmentSlotAmulet"
-msgid "Amulette"
-msgstr "Amulette"
-
-#. Key:	EquipmentSlotRing1
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(45)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(45)
-msgctxt "GridInventoryTooltip,EquipmentSlotRing1"
-msgid "Anneau I"
-msgstr "Anneau I"
-
 #. Key:	LightEnabled
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(452)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(452)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(335)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(335)
 msgctxt "GridInventoryTooltip,LightEnabled"
 msgid "Lumière : allumée"
 msgstr "Lumière : allumée"
 
 #. Key:	LightDisabled
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(453)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(453)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(336)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(336)
 msgctxt "GridInventoryTooltip,LightDisabled"
 msgid "Lumière : éteinte"
 msgstr "Lumière : éteinte"
 
+#. Key:	EquipmentSlotMainHand
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(34)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(34)
+msgctxt "GridInventoryTooltip,EquipmentSlotMainHand"
+msgid "Main directrice"
+msgstr "Main directrice"
+
+#. Key:	EquipmentSlotOffHand
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(35)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(35)
+msgctxt "GridInventoryTooltip,EquipmentSlotOffHand"
+msgid "Main secondaire"
+msgstr "Main secondaire"
+
+#. Key:	EquipmentSlotHead
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(36)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(36)
+msgctxt "GridInventoryTooltip,EquipmentSlotHead"
+msgid "Tête"
+msgstr "Tête"
+
+#. Key:	EquipmentSlotChest
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(37)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(37)
+msgctxt "GridInventoryTooltip,EquipmentSlotChest"
+msgid "Torse"
+msgstr "Torse"
+
+#. Key:	EquipmentSlotLegs
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(38)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(38)
+msgctxt "GridInventoryTooltip,EquipmentSlotLegs"
+msgid "Jambes"
+msgstr "Jambes"
+
+#. Key:	EquipmentSlotFeet
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(39)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(39)
+msgctxt "GridInventoryTooltip,EquipmentSlotFeet"
+msgid "Pieds"
+msgstr "Pieds"
+
+#. Key:	EquipmentSlotAmulet
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(40)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(40)
+msgctxt "GridInventoryTooltip,EquipmentSlotAmulet"
+msgid "Amulette"
+msgstr "Amulette"
+
+#. Key:	EquipmentSlotRing1
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(41)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(41)
+msgctxt "GridInventoryTooltip,EquipmentSlotRing1"
+msgid "Anneau I"
+msgstr "Anneau I"
+
+#. Key:	EmptyEquipment
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(415)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(415)
+msgctxt "GridInventoryTooltip,EmptyEquipment"
+msgid "vide"
+msgstr "vide"
+
 #. Key:	EquipmentSlotRing2
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(46)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(46)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(42)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(42)
 msgctxt "GridInventoryTooltip,EquipmentSlotRing2"
 msgid "Anneau II"
 msgstr "Anneau II"
 
 #. Key:	EquipmentSlotShoulders
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(47)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(47)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(43)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(43)
 msgctxt "GridInventoryTooltip,EquipmentSlotShoulders"
 msgid "Épaules"
 msgstr "Épaules"
 
 #. Key:	EquipmentSlotGloves
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(48)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(48)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(44)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(44)
 msgctxt "GridInventoryTooltip,EquipmentSlotGloves"
 msgid "Gants"
 msgstr "Gants"
 
 #. Key:	EquipmentSlotBelt
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(49)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(49)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(45)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(45)
 msgctxt "GridInventoryTooltip,EquipmentSlotBelt"
 msgid "Ceinture"
 msgstr "Ceinture"
 
 #. Key:	EquipmentSlotCloak
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(50)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(50)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(46)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(46)
 msgctxt "GridInventoryTooltip,EquipmentSlotCloak"
 msgid "Cape"
 msgstr "Cape"
 
 #. Key:	EquipmentSlotTalisman
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(51)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(51)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(47)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(47)
 msgctxt "GridInventoryTooltip,EquipmentSlotTalisman"
 msgid "Talisman"
 msgstr "Talisman"
 
 #. Key:	EquipmentSlotQuickSlot1
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(52)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(52)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(48)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(48)
 msgctxt "GridInventoryTooltip,EquipmentSlotQuickSlot1"
 msgid "Raccourci I"
 msgstr "Raccourci I"
 
 #. Key:	EquipmentSlotQuickSlot2
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(53)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(53)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(49)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(49)
 msgctxt "GridInventoryTooltip,EquipmentSlotQuickSlot2"
 msgid "Raccourci II"
 msgstr "Raccourci II"
 
-#. Key:	EmptyEquipment
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(532)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(532)
-msgctxt "GridInventoryTooltip,EmptyEquipment"
-msgid "vide"
-msgstr "vide"
-
 #. Key:	EquipmentSlotShirt
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(54)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(54)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(50)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(50)
 msgctxt "GridInventoryTooltip,EquipmentSlotShirt"
 msgid "Chemise"
 msgstr "Chemise"
 
 #. Key:	EquipmentSlotBracers
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(55)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(55)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(51)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(51)
 msgctxt "GridInventoryTooltip,EquipmentSlotBracers"
 msgid "Brassards"
 msgstr "Brassards"
 
 #. Key:	ItemTypeTorch
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(65)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(65)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(61)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(61)
 msgctxt "GridInventoryTooltip,ItemTypeTorch"
 msgid "Source de lumière"
 msgstr "Source de lumière"
 
 #. Key:	ItemTypeWeapon
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(66)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(66)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(62)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(62)
 msgctxt "GridInventoryTooltip,ItemTypeWeapon"
 msgid "Arme"
 msgstr "Arme"
 
 #. Key:	ItemTypeShield
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(67)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(67)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(63)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(63)
 msgctxt "GridInventoryTooltip,ItemTypeShield"
 msgid "Bouclier"
 msgstr "Bouclier"
 
 #. Key:	ItemTypeArmor
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(68)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(68)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(64)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(64)
 msgctxt "GridInventoryTooltip,ItemTypeArmor"
 msgid "Armure"
 msgstr "Armure"
 
 #. Key:	ItemTypeJewelry
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(69)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(69)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(65)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(65)
 msgctxt "GridInventoryTooltip,ItemTypeJewelry"
 msgid "Bijou"
 msgstr "Bijou"
 
 #. Key:	ItemTypeKey
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(70)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(70)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(66)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(66)
 msgctxt "GridInventoryTooltip,ItemTypeKey"
 msgid "Clé"
 msgstr "Clé"
 
 #. Key:	ItemTypeGem
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(71)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(71)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(67)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(67)
 msgctxt "GridInventoryTooltip,ItemTypeGem"
 msgid "Gemme"
 msgstr "Gemme"
 
 #. Key:	ItemTypePotion
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(72)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(72)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(68)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(68)
 msgctxt "GridInventoryTooltip,ItemTypePotion"
 msgid "Potion"
 msgstr "Potion"
 
 #. Key:	ItemTypeScroll
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(73)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(73)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(69)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(69)
 msgctxt "GridInventoryTooltip,ItemTypeScroll"
 msgid "Parchemin"
 msgstr "Parchemin"
 
 #. Key:	ItemTypeBook
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(74)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(74)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(70)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(70)
 msgctxt "GridInventoryTooltip,ItemTypeBook"
 msgid "Livre"
 msgstr "Livre"
 
 #. Key:	ItemTypeFood
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(75)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(75)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(71)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(71)
 msgctxt "GridInventoryTooltip,ItemTypeFood"
 msgid "Nourriture"
 msgstr "Nourriture"
 
 #. Key:	ItemTypeComponent
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(76)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(76)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(72)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(72)
 msgctxt "GridInventoryTooltip,ItemTypeComponent"
 msgid "Composant"
 msgstr "Composant"
 
 #. Key:	ItemTypeQuest
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(77)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(77)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(73)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(73)
 msgctxt "GridInventoryTooltip,ItemTypeQuest"
 msgid "Objet de quête"
 msgstr "Objet de quête"
 
 #. Key:	ItemTypeGeneric
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(80)
-#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(80)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(76)
+#: Source/GrimrockPrototype/Private/UI/GridInventorySlotWidget.cpp(76)
 msgctxt "GridInventoryTooltip,ItemTypeGeneric"
 msgid "Objet"
 msgstr "Objet"
@@ -12628,29 +12612,29 @@ msgid "Sac de : {0}"
 msgstr "Sac de : {0}"
 
 #. Key:	EmptyReadText
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1726)
-#: Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1726)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1705)
+#: Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1705)
 msgctxt "GridItemActions,EmptyReadText"
 msgid "Rien n'est écrit."
 msgstr "Rien n'est écrit."
 
 #. Key:	DisarmTrainingRequired
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1879)
-#: Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1879)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1858)
+#: Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1858)
 msgctxt "GridItemActions,DisarmTrainingRequired"
 msgid "Un rang de compétence Pièges est nécessaire pour désamorcer ce piège."
 msgstr "Un rang de compétence Pièges est nécessaire pour désamorcer ce piège."
 
 #. Key:	DisarmRejected
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1881)
-#: Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1881)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1860)
+#: Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1860)
 msgctxt "GridItemActions,DisarmRejected"
 msgid "Impossible de désamorcer ce piège."
 msgstr "Impossible de désamorcer ce piège."
 
 #. Key:	DisarmOperatorFallback
-#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1897)
-#: Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1897)
+#. SourceLocation:	Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1876)
+#: Source/GrimrockPrototype/Private/UI/GridInventoryWidget.cpp(1876)
 msgctxt "GridItemActions,DisarmOperatorFallback"
 msgid "Un membre du groupe"
 msgstr "Un membre du groupe"
