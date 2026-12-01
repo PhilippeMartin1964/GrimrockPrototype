@@ -11,6 +11,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
+#include "Components/VerticalBox.h"
+#include "Components/TextBlock.h"
 #include "Editor.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -33,6 +35,7 @@
 #include "Widgets/SWindow.h"
 #include "UI/GridInventoryWidget.h"
 #include "UI/GridItemExaminationWidget.h"
+#include "UI/GridItemExaminationActionWidget.h"
 
 namespace
 {
@@ -355,6 +358,25 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				TestNull(TEXT("No retired fallback icon"), Widgets[0]->GetWidgetFromName(TEXT("Image_FallbackIcon")));
 				TestNull(TEXT("No retired unavailable text"), Widgets[0]->GetWidgetFromName(TEXT("Text_PreviewUnavailable")));
 				TestNull(TEXT("No retired controls hint"), Widgets[0]->GetWidgetFromName(TEXT("Text_ControlsHint")));
+				UVerticalBox* Actions = Cast<UVerticalBox>(Widgets[0]->GetWidgetFromName(TEXT("VerticalBox_Actions")));
+				if (TestNotNull(TEXT("Native action container"), Actions) &&
+					TestEqual(TEXT("Healing potion has one visible action row"), Actions->GetChildrenCount(), 1))
+				{
+					UGridItemExaminationActionWidget* Row = Cast<UGridItemExaminationActionWidget>(Actions->GetChildAt(0));
+					if (TestNotNull(TEXT("Dedicated action row, no tooltip adapter"), Row))
+					{
+						UTextBlock* Cost = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Text_ActionCost")));
+						UTextBlock* Effects = Cast<UTextBlock>(Row->GetWidgetFromName(TEXT("Text_ActionEffects")));
+						if (TestNotNull(TEXT("Authored cost text"), Cost))
+						{
+							TestFalse(TEXT("Cost is populated"), Cost->GetText().IsEmpty());
+						}
+						if (TestNotNull(TEXT("Authored effects text"), Effects))
+						{
+							TestTrue(TEXT("Actual healing displayed"), Effects->GetText().ToString().Contains(TEXT("+20")));
+						}
+					}
+				}
 			}
 			TArray<FColor> Pixels;
 			const FIntPoint Size = Viewport->Viewport->GetSizeXY();

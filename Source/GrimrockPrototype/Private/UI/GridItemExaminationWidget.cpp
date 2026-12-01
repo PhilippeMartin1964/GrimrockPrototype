@@ -166,6 +166,7 @@ bool UGridItemExaminationWidget::HasDesignerContract() const
 	Require(Button_Back != nullptr, TEXT("Button_Back"));
 	Require(Button_Reset != nullptr, TEXT("Button_Reset"));
 	Require(StatRowWidgetClass.Get() != nullptr, TEXT("StatRowWidgetClass (Class Defaults)"));
+	Require(ActionRowWidgetClass.Get() != nullptr, TEXT("ActionRowWidgetClass (Class Defaults)"));
 	if (!Missing.IsEmpty())
 	{
 		UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Missing Designer bindings Class=%s: %s"),
@@ -248,32 +249,16 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	SetShown(Section_Stats, !Data.Facts.IsEmpty());
 	for (const FGridCombatActionDefinition& Action : Data.Actions)
 	{
-		if (ActionRowWidgetClass)
+		UGridItemExaminationActionWidget* Row =
+			CreateWidget<UGridItemExaminationActionWidget>(this, ActionRowWidgetClass);
+		if (!Row || !Row->PresentAction(Action))
 		{
-			UGridItemExaminationActionWidget* Row =
-				CreateWidget<UGridItemExaminationActionWidget>(this, ActionRowWidgetClass);
-			if (!Row || !Row->PresentAction(Action))
-			{
-				UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Action row failed Class=%s Action=%s"),
-					*GetNameSafe(ActionRowWidgetClass.Get()), *Action.ActionId.ToString());
-				ClearExamination();
-				return false;
-			}
-			VerticalBox_Actions->AddChildToVerticalBox(Row);
+			UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Action row failed Class=%s Action=%s"),
+				*GetNameSafe(ActionRowWidgetClass.Get()), *Action.ActionId.ToString());
+			ClearExamination();
+			return false;
 		}
-		else
-		{
-			// Remove this temporary authoring adapter as soon as the native row is published.
-			FGridWeaponTooltipFact Row;
-			Row.StatId = Action.ActionId;
-			Row.Label = Action.DisplayName;
-			Row.ValueText = FGridItemExaminationActionText::BuildCost(Action);
-			if (!PresentRow(VerticalBox_Actions, Row))
-			{
-				ClearExamination();
-				return false;
-			}
-		}
+		VerticalBox_Actions->AddChildToVerticalBox(Row);
 	}
 	SetShown(Section_Actions, !Data.Actions.IsEmpty());
 
