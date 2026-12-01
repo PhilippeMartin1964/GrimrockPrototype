@@ -55,9 +55,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
 	TSubclassOf<UGridItemTooltipWeaponLineWidget> StatRowWidgetClass;
 
-	/** Existing Designer spacer; remove in native cleanup once layout is preserved. */
-	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
-	TObjectPtr<UImage> Image_RenderTarget;
 	/** Optional transparent Designer surface for mouse navigation in the native viewport. */
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UWidget> Preview_InputArea;

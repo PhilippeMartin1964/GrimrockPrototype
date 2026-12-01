@@ -294,9 +294,7 @@ void UGridItemExaminationWidget::ClearExamination()
 		PreviewTicker.Reset();
 	}
 	PresentationWorld.Reset();
-	if (Image_RenderTarget) Image_RenderTarget->SetBrushResourceObject(nullptr);
 	if (Image_FallbackIcon) Image_FallbackIcon->SetBrushResourceObject(nullptr);
-	if (Image_RenderTarget) Image_RenderTarget->SetVisibility(ESlateVisibility::Hidden);
 	SetShown(Image_FallbackIcon, false);
 	SetShown(Text_PreviewUnavailable, false);
 	SetShown(Border_LevelBadge, false);
@@ -373,8 +371,6 @@ bool UGridItemExaminationWidget::TickPreview(float)
 
 void UGridItemExaminationWidget::UpdatePreviewPresentation(bool bRoomReady)
 {
-	// Keep the existing Designer spacer until its native layout is cleaned.
-	if (Image_RenderTarget) Image_RenderTarget->SetVisibility(ESlateVisibility::Hidden);
 	SetShown(Image_FallbackIcon, !bRoomReady && Image_FallbackIcon->GetBrush().GetResourceObject() != nullptr);
 	SetShown(Text_PreviewUnavailable, !bRoomReady);
 	Button_Front->SetIsEnabled(bRoomReady);

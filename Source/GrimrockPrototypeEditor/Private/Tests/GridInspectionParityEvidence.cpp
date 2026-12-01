@@ -328,12 +328,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			TestTrue(TEXT("Underlying inventory is hidden"), Inventory->GetVisibility() == ESlateVisibility::Hidden);
 			TArray<UUserWidget*> Widgets;
 			UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
-			UImage* Image = Widgets.IsEmpty() ? nullptr : Cast<UImage>(Widgets[0]->GetWidgetFromName(TEXT("Image_RenderTarget")));
-			if (Image)
-			{
-				TestNull(TEXT("No intermediate render target"), Image->GetBrush().GetResourceObject());
-				TestTrue(TEXT("Preview area preserves layout without drawing"), Image->GetVisibility() == ESlateVisibility::Hidden);
-			}
+			TestNotNull(TEXT("Native viewport input area"), Widgets.IsEmpty() ? nullptr : Widgets[0]->GetWidgetFromName(TEXT("Preview_InputArea")));
 			TArray<FColor> Pixels;
 			const FIntPoint Size = Viewport->Viewport->GetSizeXY();
 			TestTrue(TEXT("Real viewport renders published room"), Viewport->Viewport->ReadPixels(Pixels) &&
