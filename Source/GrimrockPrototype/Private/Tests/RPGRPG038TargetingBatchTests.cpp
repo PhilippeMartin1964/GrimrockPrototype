@@ -162,6 +162,19 @@ bool FRPG038StatusRemovalFilterTest::RunTest(const FString&)
 	Purify.AnyStatusTags = { TEXT("Purifiable") };
 	Purify.AllowedDispositions = { EGridStatusEffectDisposition::Debuff };
 	Purify.MaximumRemovals = 3;
+	TestTrue(TEXT("Definition filter includes matching tag-only debuff"),
+		FGridCombatTargetingResolver::MatchesStatusRemovalFilter(Poison->EffectId, *Poison, Purify));
+	TestFalse(TEXT("Definition filter excludes unrelated toxin"),
+		FGridCombatTargetingResolver::MatchesStatusRemovalFilter(Venom->EffectId, *Venom, Purify));
+	TestFalse(TEXT("Definition filter excludes buff"),
+		FGridCombatTargetingResolver::MatchesStatusRemovalFilter(Blessed->EffectId, *Blessed, Purify));
+	Purify.EffectIds.Add(Venom->EffectId);
+	TestTrue(TEXT("Definition filter combines explicit identities and tags with OR"),
+		FGridCombatTargetingResolver::MatchesStatusRemovalFilter(Venom->EffectId, *Venom, Purify));
+	Purify.EffectIds.Add(Blessed->EffectId);
+	TestFalse(TEXT("Explicit identity cannot bypass disposition"),
+		FGridCombatTargetingResolver::MatchesStatusRemovalFilter(Blessed->EffectId, *Blessed, Purify));
+	Purify.EffectIds.Reset();
 	FGridCombatTargetingResolver::CollectStatusRemovalIds(Effects, { Purify }, Removed);
 	TestTrue(TEXT("Purifiable removal is deterministic and excludes buffs"),
 		Removed == TArray<FName>({ TEXT("Status_Burning"), TEXT("Status_Poison") }));

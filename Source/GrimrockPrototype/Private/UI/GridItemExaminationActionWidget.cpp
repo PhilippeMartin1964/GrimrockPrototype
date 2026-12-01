@@ -3,6 +3,8 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
+#include "Engine/AssetManager.h"
+#include "Runtime/Combat/GridCombatTargetingResolver.h"
 #include "RPG/RPGAuthoringIdentityResolver.h"
 #include "RPG/RPGClassAsset.h"
 #include "RPG/RPGSkillAsset.h"
@@ -156,26 +158,45 @@ namespace
 
 	void AddRemoval(TArray<FText>& Lines, const FGridCombatStatusRemovalProfile& Profile)
 	{
-		if (!Profile.IsValid() || !Profile.AnyStatusTags.IsEmpty()) return;
-		if (Profile.EffectIds.IsEmpty())
+		if (!Profile.IsValid()) return;
+		if (Profile.EffectIds.IsEmpty() && Profile.AnyStatusTags.IsEmpty() &&
+			Profile.AllowedDispositions.Num() == 1 &&
+			Profile.AllowedDispositions[0] == EGridStatusEffectDisposition::Debuff)
 		{
-			if (Profile.AllowedDispositions.Num() == 1 &&
-				Profile.AllowedDispositions[0] == EGridStatusEffectDisposition::Debuff)
-			{
-				Lines.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.RemoveDebuffs")),
-					TEXT("Count"), Profile.MaximumRemovals));
-			}
+			Lines.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.RemoveDebuffs")),
+				TEXT("Count"), Profile.MaximumRemovals));
 			return;
 		}
+
+		// Tags are alternatives to explicit identities, not additional AND gates.
+		// Resolve the current native status definitions, without a second tag catalogue.
+		TArray<FName> Candidates = Profile.EffectIds;
+		if (!Profile.AnyStatusTags.IsEmpty() || Candidates.IsEmpty())
+		{
+			UAssetManager& Manager = UAssetManager::Get();
+			const FPrimaryAssetType Type(TEXT("GridStatusEffect"));
+			TArray<FPrimaryAssetId> AssetIds;
+			Manager.GetPrimaryAssetIdList(Type, AssetIds);
+			if (AssetIds.IsEmpty())
+			{
+				// Same primary-asset discovery used by the canonical status resolver.
+				Manager.ScanPathsForPrimaryAssets(Type, { TEXT("/Game") },
+					UGridStatusEffectDefinitionAsset::StaticClass(), false, false, true);
+				Manager.GetPrimaryAssetIdList(Type, AssetIds);
+			}
+			for (const FPrimaryAssetId& Id : AssetIds)
+				Candidates.AddUnique(Id.PrimaryAssetName);
+		}
+		Candidates.Sort(FNameLexicalLess());
 		TArray<FText> Names;
-		for (const FName Id : Profile.EffectIds)
+		for (const FName Id : Candidates)
 		{
 			const UGridStatusEffectDefinitionAsset* Status = FGridStatusEffectPersistence::ResolveDefinitionByEffectId(Id);
-			if (!IsValid(Status) || Status->DisplayName.IsEmpty()) return;
-			if (Profile.AllowedDispositions.IsEmpty() || Profile.AllowedDispositions.Contains(Status->Disposition))
-			{
+			// A reserved identity with no native definition (e.g. Status_Silence)
+			// cannot be active today. Preserve the authored filter, not a fictional name.
+			if (!IsValid(Status) || Status->DisplayName.IsEmpty()) continue;
+			if (FGridCombatTargetingResolver::MatchesStatusRemovalFilter(Id, *Status, Profile))
 				Names.Add(Status->DisplayName);
-			}
 		}
 		if (!Names.IsEmpty())
 		{

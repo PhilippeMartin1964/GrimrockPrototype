@@ -90,7 +90,14 @@ bool FGridCombatTargetingResolver::MatchesStatusRemoval(
 	{
 		return false;
 	}
-	if (!Profile.AllowedDispositions.IsEmpty() && !Profile.AllowedDispositions.Contains(State.DefinitionAsset->Disposition))
+	return MatchesStatusRemovalFilter(State.EffectId, *State.DefinitionAsset, Profile);
+}
+
+bool FGridCombatTargetingResolver::MatchesStatusRemovalFilter(FName EffectId,
+	const UGridStatusEffectDefinitionAsset& Definition, const FGridCombatStatusRemovalProfile& Profile)
+{
+	if (!Profile.IsValid() ||
+		(!Profile.AllowedDispositions.IsEmpty() && !Profile.AllowedDispositions.Contains(Definition.Disposition)))
 	{
 		return false;
 	}
@@ -101,7 +108,7 @@ bool FGridCombatTargetingResolver::MatchesStatusRemoval(
 	{
 		return true;
 	}
-	if (bHasIdentityFilter && Profile.EffectIds.Contains(State.EffectId))
+	if (bHasIdentityFilter && Profile.EffectIds.Contains(EffectId))
 	{
 		return true;
 	}
@@ -109,7 +116,7 @@ bool FGridCombatTargetingResolver::MatchesStatusRemoval(
 	{
 		for (const FName Tag : Profile.AnyStatusTags)
 		{
-			if (State.DefinitionAsset->StatusTags.Contains(Tag))
+			if (Definition.StatusTags.Contains(Tag))
 			{
 				return true;
 			}

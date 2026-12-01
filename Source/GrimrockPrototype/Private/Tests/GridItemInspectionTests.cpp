@@ -18,6 +18,8 @@
 #include "UI/GridItemExaminationWidget.h"
 #include "UI/GridItemExaminationActionWidget.h"
 #include "UI/UILocalizationText.h"
+#include "RPG/StatusEffects/GridStatusEffectDefinitionAsset.h"
+#include "RPG/StatusEffects/GridStatusEffectPersistence.h"
 #include "UI/GridItemExaminationStatWidget.h"
 #include "UI/GridItemTooltipWeaponLineWidget.h"
 #include "../UI/GridStatIconLookup.h"
@@ -520,7 +522,25 @@ bool FGridItemExaminationAlchemyTextTest::RunTest(const FString&)
 	{
 		const FString Effects = FGridItemExaminationActionText::Build(Data.Actions[0]).Effects.ToString();
 		TestTrue(TEXT("Panacea shows scaled recovery"), Effects.Contains(TEXT("10 + 2")));
-		TestTrue(TEXT("Panacea shows removal limit"), Effects.Contains(FText::FormatNamed(
+		const FGridCombatActionDefinition& Action = Data.Actions[0];
+		if (TestEqual(TEXT("Panacea has one authored removal profile"), Action.StatusRemovals.Num(), 1))
+		{
+			const FGridCombatStatusRemovalProfile& Removal = Action.StatusRemovals[0];
+			TestEqual(TEXT("Canonical removal limit"), Removal.MaximumRemovals, 3);
+			TestTrue(TEXT("Panacea removal is filtered"), !Removal.EffectIds.IsEmpty() || !Removal.AnyStatusTags.IsEmpty());
+		}
+		const FString Placeholder = TEXT("__STATUS_NAMES__");
+		const FString Pattern = FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.RemoveStatus")),
+			TEXT("Count"), 3, TEXT("Names"), FText::FromString(Placeholder)).ToString();
+		FString Prefix, Suffix;
+		if (TestTrue(TEXT("Localized removal pattern has a name slot"), Pattern.Split(Placeholder, &Prefix, &Suffix)))
+		{
+			TestTrue(TEXT("Panacea shows filtered removal limit"), Effects.Contains(Prefix));
+			const UGridStatusEffectDefinitionAsset* Poison = FGridStatusEffectPersistence::ResolveDefinitionByEffectId(TEXT("Status_Poison"));
+			if (TestNotNull(TEXT("Canonical poison status"), Poison))
+				TestTrue(TEXT("Panacea shows eligible poison name"), Effects.Contains(Poison->DisplayName.ToString()));
+		}
+		TestFalse(TEXT("Panacea does not promise to remove any debuff"), Effects.Contains(FText::FormatNamed(
 			FUILocalizationText::Get(TEXT("Item.Examination.Action.RemoveDebuffs")), TEXT("Count"), 3).ToString()));
 	}
 	if (Read(TEXT("Item_Flask_CorrosiveCloud")))

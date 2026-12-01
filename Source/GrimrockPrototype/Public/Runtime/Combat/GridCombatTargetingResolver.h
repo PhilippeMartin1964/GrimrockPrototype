@@ -4,6 +4,8 @@
 #include "Runtime/Combat/GridCombatTypes.h"
 #include "Runtime/GridInventoryTypes.h"
 
+class UGridStatusEffectDefinitionAsset;
+
 /** One eligible hostile used by deterministic chain targeting. */
 struct GRIMROCKPROTOTYPE_API FGridCombatChainTargetCandidate
 {
@@ -28,6 +30,10 @@ public:
 
 	static bool MatchesStatusRemoval(const FGridStatusEffectRuntimeState& State, const FGridCombatStatusRemovalProfile& Profile,
 		EGridCombatStatusRemovalTargetSide TargetSide = EGridCombatStatusRemovalTargetSide::Any);
+
+	/** Definition-only portion of the runtime removal predicate; no simulated status or target. */
+	static bool MatchesStatusRemovalFilter(FName EffectId, const UGridStatusEffectDefinitionAsset& Definition,
+		const FGridCombatStatusRemovalProfile& Profile);
 
 	static void CollectStatusRemovalIds(const FGridStatusEffectCollection& StatusEffects,
 		const TArray<FGridCombatStatusRemovalProfile>& Profiles, TArray<FName>& OutEffectIds,
