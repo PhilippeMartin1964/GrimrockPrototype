@@ -9,6 +9,8 @@
 #include "Input/Events.h"
 #include "Input/Reply.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
+#include "../Runtime/Combat/GridEquippedAttackReadModel.h"
+#include "../Runtime/GridQuickItemUseReadModel.h"
 #include "UI/GridItemTooltipWidget.h"
 #include "UI/GridItemTooltipWeaponLineWidget.h"
 #include "UI/GridWeaponTooltipProjection.h"
@@ -56,18 +58,13 @@ namespace
 		}
 	}
 
-	FText ActionCost(int32 AP, int32 Mana)
+	FText ActionCost(const FGridCombatActionDefinition& Action)
 	{
-		return FText::FormatNamed(FUILocalizationText::Get(TEXT("Combat.Cost.ActionPointsMana")),
-			TEXT("ActionPoints"), AP, TEXT("Mana"), Mana);
-	}
-
-	void AddAction(TArray<FGridWeaponTooltipFact>& Actions, FName Id, const FText& Label, const FText& Value)
-	{
-		FGridWeaponTooltipFact& Fact = Actions.AddDefaulted_GetRef();
-		Fact.StatId = Id;
-		Fact.Label = Label;
-		Fact.ValueText = Value;
+		return Action.ResourceCosts.ManaCost > 0
+			? FText::FormatNamed(FUILocalizationText::Get(TEXT("Combat.Cost.ActionPointsMana")),
+				TEXT("ActionPoints"), Action.ActionPointCost, TEXT("Mana"), Action.ResourceCosts.ManaCost)
+			: FText::FormatNamed(FUILocalizationText::Get(TEXT("Combat.Cost.ActionPoints")),
+				TEXT("ActionPoints"), Action.ActionPointCost);
 	}
 }
 
@@ -126,39 +123,28 @@ bool FGridItemExaminationData::Build(const UGridItemSubsystem* Registry, const F
 				Out.View.PhysicalReserve.RemainingMagicalArmor, Out.View.PhysicalReserve.NominalMagicalArmor));
 		}
 	}
-	for (const FGridItemActionBinding& Binding : Out.View.Item.AvailableActions)
+	const FGridResolvedItem& Item = Out.View.Item;
+	for (const FGridItemActionBinding& Binding : Item.AvailableActions)
 	{
-		FGridCombatActionDefinition Detailed;
-		if (Registry->ResolveDetailedNonArmAction(Out.View.Item, Binding.ActionId, Detailed))
+		FGridCombatActionDefinition Action;
+		if (Registry->ResolveDetailedNonArmAction(Item, Binding.ActionId, Action))
 		{
-			AddAction(Out.Actions, Binding.ActionId,
-				Detailed.DisplayName.IsEmpty() ? Out.View.Item.DisplayName : Detailed.DisplayName,
-				ActionCost(Detailed.ActionPointCost, Detailed.ResourceCosts.ManaCost));
+			Out.Actions.Add(MoveTemp(Action));
 			continue;
 		}
 		FGridResolvedBoundAction Bound;
-		if (!Registry->ResolveBoundAction(Out.View.Item, Binding.ActionId, Bound))
+		if (Registry->ResolveBoundAction(Item, Binding.ActionId, Bound) &&
+			FGridEquippedAttackReadModel::ProjectBoundAction(Registry, Item, Bound, Action))
 		{
+			Out.Actions.Add(MoveTemp(Action));
 			continue;
 		}
-		// Compact actions have no authored display name. Present only their known
-		// category/cost; never expose technical IDs or invent an AP cost for Use/Defend.
-		switch (Bound.Action.Kind)
+		// Only the existing QuickItem executor may interpret a compact Use.
+		// Never synthesize a defense, ability or cost from a category alone.
+		const FGridQuickItemUseReadView Quick = FGridQuickItemUseReadModel::Project(Registry, &Item, true);
+		if (Quick.bResolved && Quick.Action.ActionId == Binding.ActionId)
 		{
-			case EGridActionKind::Attack:
-				AddAction(Out.Actions, Binding.ActionId,
-					FUILocalizationText::Get(TEXT("Combat.Tooltip.Section.Attack")),
-					Out.View.HasAttackStats() ? ActionCost(Out.View.Item.Weapon.ActionPointCost, Bound.Action.ManaCost) : FText::GetEmpty());
-				break;
-			case EGridActionKind::Defend:
-				AddAction(Out.Actions, Binding.ActionId,
-					FUILocalizationText::Get(TEXT("Combat.Tooltip.Label.Defense")), Out.View.Item.DisplayName);
-				break;
-			case EGridActionKind::Use:
-			case EGridActionKind::Ability:
-				AddAction(Out.Actions, Binding.ActionId,
-					FUILocalizationText::Get(TEXT("UI.Section.Usage")), Out.View.Item.DisplayName);
-				break;
+			Out.Actions.Add(Quick.Action);
 		}
 	}
 	return true;
@@ -246,28 +232,42 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	SetValue(Text_Description, View.Item.Description);
 	SetValue(Text_Weight, FText::AsNumber(View.Item.WeightKg));
 	SetValue(Text_Quantity, FText::AsNumber(View.Quantity));
-	const auto PresentRows = [this](UVerticalBox* Container, UWidget* Section, const TArray<FGridWeaponTooltipFact>& Facts)
+	const auto PresentRow = [this](UVerticalBox* Container, const FGridWeaponTooltipFact& Fact)
 	{
-		for (const FGridWeaponTooltipFact& Fact : Facts)
+		UGridItemTooltipWeaponLineWidget* Row = CreateWidget<UGridItemTooltipWeaponLineWidget>(this, StatRowWidgetClass);
+		if (!Row || !Row->PresentFact(Fact))
 		{
-			UGridItemTooltipWeaponLineWidget* Row = CreateWidget<UGridItemTooltipWeaponLineWidget>(this, StatRowWidgetClass);
-			if (!Row || !Row->PresentFact(Fact))
-			{
-				UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Fact=%s; check Text_Label and Text_Value"),
-					*GetNameSafe(StatRowWidgetClass.Get()), *Fact.StatId.ToString());
-				return false;
-			}
-			Container->AddChildToVerticalBox(Row);
+			UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Row failed Class=%s Fact=%s; check Text_Label and Text_Value"),
+				*GetNameSafe(StatRowWidgetClass.Get()), *Fact.StatId.ToString());
+			return false;
 		}
-		SetShown(Section, !Facts.IsEmpty());
+		Container->AddChildToVerticalBox(Row);
 		return true;
 	};
-	if (!PresentRows(VerticalBox_Stats, Section_Stats, Data.Facts) ||
-		!PresentRows(VerticalBox_Actions, Section_Actions, Data.Actions))
+	for (const FGridWeaponTooltipFact& Fact : Data.Facts)
 	{
-		ClearExamination();
-		return false;
+		if (!PresentRow(VerticalBox_Stats, Fact))
+		{
+			ClearExamination();
+			return false;
+		}
 	}
+	SetShown(Section_Stats, !Data.Facts.IsEmpty());
+	// The existing Designer line is kept only until the dedicated action WBP
+	// is authored. The snapshot itself no longer contains tooltip action facts.
+	for (const FGridCombatActionDefinition& Action : Data.Actions)
+	{
+		FGridWeaponTooltipFact Row;
+		Row.StatId = Action.ActionId;
+		Row.Label = Action.DisplayName;
+		Row.ValueText = ActionCost(Action);
+		if (!PresentRow(VerticalBox_Actions, Row))
+		{
+			ClearExamination();
+			return false;
+		}
+	}
+	SetShown(Section_Actions, !Data.Actions.IsEmpty());
 
 	if (!Preview.OpenDungeon(GetOwningPlayer(), View))
 	{

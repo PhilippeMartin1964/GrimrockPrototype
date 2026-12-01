@@ -3,8 +3,8 @@
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "GridActionIconReadModel.h"
 
-/** Shared transient transport for one physically equipped canonical attack.
- * No legacy definition, catalogue, SaveGame write or implicit N1 fallback.
+/** Shared transient projection of a canonical attack. TryResolve additionally
+ * enforces physical equipped-source identity for execution consumers.
  */
 struct FGridEquippedAttackReadModel
 {
@@ -20,6 +20,19 @@ struct FGridEquippedAttackReadModel
 		FGridResolvedBoundAction Bound;
 		if (!Registry->ResolveAttackFromEquippedInstance(Item, ActionId, Hand,
 			Item.RuntimeObjectId, Item.OwnerGuid, Item.OwnerCharacterIndex, Bound)) return false;
+		return ProjectBoundAction(Registry, Resolved, Bound, OutAction);
+	}
+
+	/** Read-only item-level mechanics, not permission to execute or equip. */
+	static bool ProjectBoundAction(const UGridItemSubsystem* Registry,
+		const FGridResolvedItem& Resolved, const FGridResolvedBoundAction& Bound,
+		FGridCombatActionDefinition& OutAction)
+	{
+		OutAction = FGridCombatActionDefinition();
+		if (!IsValid(Registry) || !Resolved.IsValid() || !Resolved.bIsArmament ||
+			Resolved.Weapon.AttackSourceSlots.IsEmpty() || !Bound.IsValid() ||
+			Bound.ItemId != Resolved.ItemId || Bound.ItemLevel != Resolved.ItemLevel ||
+			Bound.Action.Kind != EGridActionKind::Attack) return false;
 		// Standard ARM attacks are lossless only for the current compact
 		// schema. An authored advanced effect requires an explicit executor;
 		// never silently discard it or revive an old DA_Weapon.

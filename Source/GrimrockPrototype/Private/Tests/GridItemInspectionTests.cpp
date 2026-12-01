@@ -11,6 +11,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
 #include "Runtime/GridItemActor.h"
+#include "../Runtime/Combat/GridEquippedAttackReadModel.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 #include "Runtime/Inspection/GridItemPreviewActor.h"
@@ -399,7 +400,27 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("Real level retained"), Data.View.Item.ItemLevel, 5);
-	TestTrue(TEXT("Sword has a resolved authored action"), !Data.Actions.IsEmpty());
+	if (TestEqual(TEXT("Sword has one resolved authored action"), Data.Actions.Num(), 1))
+	{
+		const FGridCombatActionDefinition& Action = Data.Actions[0];
+		TestEqual(TEXT("Sword action identity"), Action.ActionId, Data.View.Item.AvailableActions[0].ActionId);
+		TestEqual(TEXT("Exact N5 attack cost"), Action.ActionPointCost, Data.View.Item.Weapon.ActionPointCost);
+		TestEqual(TEXT("Exact N5 attack range"), Action.RangeCells, Data.View.Item.Weapon.RangeCells);
+		TestTrue(TEXT("Canonical action icon, not object icon"), !Action.Icon.IsNull() &&
+			Action.Icon == Fixture.Registry->FindEquippedActionIcon(EGridEquippedWeaponActionIconKind::MeleeOneHand));
+		FGridItemInstance Equipped = Sword;
+		Equipped.OwnerType = EGridItemOwnerType::EquipmentSlot;
+		Equipped.EquipmentSlot = EGridEquipmentSlot::MainHand;
+		Equipped.OwnerGuid = FGuid::NewGuid();
+		Equipped.OwnerCharacterIndex = 0;
+		FGridCombatActionDefinition Runtime;
+		if (TestTrue(TEXT("Same N5 attack resolves for actual equipment context"), FGridEquippedAttackReadModel::TryResolve(
+			Fixture.Registry.Get(), Equipped, EGridEquipmentSlot::MainHand, Action.ActionId, Runtime)))
+		{
+			TestTrue(TEXT("Inspection and runtime share the full attack projection"),
+				FGridCombatActionDefinition::StaticStruct()->CompareScriptStruct(&Action, &Runtime, 0));
+		}
+	}
 	TestTrue(TEXT("Attack facts available"), Data.Facts.ContainsByPredicate([](const FGridWeaponTooltipFact& Fact)
 	{
 		return Fact.StatId == TEXT("WeaponDice");
@@ -408,6 +429,7 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 	Shield.AbsorbedEquipmentPhysicalArmor = 3;
 	if (TestTrue(TEXT("Physical shield resolves"), FGridItemExaminationData::Build(Fixture.Registry.Get(), Shield, Data)))
 	{
+		TestTrue(TEXT("Passive shield has no invented action"), Data.Actions.IsEmpty());
 		TestTrue(TEXT("No fictional attack"), !Data.Facts.ContainsByPredicate([](const FGridWeaponTooltipFact& Fact)
 		{
 			return Fact.StatId == TEXT("WeaponDice");
@@ -418,7 +440,24 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		}));
 	}
 	TestEqual(TEXT("Shield reserve not mutated"), Shield.AbsorbedEquipmentPhysicalArmor, 3);
+	if (TestTrue(TEXT("Healing potion resolves"), FGridItemExaminationData::Build(Fixture.Registry.Get(),
+		MakePhysicalItem(TEXT("Item_Potion_Healing_01"), 0), Data)) &&
+		TestEqual(TEXT("Potion has one exact action"), Data.Actions.Num(), 1))
+	{
+		const FGridCombatActionDefinition& Action = Data.Actions[0];
+		FGridCombatActionDefinition Canonical;
+		if (TestTrue(TEXT("Exact authored potion action"), Fixture.Registry->ResolveDetailedNonArmAction(
+			Data.View.Item, Action.ActionId, Canonical)))
+		{
+			TestTrue(TEXT("All authored fields, effects and requirements preserved"),
+				FGridCombatActionDefinition::StaticStruct()->CompareScriptStruct(&Action, &Canonical, 0));
+		}
+		TestEqual(TEXT("Potion costs one AP"), Action.ActionPointCost, 1);
+		TestEqual(TEXT("Potion consumes one unit"), Action.ResourceCosts.SourceItemQuantityCost, 1);
+		TestEqual(TEXT("Potion heals 20"), Action.EffectProfile.RestoreHealth, 20);
+	}
 	TestTrue(TEXT("Stone resolves"), FGridItemExaminationData::Build(Fixture.Registry.Get(), MakePhysicalItem(TEXT("Stone"), 0), Data));
+	TestTrue(TEXT("Stone has no stale actions"), Data.Actions.IsEmpty());
 	TestFalse(TEXT("Non-arm has no level badge"), Data.View.HasLevel());
 	TestTrue(TEXT("Stone has no stale combat facts"), Data.Facts.IsEmpty());
 	TestFalse(TEXT("Invalid physical instance refused"), FGridItemExaminationData::Build(Fixture.Registry.Get(), FGridItemInstance(), Data));

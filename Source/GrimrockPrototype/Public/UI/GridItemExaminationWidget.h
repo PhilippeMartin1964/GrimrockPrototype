@@ -20,7 +20,9 @@ struct GRIMROCKPROTOTYPE_API FGridItemExaminationData
 {
 	FGridItemInspectionView View;
 	TArray<FGridWeaponTooltipFact> Facts;
-	TArray<FGridWeaponTooltipFact> Actions;
+	/** Exact authored actions or the existing runtime projection of compact actions.
+	 * No character-dependent availability, cost modifiers or execution permission. */
+	TArray<FGridCombatActionDefinition> Actions;
 
 	static bool Build(const UGridItemSubsystem* Registry, const FGridItemInstance& Instance,
 		FGridItemExaminationData& Out);
