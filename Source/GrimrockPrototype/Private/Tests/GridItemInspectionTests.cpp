@@ -3,6 +3,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/Engine.h"
@@ -76,6 +77,19 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 	int32 Armaments = 0;
 	int32 ArmamentLevels = 0;
 	int32 NonArmaments = 0;
+	const auto VerifyExaminationMesh = [this](const FGridItemInspectionView& View)
+	{
+		const FString Label = FString::Printf(TEXT("%s N%d"), *View.Item.ItemId.ToString(), View.Item.ItemLevel);
+		UStaticMesh* Mesh = View.Item.WorldMesh.LoadSynchronous();
+		if (TestNotNull(*(Label + TEXT(" examination world mesh loads")), Mesh))
+		{
+			TestTrue(*(Label + TEXT(" examination mesh has bounds")), Mesh->GetBounds().SphereRadius > 0.0);
+		}
+		if (!View.Item.OrnamentMesh.IsNull())
+		{
+			TestNotNull(*(Label + TEXT(" examination ornament mesh loads")), View.Item.OrnamentMesh.LoadSynchronous());
+		}
+	};
 	for (FName Id : Ids)
 	{
 		FGridItemInspectionView View;
@@ -101,6 +115,7 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 					TestEqual(TEXT("Exact level"), View.Item.ItemLevel, N);
 					TestTrue(TEXT("Mesh and finish remain canonical"), View.Item.WorldMesh == Canonical.WorldMesh &&
 						View.Item.WeaponFinish.FinishId == Canonical.WeaponFinish.FinishId);
+					VerifyExaminationMesh(View);
 				}
 			}
 			TestFalse(TEXT("ARM N0 is refused"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Id, 0, View));
@@ -110,6 +125,7 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 		{
 			++NonArmaments;
 			TestEqual(TEXT("Non-ARM remains N0"), View.Item.ItemLevel, 0);
+			VerifyExaminationMesh(View);
 			TestFalse(TEXT("Non-ARM N1 is refused"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Id, 1, View));
 		}
 		TestFalse(TEXT("Invalid selection does not keep a previous image"), View.HasMeshReference());
