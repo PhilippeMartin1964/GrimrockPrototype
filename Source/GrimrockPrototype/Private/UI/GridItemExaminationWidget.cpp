@@ -4,6 +4,7 @@
 
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
+#include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/Widget.h"
@@ -36,6 +37,21 @@ namespace
 		{
 			Widget->SetText(Value);
 			SetShown(Widget, !Value.IsEmpty());
+		}
+	}
+
+	// Hide the whole authored quantity row, not just its value. A differently
+	// arranged Designer must keep the count rather than an orphaned label.
+	void SetQuantity(UTextBlock* Widget, const FText& Value, bool bRelevant)
+	{
+		if (!Widget) return;
+		UHorizontalBox* Row = Cast<UHorizontalBox>(Widget->GetParent());
+		const bool bDedicatedRow = Row && Row->GetChildrenCount() == 2 &&
+			Cast<UTextBlock>(Row->GetChildAt(0)) && Cast<UTextBlock>(Row->GetChildAt(1));
+		SetValue(Widget, bRelevant || !bDedicatedRow ? Value : FText::GetEmpty());
+		if (bDedicatedRow)
+		{
+			SetShown(Row, bRelevant && !Value.IsEmpty());
 		}
 	}
 
@@ -226,7 +242,7 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	SetShown(Border_LevelBadge, View.HasLevel());
 	SetValue(Text_Description, View.Item.Description);
 	SetValue(Text_Weight, FText::AsNumber(View.Item.WeightKg));
-	SetValue(Text_Quantity, FText::AsNumber(View.Quantity));
+	SetQuantity(Text_Quantity, FText::AsNumber(View.Quantity), Data.HasRelevantQuantity());
 	for (const FGridWeaponTooltipFact& Fact : Data.Facts)
 	{
 		UGridItemExaminationStatWidget* Row =
@@ -285,7 +301,7 @@ void UGridItemExaminationWidget::ClearExamination()
 	SetValue(Text_ItemLevel, FText::GetEmpty());
 	SetValue(Text_Description, FText::GetEmpty());
 	SetValue(Text_Weight, FText::GetEmpty());
-	SetValue(Text_Quantity, FText::GetEmpty());
+	SetQuantity(Text_Quantity, FText::GetEmpty(), false);
 	if (VerticalBox_Stats) VerticalBox_Stats->ClearChildren();
 	if (VerticalBox_Actions) VerticalBox_Actions->ClearChildren();
 	Preview.Close();

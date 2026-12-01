@@ -12,6 +12,7 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
 #include "Components/VerticalBox.h"
+#include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
 #include "Editor.h"
 #include "Engine/Engine.h"
@@ -450,6 +451,28 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
 				if (TestEqual(TEXT("One reopened examination widget"), Widgets.Num(), 1))
 				{
+					UTextBlock* Name = Cast<UTextBlock>(Widgets[0]->GetWidgetFromName(TEXT("Text_ItemName")));
+					UTextBlock* Weight = Cast<UTextBlock>(Widgets[0]->GetWidgetFromName(TEXT("Text_Weight")));
+					UTextBlock* Quantity = Cast<UTextBlock>(Widgets[0]->GetWidgetFromName(TEXT("Text_Quantity")));
+					if (TestNotNull(TEXT("Native item name"), Name))
+						TestTrue(TEXT("Sword name comes from registry"), Name->GetText().EqualTo(Expected.View.Item.DisplayName));
+					if (TestNotNull(TEXT("Native unit weight"), Weight))
+						TestTrue(TEXT("Unit weight comes from registry"), Weight->GetText().EqualTo(FText::AsNumber(Expected.View.Item.WeightKg)));
+					if (TestNotNull(TEXT("Native quantity value"), Quantity))
+					{
+						UHorizontalBox* Row = Cast<UHorizontalBox>(Quantity->GetParent());
+						const bool bDedicatedRow = Row && Row->GetChildrenCount() == 2 &&
+							Cast<UTextBlock>(Row->GetChildAt(0)) && Cast<UTextBlock>(Row->GetChildAt(1));
+						if (bDedicatedRow && !Expected.HasRelevantQuantity())
+						{
+							TestTrue(TEXT("Irrelevant quantity row collapsed"), Row->GetVisibility() == ESlateVisibility::Collapsed);
+							TestTrue(TEXT("Irrelevant quantity value cleared"), Quantity->GetText().IsEmpty());
+						}
+						else
+						{
+							TestTrue(TEXT("Quantity remains accurate in other layouts"), Quantity->GetText().EqualTo(FText::AsNumber(Expected.View.Quantity)));
+						}
+					}
 					UVerticalBox* Stats = Cast<UVerticalBox>(Widgets[0]->GetWidgetFromName(TEXT("VerticalBox_Stats")));
 					if (TestNotNull(TEXT("Sword stat container"), Stats) &&
 						TestEqual(TEXT("One native stat row per canonical fact"), Stats->GetChildrenCount(), Expected.Facts.Num()))

@@ -407,6 +407,7 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("Real level retained"), Data.View.Item.ItemLevel, 5);
+	TestFalse(TEXT("Single non-stackable sword needs no quantity"), Data.HasRelevantQuantity());
 	if (TestEqual(TEXT("Sword has one resolved authored action"), Data.Actions.Num(), 1))
 	{
 		const FGridCombatActionDefinition& Action = Data.Actions[0];
@@ -485,8 +486,20 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 	TestTrue(TEXT("Stone has no stale actions"), Data.Actions.IsEmpty());
 	TestFalse(TEXT("Non-arm has no level badge"), Data.View.HasLevel());
 	TestTrue(TEXT("Stone has no stale combat facts"), Data.Facts.IsEmpty());
+	TestEqual(TEXT("Single stone quantity relevance follows canonical stackability"), Data.HasRelevantQuantity(), Data.View.Item.MaxStack > 1);
+	FGridItemInstance Stack = MakePhysicalItem(TEXT("Stone"), 0);
+	if (Data.View.Item.MaxStack > 1)
+	{
+		Stack.Quantity = 2;
+		if (TestTrue(TEXT("Physical stone stack resolves"), FGridItemExaminationData::Build(Fixture.Registry.Get(), Stack, Data)))
+		{
+			TestTrue(TEXT("Multi-unit stack has meaningful quantity"), Data.HasRelevantQuantity());
+			TestEqual(TEXT("Actual stack quantity retained"), Data.View.Quantity, 2);
+		}
+	}
 	TestFalse(TEXT("Invalid physical instance refused"), FGridItemExaminationData::Build(Fixture.Registry.Get(), FGridItemInstance(), Data));
 	TestFalse(TEXT("Invalid read clears prior view"), Data.View.IsValid());
+	TestFalse(TEXT("Invalid read has no meaningful quantity"), Data.HasRelevantQuantity());
 	TestTrue(TEXT("Invalid read clears facts"), Data.Facts.IsEmpty());
 	TestTrue(TEXT("Invalid read clears actions"), Data.Actions.IsEmpty());
 	return !HasAnyErrors();

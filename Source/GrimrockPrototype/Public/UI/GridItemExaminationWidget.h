@@ -25,6 +25,9 @@ struct GRIMROCKPROTOTYPE_API FGridItemExaminationData
 	 * No character-dependent availability, cost modifiers or execution permission. */
 	TArray<FGridCombatActionDefinition> Actions;
 
+	/** A stackable item or an actual multi-unit stack has a meaningful count. */
+	bool HasRelevantQuantity() const { return View.IsValid() && (View.Item.MaxStack > 1 || View.Quantity > 1); }
+
 	static bool Build(const UGridItemSubsystem* Registry, const FGridItemInstance& Instance,
 		FGridItemExaminationData& Out);
 };
