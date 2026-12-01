@@ -1,4 +1,5 @@
 #include "UI/GridItemExaminationWidget.h"
+#include "UI/GridItemExaminationActionWidget.h"
 
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
@@ -58,14 +59,6 @@ namespace
 		}
 	}
 
-	FText ActionCost(const FGridCombatActionDefinition& Action)
-	{
-		return Action.ResourceCosts.ManaCost > 0
-			? FText::FormatNamed(FUILocalizationText::Get(TEXT("Combat.Cost.ActionPointsMana")),
-				TEXT("ActionPoints"), Action.ActionPointCost, TEXT("Mana"), Action.ResourceCosts.ManaCost)
-			: FText::FormatNamed(FUILocalizationText::Get(TEXT("Combat.Cost.ActionPoints")),
-				TEXT("ActionPoints"), Action.ActionPointCost);
-	}
 }
 
 bool FGridItemExaminationData::Build(const UGridItemSubsystem* Registry, const FGridItemInstance& Instance,
@@ -253,18 +246,33 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 		}
 	}
 	SetShown(Section_Stats, !Data.Facts.IsEmpty());
-	// The existing Designer line is kept only until the dedicated action WBP
-	// is authored. The snapshot itself no longer contains tooltip action facts.
 	for (const FGridCombatActionDefinition& Action : Data.Actions)
 	{
-		FGridWeaponTooltipFact Row;
-		Row.StatId = Action.ActionId;
-		Row.Label = Action.DisplayName;
-		Row.ValueText = ActionCost(Action);
-		if (!PresentRow(VerticalBox_Actions, Row))
+		if (ActionRowWidgetClass)
 		{
-			ClearExamination();
-			return false;
+			UGridItemExaminationActionWidget* Row =
+				CreateWidget<UGridItemExaminationActionWidget>(this, ActionRowWidgetClass);
+			if (!Row || !Row->PresentAction(Action))
+			{
+				UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Action row failed Class=%s Action=%s"),
+					*GetNameSafe(ActionRowWidgetClass.Get()), *Action.ActionId.ToString());
+				ClearExamination();
+				return false;
+			}
+			VerticalBox_Actions->AddChildToVerticalBox(Row);
+		}
+		else
+		{
+			// Remove this temporary authoring adapter as soon as the native row is published.
+			FGridWeaponTooltipFact Row;
+			Row.StatId = Action.ActionId;
+			Row.Label = Action.DisplayName;
+			Row.ValueText = FGridItemExaminationActionText::BuildCost(Action);
+			if (!PresentRow(VerticalBox_Actions, Row))
+			{
+				ClearExamination();
+				return false;
+			}
 		}
 	}
 	SetShown(Section_Actions, !Data.Actions.IsEmpty());

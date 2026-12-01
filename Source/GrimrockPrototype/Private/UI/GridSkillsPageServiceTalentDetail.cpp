@@ -21,6 +21,7 @@
 #include "Runtime/GridPartyInventoryComponent.h"
 
 #include "GridSkillsPageServiceInternal.h"
+#include "GridCombatActionText.h"
 
 namespace GridSkillsPageServicePrivate
 {
@@ -122,23 +123,6 @@ namespace GridSkillsPageServicePrivate
 			case EGridCombatReactionLimit::Unlimited: return TEXT("Talent.Reaction.Limit.Unlimited");
 			case EGridCombatReactionLimit::OncePerRound: return TEXT("Talent.Reaction.Limit.OncePerRound");
 			case EGridCombatReactionLimit::OncePerAction: return TEXT("Talent.Reaction.Limit.OncePerAction");
-			default: return NAME_None;
-		}
-	}
-
-	FName TargetingPolicyTextId(EGridCombatTargetingPolicy Policy)
-	{
-		switch (Policy)
-		{
-			case EGridCombatTargetingPolicy::Self: return TEXT("Talent.Target.Self");
-			case EGridCombatTargetingPolicy::Ally: return TEXT("Talent.Target.Ally");
-			case EGridCombatTargetingPolicy::FirstAxialTarget: return TEXT("Talent.Target.FirstAxialTarget");
-			case EGridCombatTargetingPolicy::Cell: return TEXT("Talent.Target.Cell");
-			case EGridCombatTargetingPolicy::Area: return TEXT("Talent.Target.Area");
-			case EGridCombatTargetingPolicy::Hostile: return TEXT("Talent.Target.Hostile");
-			case EGridCombatTargetingPolicy::Party: return TEXT("Talent.Target.Party");
-			case EGridCombatTargetingPolicy::FrontRowParty: return TEXT("Talent.Target.FrontRowParty");
-			case EGridCombatTargetingPolicy::AllyOrHostile: return TEXT("Talent.Target.AllyOrHostile");
 			default: return NAME_None;
 		}
 	}
@@ -710,7 +694,7 @@ namespace GridSkillsPageServicePrivate
 			AddDetailTextLine(
 				Out,
 				TEXT("Talent.Detail.Target"),
-				TargetingPolicyTextId(Action.TargetingPolicy),
+				GridCombatActionText::TargetingPolicyTextId(Action.TargetingPolicy),
 				EGridTalentDetailLineSemantic::Target);
 
 			if (Action.RangeCells > 0)

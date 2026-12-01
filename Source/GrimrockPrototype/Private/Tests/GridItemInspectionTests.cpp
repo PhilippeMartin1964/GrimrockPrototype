@@ -16,6 +16,7 @@
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 #include "Runtime/Inspection/GridItemPreviewActor.h"
 #include "UI/GridItemExaminationWidget.h"
+#include "UI/GridItemExaminationActionWidget.h"
 #include "UI/GridInventoryWidget.h"
 #include "Tests/GridCanonicalRegistryFixture.h"
 
@@ -406,6 +407,9 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		TestEqual(TEXT("Sword action identity"), Action.ActionId, Data.View.Item.AvailableActions[0].ActionId);
 		TestEqual(TEXT("Exact N5 attack cost"), Action.ActionPointCost, Data.View.Item.Weapon.ActionPointCost);
 		TestEqual(TEXT("Exact N5 attack range"), Action.RangeCells, Data.View.Item.Weapon.RangeCells);
+		const FGridItemExaminationActionText Text = FGridItemExaminationActionText::Build(Action);
+		TestFalse(TEXT("Dedicated attack effects"), Text.Effects.IsEmpty());
+		TestEqual(TEXT("Line of sight is shown only when required"), !Text.Conditions.IsEmpty(), Action.bRequiresLineOfSight);
 		TestTrue(TEXT("Canonical action icon, not object icon"), !Action.Icon.IsNull() &&
 			Action.Icon == Fixture.Registry->FindEquippedActionIcon(EGridEquippedWeaponActionIconKind::MeleeOneHand));
 		FGridItemInstance Equipped = Sword;
@@ -455,6 +459,11 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		TestEqual(TEXT("Potion costs one AP"), Action.ActionPointCost, 1);
 		TestEqual(TEXT("Potion consumes one unit"), Action.ResourceCosts.SourceItemQuantityCost, 1);
 		TestEqual(TEXT("Potion heals 20"), Action.EffectProfile.RestoreHealth, 20);
+		const FGridItemExaminationActionText Text = FGridItemExaminationActionText::Build(Action);
+		TestFalse(TEXT("Dedicated action cost"), Text.Cost.IsEmpty());
+		TestFalse(TEXT("Dedicated action usage"), Text.Usage.IsEmpty());
+		TestTrue(TEXT("Dedicated action displays canonical healing"), Text.Effects.ToString().Contains(TEXT("+20")));
+		TestTrue(TEXT("Potion does not invent a line of sight condition"), Text.Conditions.IsEmpty());
 	}
 	TestTrue(TEXT("Stone resolves"), FGridItemExaminationData::Build(Fixture.Registry.Get(), MakePhysicalItem(TEXT("Stone"), 0), Data));
 	TestTrue(TEXT("Stone has no stale actions"), Data.Actions.IsEmpty());

@@ -13,6 +13,7 @@ class UTextBlock;
 class UVerticalBox;
 class UWidget;
 class UGridItemTooltipWeaponLineWidget;
+class UGridItemExaminationActionWidget;
 class UGridItemSubsystem;
 
 /** Player-facing snapshot. No character comparison, no mutations or synthetic levels. */
@@ -55,6 +56,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
 	TSubclassOf<UGridItemTooltipWeaponLineWidget> StatRowWidgetClass;
+
+	/** Native authoring transition: assign WBP_ItemExaminationAction in Class Defaults. */
+	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
+	TSubclassOf<UGridItemExaminationActionWidget> ActionRowWidgetClass;
 
 	/** Optional transparent Designer surface for mouse navigation in the native viewport. */
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
