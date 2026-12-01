@@ -17,6 +17,7 @@
 #include "Runtime/Inspection/GridItemPreviewActor.h"
 #include "UI/GridItemExaminationWidget.h"
 #include "UI/GridItemExaminationActionWidget.h"
+#include "UI/UILocalizationText.h"
 #include "UI/GridItemExaminationStatWidget.h"
 #include "UI/GridItemTooltipWeaponLineWidget.h"
 #include "../UI/GridStatIconLookup.h"
@@ -486,6 +487,48 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 	TestFalse(TEXT("Invalid read clears prior view"), Data.View.IsValid());
 	TestTrue(TEXT("Invalid read clears facts"), Data.Facts.IsEmpty());
 	TestTrue(TEXT("Invalid read clears actions"), Data.Actions.IsEmpty());
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridItemExaminationAlchemyTextTest, "Grimrock.UI.Items.Inspection.AlchemyText",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridItemExaminationAlchemyTextTest::RunTest(const FString&)
+{
+	const FGridCanonicalRegistryFixture Fixture;
+	if (!TestTrue(TEXT("Production registry configured"), Fixture.bReady)) return false;
+	FGridItemExaminationData Data;
+	const auto Read = [&](const TCHAR* ItemId)
+	{
+		return TestTrue(ItemId, FGridItemExaminationData::Build(Fixture.Registry.Get(), MakePhysicalItem(ItemId, 0), Data)) &&
+			TestEqual(TEXT("Canonical bound action"), Data.Actions.Num(), 1);
+	};
+	if (Read(TEXT("Item_Flask_Oil")))
+	{
+		const FString Effects = FGridItemExaminationActionText::Build(Data.Actions[0]).Effects.ToString();
+		TestTrue(TEXT("Oil surface named"), Effects.Contains(FUILocalizationText::Get(TEXT("Item.Examination.Action.Surface.Oil")).ToString()));
+		TestTrue(TEXT("Oil traversal projected"), Effects.Contains(FText::FormatNamed(
+			FUILocalizationText::Get(TEXT("Item.Examination.Action.SurfaceTraversal")), TEXT("Amount"),
+			Data.Actions[0].SurfaceEffects[0].TraversalCostModifier).ToString()));
+	}
+	if (Read(TEXT("Item_Flask_Acid")))
+	{
+		const FString Effects = FGridItemExaminationActionText::Build(Data.Actions[0]).Effects.ToString();
+		TestTrue(TEXT("Acid shows scaling formula"), Effects.Contains(TEXT("6 + 2")));
+	}
+	if (Read(TEXT("Item_Panacea")))
+	{
+		const FString Effects = FGridItemExaminationActionText::Build(Data.Actions[0]).Effects.ToString();
+		TestTrue(TEXT("Panacea shows scaled recovery"), Effects.Contains(TEXT("10 + 2")));
+		TestTrue(TEXT("Panacea shows removal limit"), Effects.Contains(FText::FormatNamed(
+			FUILocalizationText::Get(TEXT("Item.Examination.Action.RemoveDebuffs")), TEXT("Count"), 3).ToString()));
+	}
+	if (Read(TEXT("Item_Flask_CorrosiveCloud")))
+	{
+		const FString Effects = FGridItemExaminationActionText::Build(Data.Actions[0]).Effects.ToString();
+		TestTrue(TEXT("Corrosive cloud surface named"), Effects.Contains(FUILocalizationText::Get(
+			TEXT("Item.Examination.Action.Surface.PoisonCloud")).ToString()));
+	}
 	return !HasAnyErrors();
 }
 

@@ -5,11 +5,12 @@
 #include "Engine/Texture2D.h"
 #include "RPG/RPGAuthoringIdentityResolver.h"
 #include "RPG/RPGClassAsset.h"
+#include "RPG/RPGSkillAsset.h"
+#include "RPG/RPGSkillRequirementProjectionService.h"
 #include "UI/RPGTalentPresentationAsset.h"
 #include "RPG/StatusEffects/GridStatusEffectPresentation.h"
 #include "RPG/StatusEffects/GridStatusEffectDefinitionAsset.h"
 #include "RPG/StatusEffects/GridStatusEffectPersistence.h"
-#include "UI/GridQuickItemSurfaceTooltipText.h"
 #include "UI/UILocalizationText.h"
 #include "GridCombatActionText.h"
 
@@ -95,6 +96,95 @@ namespace
 		return FText::GetEmpty();
 	}
 
+	FText SkillName(FName Id)
+	{
+		const URPGSkillAsset* Skill = FRPGSkillRequirementProjectionService::ResolveDefinitionBySkillId(Id);
+		return IsValid(Skill) ? Skill->DisplayName : FText::GetEmpty();
+	}
+
+	FText ScaledAmount(int32 Base, int32 Scale, const FText& Skill)
+	{
+		return Scale > 0 && !Skill.IsEmpty()
+			? FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.ScalePerRank")),
+				TEXT("Base"), Base, TEXT("Scale"), Scale, TEXT("Skill"), Skill)
+			: FText::AsNumber(Base);
+	}
+
+	const TCHAR* SurfaceKey(EGridCombatSurfaceType Type)
+	{
+		switch (Type)
+		{
+			case EGridCombatSurfaceType::Fire: return TEXT("Item.Examination.Action.Surface.Fire");
+			case EGridCombatSurfaceType::Ice: return TEXT("Item.Examination.Action.Surface.Ice");
+			case EGridCombatSurfaceType::Oil: return TEXT("Item.Examination.Action.Surface.Oil");
+			case EGridCombatSurfaceType::Poison: return TEXT("Item.Examination.Action.Surface.Poison");
+			case EGridCombatSurfaceType::PoisonCloud: return TEXT("Item.Examination.Action.Surface.PoisonCloud");
+			default: return nullptr;
+		}
+	}
+
+	const TCHAR* DamageKey(EGridDamageType Type)
+	{
+		switch (Type)
+		{
+			case EGridDamageType::Physical: return TEXT("Inventory.Tooltip.Weapon.Damage.Physical");
+			case EGridDamageType::Fire: return TEXT("Inventory.Tooltip.Weapon.Damage.Fire");
+			case EGridDamageType::Ice: return TEXT("Inventory.Tooltip.Weapon.Damage.Ice");
+			case EGridDamageType::Lightning: return TEXT("Inventory.Tooltip.Weapon.Damage.Lightning");
+			case EGridDamageType::Poison: return TEXT("Inventory.Tooltip.Weapon.Damage.Poison");
+			case EGridDamageType::Holy: return TEXT("Inventory.Tooltip.Weapon.Damage.Holy");
+			case EGridDamageType::Necrotic: return TEXT("Inventory.Tooltip.Weapon.Damage.Necrotic");
+			case EGridDamageType::Arcane: return TEXT("Inventory.Tooltip.Weapon.Damage.Arcane");
+			default: return nullptr;
+		}
+	}
+
+	void AddStatusApplication(TArray<FText>& Lines, const FGridCombatStatusApplicationProfile& Profile)
+	{
+		const UGridStatusEffectDefinitionAsset* Status =
+			FGridStatusEffectPersistence::ResolveDefinitionByEffectId(Profile.StatusEffectId);
+		if (!IsValid(Status)) return;
+		const TCHAR* Label = TEXT("Talent.Detail.Status");
+		if (Profile.ArmorGate == EGridCombatStatusArmorGate::PhysicalArmorDepleted)
+			Label = TEXT("Talent.Detail.Status.PhysicalArmorDepleted");
+		else if (Profile.ArmorGate == EGridCombatStatusArmorGate::MagicalArmorDepleted)
+			Label = TEXT("Talent.Detail.Status.MagicalArmorDepleted");
+		else if (Profile.Trigger == EGridCombatStatusApplicationTrigger::AfterSuccessfulHit)
+			Label = TEXT("Talent.Detail.Status.AfterSuccessfulHit");
+		AddLine(Lines, Label, StatusApplicationText(Profile, *Status));
+	}
+
+	void AddRemoval(TArray<FText>& Lines, const FGridCombatStatusRemovalProfile& Profile)
+	{
+		if (!Profile.IsValid() || !Profile.AnyStatusTags.IsEmpty()) return;
+		if (Profile.EffectIds.IsEmpty())
+		{
+			if (Profile.AllowedDispositions.Num() == 1 &&
+				Profile.AllowedDispositions[0] == EGridStatusEffectDisposition::Debuff)
+			{
+				Lines.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.RemoveDebuffs")),
+					TEXT("Count"), Profile.MaximumRemovals));
+			}
+			return;
+		}
+		TArray<FText> Names;
+		for (const FName Id : Profile.EffectIds)
+		{
+			const UGridStatusEffectDefinitionAsset* Status = FGridStatusEffectPersistence::ResolveDefinitionByEffectId(Id);
+			if (!IsValid(Status) || Status->DisplayName.IsEmpty()) return;
+			if (Profile.AllowedDispositions.IsEmpty() || Profile.AllowedDispositions.Contains(Status->Disposition))
+			{
+				Names.Add(Status->DisplayName);
+			}
+		}
+		if (!Names.IsEmpty())
+		{
+			Lines.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.RemoveStatus")),
+				TEXT("Count"), Profile.MaximumRemovals,
+				TEXT("Names"), FText::Join(FText::FromString(TEXT(", ")), Names)));
+		}
+	}
+
 	void SetText(UTextBlock* Widget, const FText& Value)
 	{
 		Widget->SetText(Value);
@@ -137,13 +227,16 @@ FGridItemExaminationActionText FGridItemExaminationActionText::Build(const FGrid
 
 	if (!Action.Requirements.IsEmpty())
 	{
-		if (const URPGTalentPresentationAsset* Catalog = URPGTalentPresentationAsset::ResolveCanonical())
+		const URPGTalentPresentationAsset* Catalog = URPGTalentPresentationAsset::ResolveCanonical();
+		bool bUnresolved = false;
+		for (const FName Requirement : Action.Requirements)
 		{
-			for (const FName Requirement : Action.Requirements)
-			{
-				AddLine(Conditions, TEXT("Talent.Detail.Prerequisite"), RequirementName(Requirement, *Catalog));
-			}
+			const FText Name = Catalog ? RequirementName(Requirement, *Catalog) : FText::GetEmpty();
+			if (Name.IsEmpty()) bUnresolved = true;
+			else AddLine(Conditions, TEXT("Talent.Detail.Prerequisite"), Name);
 		}
+		if (bUnresolved)
+			Conditions.Add(FUILocalizationText::Get(TEXT("Item.Examination.Action.RequirementUnknown")));
 	}
 	for (const FName RequiredStatus : Action.TargetFilter.RequiredStatusEffectIds)
 	{
@@ -169,43 +262,75 @@ FGridItemExaminationActionText FGridItemExaminationActionText::Build(const FGrid
 		AddLine(Effects, TEXT("Combat.Tooltip.Label.Damage"), FText::Format(
 			FText::FromString(TEXT("{0} – {1}")), FText::AsNumber(Attack.MinDamage), FText::AsNumber(Attack.MaxDamage)));
 	}
-	AddRestore(Effects, TEXT("Combat.Tooltip.Label.Health"), Action.EffectProfile.RestoreHealth,
-		Action.EffectProfile.RestoreHealthMaximumPercent);
-	AddRestore(Effects, TEXT("Talent.Detail.ManaCost"), Action.EffectProfile.RestoreMana,
-		Action.EffectProfile.RestoreManaMaximumPercent);
+	const bool bQuickItem = Action.SourcePolicy == EGridCombatActionSourcePolicy::QuickItem;
+	const FText Skill = bQuickItem && Action.QuickItemScaling.HasAnyScaling()
+		? SkillName(Action.QuickItemScaling.ScalingSkillId) : FText::GetEmpty();
+	if (!Skill.IsEmpty() && Action.QuickItemScaling.DirectDamageSkillRankScale > 0)
+	{
+		Effects.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.DamagePerRank")),
+			TEXT("Scale"), Action.QuickItemScaling.DirectDamageSkillRankScale, TEXT("Skill"), Skill));
+	}
+	const auto AddRecovery = [&](const TCHAR* Key, int32 Base, int32 Percent, int32 Scale)
+	{
+		if (!Skill.IsEmpty() && Scale > 0)
+		{
+			AddLine(Effects, Key, ScaledAmount(Base, Scale, Skill));
+			AddRestore(Effects, Key, 0, Percent);
+		}
+		else
+		{
+			AddRestore(Effects, Key, Base, Percent);
+		}
+	};
+	AddRecovery(TEXT("Combat.Tooltip.Label.Health"), Action.EffectProfile.RestoreHealth,
+		Action.EffectProfile.RestoreHealthMaximumPercent, Action.QuickItemScaling.RestoreHealthSkillRankScale);
+	AddRecovery(TEXT("Talent.Detail.ManaCost"), Action.EffectProfile.RestoreMana,
+		Action.EffectProfile.RestoreManaMaximumPercent, Action.QuickItemScaling.RestoreManaSkillRankScale);
 
 	for (const FGridCombatArmorEffectProfile& Armor : Action.ArmorEffects)
 	{
-		// Only unconditional flat restoration is expressible without losing trigger or scaling semantics.
-		if (Armor.Operation == EGridCombatArmorEffectOperation::Restore &&
-			Armor.Magnitude == EGridCombatArmorEffectMagnitude::Flat &&
-			Armor.Trigger == EGridCombatArmorEffectTrigger::AfterResolution &&
-			Armor.AttributeModifierScale == 0 && Armor.SkillRankScale == 0)
-		{
-			AddRestore(Effects, Armor.Pool == EGridCombatArmorPool::Physical
-				? TEXT("Inventory.Tooltip.Weapon.Stat.ArmorPhysical")
-				: TEXT("Inventory.Tooltip.Weapon.Stat.ArmorMagical"), Armor.Amount, 0);
-		}
+		if (Armor.Magnitude != EGridCombatArmorEffectMagnitude::Flat ||
+			Armor.Trigger != EGridCombatArmorEffectTrigger::AfterResolution || Armor.AttributeModifierScale != 0) continue;
+		const FText ArmorSkill = Armor.SkillRankScale > 0 ? SkillName(Armor.ScalingSkillId) : FText::GetEmpty();
+		if (Armor.SkillRankScale > 0 && ArmorSkill.IsEmpty()) continue;
+		const TCHAR* Key = Armor.Pool == EGridCombatArmorPool::Physical
+			? TEXT("Inventory.Tooltip.Weapon.Stat.ArmorPhysical")
+			: TEXT("Inventory.Tooltip.Weapon.Stat.ArmorMagical");
+		const FText Amount = ScaledAmount(Armor.Amount, Armor.SkillRankScale, ArmorSkill);
+		if (Armor.Operation == EGridCombatArmorEffectOperation::Restore)
+			AddLine(Effects, Key, FText::Format(FText::FromString(TEXT("+{0}")), Amount));
+		else if (Armor.Operation == EGridCombatArmorEffectOperation::Damage)
+			Effects.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.ArmorDamage")),
+				TEXT("Armor"), FUILocalizationText::Get(Key), TEXT("Amount"), Amount));
 	}
 	for (const FGridCombatStatusApplicationProfile& Profile : Action.StatusApplications)
+		AddStatusApplication(Effects, Profile);
+	for (const FGridCombatStatusRemovalProfile& Profile : Action.StatusRemovals)
+		AddRemoval(Effects, Profile);
+	for (const FGridCombatSurfaceEffectProfile& Surface : Action.SurfaceEffects)
 	{
-		const UGridStatusEffectDefinitionAsset* Status =
-			FGridStatusEffectPersistence::ResolveDefinitionByEffectId(Profile.StatusEffectId);
-		if (!IsValid(Status)) continue;
-		const TCHAR* Label = TEXT("Talent.Detail.Status");
-		if (Profile.ArmorGate == EGridCombatStatusArmorGate::PhysicalArmorDepleted)
-			Label = TEXT("Talent.Detail.Status.PhysicalArmorDepleted");
-		else if (Profile.ArmorGate == EGridCombatStatusArmorGate::MagicalArmorDepleted)
-			Label = TEXT("Talent.Detail.Status.MagicalArmorDepleted");
-		else if (Profile.Trigger == EGridCombatStatusApplicationTrigger::AfterSuccessfulHit)
-			Label = TEXT("Talent.Detail.Status.AfterSuccessfulHit");
-		AddLine(Effects, Label, StatusApplicationText(Profile, *Status));
+		const TCHAR* Key = SurfaceKey(Surface.SurfaceType);
+		if (!Key) continue;
+		Effects.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.Surface")),
+			TEXT("Surface"), FUILocalizationText::Get(Key)));
+		AddLine(Effects, TEXT("Talent.Detail.StatusDuration"),
+			FGridStatusEffectPresentationBuilder::FormatDuration(EGridStatusEffectDurationUnit::Rounds, Surface.DurationRounds));
+		if (Surface.PeriodicDamagePerRound > 0)
+		{
+			if (const TCHAR* Type = DamageKey(Surface.PeriodicDamageType))
+				Effects.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.SurfacePeriodicDamage")),
+					TEXT("Amount"), Surface.PeriodicDamagePerRound, TEXT("DamageType"), FUILocalizationText::Get(Type)));
+		}
+		if (Surface.TraversalCostModifier > 0)
+			Effects.Add(FText::FormatNamed(FUILocalizationText::Get(TEXT("Item.Examination.Action.SurfaceTraversal")),
+				TEXT("Amount"), Surface.TraversalCostModifier));
+		for (const FGridCombatStatusApplicationProfile& Profile : Surface.PeriodicStatusApplications)
+			AddStatusApplication(Effects, Profile);
 	}
-	const FText Surface = FGridQuickItemSurfaceTooltipText::Build(Action);
-	if (!Surface.IsEmpty()) Effects.Add(Surface);
-	// Remaining removal, scaling and surface vocabulary is staged in UI.csv.
-	// Do not read new keys until the native String Table is materialized.
-	// The authored description remains visible for unsupported details.
+	if (Action.SurfaceInteraction == EGridCombatSurfaceInteraction::AnyCanonical)
+		Effects.Add(FUILocalizationText::Get(TEXT("Item.Examination.Action.SurfaceInteraction")));
+	// Profiles without an exact localized representation retain their authored
+	// description. Never imply a conditional effect is guaranteed.
 	Out.Usage = JoinLines(Usage);
 	Out.Effects = JoinLines(Effects);
 	Out.Conditions = JoinLines(Conditions);
