@@ -6,7 +6,6 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/Widget.h"
-#include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Input/Events.h"
 #include "Input/Reply.h"
@@ -173,8 +172,6 @@ bool UGridItemExaminationWidget::HasDesignerContract() const
 	{
 		if (!bPresent) Missing.Add(Name);
 	};
-	Require(Image_FallbackIcon != nullptr, TEXT("Image_FallbackIcon"));
-	Require(Text_PreviewUnavailable != nullptr, TEXT("Text_PreviewUnavailable"));
 	Require(Text_ItemName != nullptr, TEXT("Text_ItemName"));
 	Require(Text_ItemLevel != nullptr, TEXT("Text_ItemLevel"));
 	Require(Border_LevelBadge != nullptr, TEXT("Border_LevelBadge"));
@@ -238,6 +235,12 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	}
 
 	const FGridItemInspectionView& View = Data.View;
+	if (!View.HasMeshReference())
+	{
+		UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Open refused: no authored WorldMesh Item=%s Level=%d"),
+			*Instance.ItemDefinitionId.ToString(), Instance.ItemLevel);
+		return false;
+	}
 	SetValue(Text_ItemName, View.Item.DisplayName);
 	SetValue(Text_ItemLevel, View.HasLevel() ? UGridItemTooltipWidget::FormatItemLevel(View.Item.ItemLevel) : FText::GetEmpty());
 	SetShown(Border_LevelBadge, View.HasLevel());
@@ -267,20 +270,15 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 		return false;
 	}
 
-	Image_FallbackIcon->SetBrushFromTexture(View.Item.ItemIcon.LoadSynchronous(), false);
+	if (!Preview.OpenDungeon(GetOwningPlayer(), View))
+	{
+		ClearExamination();
+		return false;
+	}
 	PresentationWorld = GetWorld();
 	bPresented = true;
-	const bool bRoomReady = View.HasMeshReference() && Preview.OpenDungeon(GetOwningPlayer(), View);
-	if (bRoomReady)
-	{
-		HideUnderlyingWidgets();
-		PreviewTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UGridItemExaminationWidget::TickPreview));
-	}
-	else if (View.HasMeshReference())
-	{
-		UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Native room unavailable; check camera and target tags."));
-	}
-	UpdatePreviewPresentation(bRoomReady);
+	HideUnderlyingWidgets();
+	PreviewTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UGridItemExaminationWidget::TickPreview));
 	return true;
 }
 
@@ -294,7 +292,6 @@ void UGridItemExaminationWidget::ClearExamination()
 		PreviewTicker.Reset();
 	}
 	PresentationWorld.Reset();
-	if (Image_FallbackIcon) Image_FallbackIcon->SetBrushResourceObject(nullptr);
 	SetShown(Image_FallbackIcon, false);
 	SetShown(Text_PreviewUnavailable, false);
 	SetShown(Border_LevelBadge, false);
@@ -367,16 +364,6 @@ bool UGridItemExaminationWidget::TickPreview(float)
 		return false;
 	}
 	return true;
-}
-
-void UGridItemExaminationWidget::UpdatePreviewPresentation(bool bRoomReady)
-{
-	SetShown(Image_FallbackIcon, !bRoomReady && Image_FallbackIcon->GetBrush().GetResourceObject() != nullptr);
-	SetShown(Text_PreviewUnavailable, !bRoomReady);
-	Button_Front->SetIsEnabled(bRoomReady);
-	Button_Profile->SetIsEnabled(bRoomReady);
-	Button_Back->SetIsEnabled(bRoomReady);
-	Button_Reset->SetIsEnabled(bRoomReady);
 }
 
 void UGridItemExaminationWidget::FrameFront()

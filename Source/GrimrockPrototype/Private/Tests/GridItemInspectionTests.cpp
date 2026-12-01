@@ -77,9 +77,23 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 	int32 Armaments = 0;
 	int32 ArmamentLevels = 0;
 	int32 NonArmaments = 0;
-	const auto VerifyExaminationMesh = [this](const FGridItemInspectionView& View)
+	// Approved unfinished art only; a broken non-null reference is never exempt.
+	const TSet<FName> DeferredArt = {
+		TEXT("EmptyVial"), TEXT("GoblinKnife"), TEXT("Item_Antidote"), TEXT("Item_Bomb_Fire"), TEXT("Item_Bomb_Toxic"),
+		TEXT("Item_DefensiveElixir_Fire"), TEXT("Item_DefensiveElixir_Ice"), TEXT("Item_DefensiveElixir_Lightning"),
+		TEXT("Item_DefensiveElixir_Poison"), TEXT("Item_Flask_Acid"), TEXT("Item_Flask_CorrosiveCloud"),
+		TEXT("Item_Panacea"), TEXT("Item_RatMeat"), TEXT("Item_RatTooth")
+	};
+	int32 DeferredMeshes = 0;
+	const auto VerifyExaminationMesh = [this, &DeferredArt, &DeferredMeshes](const FGridItemInspectionView& View)
 	{
 		const FString Label = FString::Printf(TEXT("%s N%d"), *View.Item.ItemId.ToString(), View.Item.ItemLevel);
+		if (!View.HasLevel() && View.Item.ItemLevel == 0 && View.Item.WorldMesh.IsNull() && DeferredArt.Contains(View.Item.ItemId))
+		{
+			++DeferredMeshes;
+			AddInfo(Label + TEXT(" examination art deferred"));
+			return;
+		}
 		UStaticMesh* Mesh = View.Item.WorldMesh.LoadSynchronous();
 		if (TestNotNull(*(Label + TEXT(" examination world mesh loads")), Mesh))
 		{
@@ -133,6 +147,7 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 	TestEqual(TEXT("Twenty-two materialized ARM"), Armaments, 22);
 	TestEqual(TEXT("440 exact ARM resolutions"), ArmamentLevels, 440);
 	TestEqual(TEXT("26 non-ARM definitions"), NonArmaments, 26);
+	AddInfo(FString::Printf(TEXT("Approved missing examination meshes: %d"), DeferredMeshes));
 
 	FGridItemInspectionView Unknown;
 	TestFalse(TEXT("Unknown identity is refused"), FGridItemInspectionReadModel::ResolveDefault(Fixture.Registry.Get(), TEXT("Inspection_Unknown"), Unknown));

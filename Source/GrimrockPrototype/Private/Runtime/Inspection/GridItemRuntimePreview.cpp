@@ -8,6 +8,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Runtime/Inspection/GridItemPreviewActor.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogGridItemRuntimePreview, Log, All);
+
 FGridItemRuntimePreview::FGridItemRuntimePreview() = default;
 
 FGridItemRuntimePreview::~FGridItemRuntimePreview()
@@ -18,19 +20,26 @@ FGridItemRuntimePreview::~FGridItemRuntimePreview()
 bool FGridItemRuntimePreview::OpenDungeon(APlayerController* Controller, const FGridItemInspectionView& View)
 {
 	Close();
+	const auto Refuse = [&View](const TCHAR* Reason)
+	{
+		UE_LOG(LogGridItemRuntimePreview, Warning, TEXT("[ItemExamination] Open refused: %s Item=%s Level=%d Mesh=%s"),
+			Reason, *View.Item.ItemId.ToString(), View.Item.ItemLevel, *View.Item.WorldMesh.ToSoftObjectPath().ToString());
+		return false;
+	};
 	UWorld* World = IsValid(Controller) ? Controller->GetWorld() : nullptr;
 	if (!World || !Controller->IsLocalController() || !IsValid(Controller->GetViewTarget()) ||
-		(World->WorldType != EWorldType::Game && World->WorldType != EWorldType::PIE) || !View.HasMeshReference())
+		(World->WorldType != EWorldType::Game && World->WorldType != EWorldType::PIE))
 	{
-		return false;
+		return Refuse(TEXT("invalid local player or world"));
 	}
+	if (!View.HasMeshReference()) return Refuse(TEXT("no authored WorldMesh"));
 
 	ACameraActor* RoomCamera = nullptr;
 	for (TActorIterator<ACameraActor> It(World); It; ++It)
 	{
 		if (It->ActorHasTag(TEXT("InspectionStudioCamera")))
 		{
-			if (RoomCamera) return false;
+			if (RoomCamera) return Refuse(TEXT("duplicate InspectionStudioCamera"));
 			RoomCamera = *It;
 		}
 	}
@@ -39,25 +48,30 @@ bool FGridItemRuntimePreview::OpenDungeon(APlayerController* Controller, const F
 	{
 		if (It->ActorHasTag(TEXT("InspectionStudioTarget")))
 		{
-			if (Target) return false;
+			if (Target) return Refuse(TEXT("duplicate InspectionStudioTarget"));
 			Target = *It;
 		}
 	}
-	if (!RoomCamera || !Target || RoomCamera == Controller->GetViewTarget() ||
+	if (!RoomCamera || !Target) return Refuse(TEXT("missing InspectionStudioCamera or InspectionStudioTarget"));
+	if (RoomCamera == Controller->GetViewTarget() ||
 		RoomCamera->GetLevel() != Target->GetLevel() ||
 		FVector::DotProduct(Target->GetActorLocation() - RoomCamera->GetActorLocation(), RoomCamera->GetActorForwardVector()) <= 0.0)
 	{
-		return false;
+		return Refuse(TEXT("invalid camera or target placement"));
 	}
 
 	FActorSpawnParameters Params;
 	Params.ObjectFlags = RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Actor = World->SpawnActor<AGridItemPreviewActor>(Target->GetActorLocation(), Target->GetActorRotation(), Params);
-	if (!Actor.IsValid() || Actor->ApplyPreviewInternal(View, true) != EGridItemPreviewResult::Ready)
+	if (!Actor.IsValid()) return Refuse(TEXT("preview actor spawn failed"));
+	const EGridItemPreviewResult Result = Actor->ApplyPreviewInternal(View, true);
+	if (Result != EGridItemPreviewResult::Ready)
 	{
 		Close();
-		return false;
+		if (Result == EGridItemPreviewResult::MissingMesh) return Refuse(TEXT("WorldMesh load failed"));
+		if (Result == EGridItemPreviewResult::MissingOrnament) return Refuse(TEXT("OrnamentMesh load failed"));
+		return Refuse(TEXT("invalid preview selection or host"));
 	}
 	// Target marks the visual centre, not the mesh's authored handle pivot.
 	const FBoxSphereBounds Bounds = Actor->GetPresentationBounds();

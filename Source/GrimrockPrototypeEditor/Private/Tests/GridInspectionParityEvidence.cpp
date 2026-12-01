@@ -10,7 +10,6 @@
 #include "Engine/TargetPoint.h"
 #include "GameFramework/PlayerController.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
-#include "Components/Image.h"
 #include "Components/Button.h"
 #include "Editor.h"
 #include "Engine/Engine.h"
@@ -208,7 +207,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					Party->PartyInventoryComponent->HasCompletedInitialCharacterCreation())) return true;
 
 				const TCHAR* Items[] = { TEXT("Weapon_LongSword_01"), TEXT("Weapon_HolyAegis_01"), TEXT("Weapon_ArcaneOrb_01"),
-					TEXT("Item_Torch"), TEXT("Item_Potion_Healing_01") };
+					TEXT("Item_Torch"), TEXT("Item_Potion_Healing_01"), TEXT("EmptyVial") };
 				for (int32 Index = 0; Index < UE_ARRAY_COUNT(Items); ++Index)
 				{
 					FGridItemInstance Item;
@@ -226,7 +225,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					return true;
 				}
 				// Verify the actual published anchors, then temporarily remove the
-				// camera tag in PIE only to exercise the icon fallback.
+				// camera tag in PIE only to exercise safe refusal.
 				for (TActorIterator<ACameraActor> It(World); It; ++It)
 				{
 					if (!It->ActorHasTag(TEXT("InspectionStudioCamera"))) continue;
@@ -266,14 +265,11 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 						Party->ItemExaminationWidgetClass = ExaminationClass;
 						TestFalse(TEXT("Missing examination class is not a successful action"), bOpenedWithoutClass);
 						TestFalse(TEXT("Missing examination class leaves no open examination"), Inventory->IsItemExaminationOpen());
-						if (TestTrue(TEXT("Inventory Examine opens in PIE"),
-							Inventory->ExecuteInventoryContextAction(EGridItemActionType::Examine, EGridInventoryUiSlotType::Inventory, Slot) &&
-							Inventory->IsItemExaminationOpen()))
-						{
-							Phase = 2;
-							return false;
-						}
-						return true;
+						InventoryVisibility = Inventory->GetVisibility();
+						TestFalse(TEXT("Missing room refuses Examine"),
+							Inventory->ExecuteInventoryContextAction(EGridItemActionType::Examine, EGridInventoryUiSlotType::Inventory, Slot));
+						Phase = 2;
+						return false;
 					}
 				}
 				AddError(TEXT("No lit torch in the isolated bag"));
@@ -283,17 +279,41 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			{
 				TArray<UUserWidget*> Widgets;
 				UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
-				UImage* Icon = Widgets.IsEmpty() ? nullptr : Cast<UImage>(Widgets[0]->GetWidgetFromName(TEXT("Image_FallbackIcon")));
-				TestTrue(TEXT("Missing room uses only the icon"), Icon && Icon->IsVisible() && Icon->GetBrush().GetResourceObject());
+				TestTrue(TEXT("Missing room leaves no examination widget"), Widgets.IsEmpty());
+				TestFalse(TEXT("Missing room leaves no open examination"), Inventory->IsItemExaminationOpen());
 				TestTrue(TEXT("Missing room preserves camera"), PC->GetViewTarget() == OriginalView.Get());
-				Inventory->CloseItemExamination();
-				TestFalse(TEXT("Close Examine via inventory"), Inventory->IsItemExaminationOpen());
+				TestTrue(TEXT("Missing room preserves inventory"), Inventory->GetVisibility() == InventoryVisibility);
 				Phase = 3;
 				return false;
 			}
 			if (Phase == 3)
 			{
 				RoomCamera->Tags.AddUnique(TEXT("InspectionStudioCamera"));
+				const UGridItemSubsystem* Registry = World->GetGameInstance()->GetSubsystem<UGridItemSubsystem>();
+				FGridItemInspectionView Vial;
+				if (TestTrue(TEXT("Resolve the vial fixture"), FGridItemInspectionReadModel::ResolveDefault(Registry, TEXT("EmptyVial"), Vial)) &&
+					!Vial.HasMeshReference())
+				{
+					bool bFound = false;
+					for (int32 Slot = 0; Slot < 100; ++Slot)
+					{
+						FGridFacingTargetContext Target;
+						TArray<FGridItemContextAction> Actions;
+						if (!Inventory->BuildContextActionsForSlot(EGridInventoryUiSlotType::Inventory, Slot, Target, Actions) ||
+							Inventory->LastContextItem.ItemDefinitionId != TEXT("EmptyVial")) continue;
+						bFound = true;
+						TestFalse(TEXT("Missing mesh refuses Examine"), Inventory->ExecuteInventoryContextAction(
+							EGridItemActionType::Examine, EGridInventoryUiSlotType::Inventory, Slot));
+						break;
+					}
+					TestTrue(TEXT("Vial in isolated inventory"), bFound);
+					TestFalse(TEXT("Missing mesh leaves no open examination"), Inventory->IsItemExaminationOpen());
+					TestTrue(TEXT("Missing mesh preserves camera"), PC->GetViewTarget() == OriginalView.Get());
+					TestTrue(TEXT("Missing mesh preserves inventory"), Inventory->GetVisibility() == InventoryVisibility);
+					TArray<UUserWidget*> Widgets;
+					UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
+					TestTrue(TEXT("Missing mesh leaves no examination widget"), Widgets.IsEmpty());
+				}
 				Phase = 4;
 				return false;
 			}

@@ -58,6 +58,7 @@ protected:
 	/** Optional transparent Designer surface for mouse navigation in the native viewport. */
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UWidget> Preview_InputArea;
+	/** Hide the retired Designer elements until the native WBP is cleaned. */
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UImage> Image_FallbackIcon;
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
@@ -108,7 +109,6 @@ private:
 
 	bool HasDesignerContract() const;
 	bool TickPreview(float DeltaSeconds);
-	void UpdatePreviewPresentation(bool bRoomReady);
 	bool IsOverPreview(const FVector2D& ScreenPosition) const;
 	void HideUnderlyingWidgets();
 	void RestoreUnderlyingWidgets();
