@@ -171,6 +171,9 @@ int32 UUILocalizationEnglishSmokeCommandlet::Main(const FString& Params)
 	// ARMEMENT-INSPECTION02.5B.9A: exercise compiled resources, not just the PO.
 	CheckText(TEXT("fr"), TEXT("Item.Examination.Title"), TEXT("Examiner"));
 	CheckText(TEXT("en"), TEXT("Item.Examination.Title"), TEXT("Examine"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Action.RemoveStatus"), TEXT("Removes up to {Count} status effect(s) from: {Names}"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Action.ScalePerRank"), TEXT("{Base} + {Scale} x {Skill} rank"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Action.SurfaceInteraction"), TEXT("Triggers a compatible reaction with the existing surface"));
 	CheckText(TEXT("en"), TEXT("Talent.Detail.Target"), TEXT("Target:"));
 	CheckText(TEXT("en"), TEXT("Talent.Detail.ItemCost"), TEXT("Items consumed:"));
 	CheckText(TEXT("en"), TEXT("Talent.Detail.CooldownRounds"), TEXT("Cooldown:"));

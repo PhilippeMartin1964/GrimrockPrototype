@@ -465,6 +465,16 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		TestTrue(TEXT("Dedicated action displays canonical healing"), Text.Effects.ToString().Contains(TEXT("+20")));
 		TestTrue(TEXT("Potion does not invent a line of sight condition"), Text.Conditions.IsEmpty());
 	}
+	// Deferred visual assets still have complete canonical mechanics.
+	if (TestTrue(TEXT("Fire elixir data resolves without a mesh"), FGridItemExaminationData::Build(
+		Fixture.Registry.Get(), MakePhysicalItem(TEXT("Item_DefensiveElixir_Fire"), 0), Data)) &&
+		TestEqual(TEXT("Fire elixir action"), Data.Actions.Num(), 1))
+	{
+		const FGridCombatActionDefinition& Action = Data.Actions[0];
+		const FGridItemExaminationActionText Text = FGridItemExaminationActionText::Build(Action);
+		TestFalse(TEXT("Applied status text includes duration"), Text.Effects.IsEmpty());
+		TestTrue(TEXT("Applied status uses authored duration formatting"), Text.Effects.ToString().Contains(TEXT(" | ")));
+	}
 	TestTrue(TEXT("Stone resolves"), FGridItemExaminationData::Build(Fixture.Registry.Get(), MakePhysicalItem(TEXT("Stone"), 0), Data));
 	TestTrue(TEXT("Stone has no stale actions"), Data.Actions.IsEmpty());
 	TestFalse(TEXT("Non-arm has no level badge"), Data.View.HasLevel());

@@ -3,6 +3,10 @@
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
+#include "RPG/RPGAuthoringIdentityResolver.h"
+#include "RPG/RPGClassAsset.h"
+#include "UI/RPGTalentPresentationAsset.h"
+#include "RPG/StatusEffects/GridStatusEffectPresentation.h"
 #include "RPG/StatusEffects/GridStatusEffectDefinitionAsset.h"
 #include "RPG/StatusEffects/GridStatusEffectPersistence.h"
 #include "UI/GridQuickItemSurfaceTooltipText.h"
@@ -39,6 +43,56 @@ namespace
 	FText JoinLines(const TArray<FText>& Lines)
 	{
 		return FText::Join(FText::FromString(TEXT("\n")), Lines);
+	}
+
+	// Use the same status duration formatter as the live status presentation.
+	FText StatusApplicationText(const FGridCombatStatusApplicationProfile& Profile,
+		const UGridStatusEffectDefinitionAsset& Status)
+	{
+		const int32 Duration = Profile.DurationOverride == INDEX_NONE
+			? Status.DefaultDuration : Profile.DurationOverride;
+		const FText DurationText = FGridStatusEffectPresentationBuilder::FormatDuration(Status.DurationUnit, Duration);
+		if (Profile.InitialStackCount > 1)
+		{
+			return FText::FormatNamed(FUILocalizationText::Get(TEXT("Status.Label.StackedTimed")),
+				TEXT("Name"), Status.DisplayName, TEXT("Stacks"), Profile.InitialStackCount,
+				TEXT("Duration"), DurationText);
+		}
+		return FText::FormatNamed(FUILocalizationText::Get(TEXT("Status.Label.Timed")),
+			TEXT("Name"), Status.DisplayName, TEXT("Duration"), DurationText);
+	}
+
+	FText RequirementName(FName Id, const URPGTalentPresentationAsset& Catalog)
+	{
+		// The class and talent presentation assets own their names. Do not
+		// display an internal requirement token or guess a character's class.
+		for (const FRPGClassPresentationDefinition& Entry : Catalog.Classes)
+		{
+			for (const FRPGTalentBranchPresentationDefinition& Branch : Entry.Branches)
+			{
+				if (const FRPGTalentNodePresentationDefinition* Node = Branch.FindNodeOverride(Id))
+				{
+					if (!Node->DisplayName.IsEmpty()) return Node->DisplayName;
+				}
+			}
+			const URPGClassAsset* Class = FRPGAuthoringIdentityResolver::ResolveClassById(Entry.ClassId);
+			if (!IsValid(Class)) continue;
+			for (const FRPGClassProgressionChoiceDefinition& Choice : Class->ProgressionChoices)
+			{
+				if (Choice.ChoiceId == Id && !Choice.DisplayName.IsEmpty()) return Choice.DisplayName;
+			}
+			const FRPGClassProgressionChoiceDefinition* Match = nullptr;
+			for (const FRPGClassProgressionChoiceDefinition& Choice : Class->ProgressionChoices)
+			{
+				if (Choice.TalentNodeId != Id && !Choice.GrantedRequirementIds.Contains(Id)) continue;
+				// Grouped variants require their own conceptual presentation,
+				// not an arbitrary first variant.
+				if (Match) { Match = nullptr; break; }
+				Match = &Choice;
+			}
+			if (Match && !Match->DisplayName.IsEmpty()) return Match->DisplayName;
+		}
+		return FText::GetEmpty();
 	}
 
 	void SetText(UTextBlock* Widget, const FText& Value)
@@ -81,6 +135,33 @@ FGridItemExaminationActionText FGridItemExaminationActionText::Build(const FGrid
 		AddLine(Conditions, TEXT("Talent.Detail.LineOfSight"), FUILocalizationText::Get(TEXT("Talent.Value.Required")));
 	}
 
+	if (!Action.Requirements.IsEmpty())
+	{
+		if (const URPGTalentPresentationAsset* Catalog = URPGTalentPresentationAsset::ResolveCanonical())
+		{
+			for (const FName Requirement : Action.Requirements)
+			{
+				AddLine(Conditions, TEXT("Talent.Detail.Prerequisite"), RequirementName(Requirement, *Catalog));
+			}
+		}
+	}
+	for (const FName RequiredStatus : Action.TargetFilter.RequiredStatusEffectIds)
+	{
+		// A source-specific requirement needs a more precise label; retain
+		// the authored description until that vocabulary is materialized.
+		if (Action.TargetFilter.bRequiredStatusesFromSource) break;
+		const UGridStatusEffectDefinitionAsset* Status =
+			FGridStatusEffectPersistence::ResolveDefinitionByEffectId(RequiredStatus);
+		if (IsValid(Status))
+		{
+			AddLine(Conditions, TEXT("Talent.Context.TargetStatus"), Status->DisplayName);
+		}
+	}
+	if (Action.bAffectsAlliesInArea)
+	{
+		AddLine(Conditions, TEXT("Talent.Detail.Area"), FUILocalizationText::Get(TEXT("Talent.Value.AreaCanAffectAllies")));
+	}
+
 	if (Action.ResolutionProfile == EGridCombatActionResolutionProfile::Attack &&
 		Action.OffensiveProfile.IsValid())
 	{
@@ -118,13 +199,13 @@ FGridItemExaminationActionText FGridItemExaminationActionText::Build(const FGrid
 			Label = TEXT("Talent.Detail.Status.MagicalArmorDepleted");
 		else if (Profile.Trigger == EGridCombatStatusApplicationTrigger::AfterSuccessfulHit)
 			Label = TEXT("Talent.Detail.Status.AfterSuccessfulHit");
-		AddLine(Effects, Label, Status->DisplayName);
+		AddLine(Effects, Label, StatusApplicationText(Profile, *Status));
 	}
 	const FText Surface = FGridQuickItemSurfaceTooltipText::Build(Action);
 	if (!Surface.IsEmpty()) Effects.Add(Surface);
-	// Complex payloads and requirement identities remain in the canonical action.
-	// The authored description is always presented; never invent human-readable
-	// names for unknown requirements or flatten conditional effects into guarantees.
+	// Remaining removal, scaling and surface vocabulary is staged in UI.csv.
+	// Do not read new keys until the native String Table is materialized.
+	// The authored description remains visible for unsupported details.
 	Out.Usage = JoinLines(Usage);
 	Out.Effects = JoinLines(Effects);
 	Out.Conditions = JoinLines(Conditions);
