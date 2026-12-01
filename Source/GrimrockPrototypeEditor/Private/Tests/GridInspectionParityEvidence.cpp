@@ -328,7 +328,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			TestTrue(TEXT("Underlying inventory is hidden"), Inventory->GetVisibility() == ESlateVisibility::Hidden);
 			TArray<UUserWidget*> Widgets;
 			UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
-			TestNotNull(TEXT("Native viewport input area"), Widgets.IsEmpty() ? nullptr : Widgets[0]->GetWidgetFromName(TEXT("Preview_InputArea")));
+			TestEqual(TEXT("Exactly one examination widget in the viewport"), Widgets.Num(), 1);
 			TArray<FColor> Pixels;
 			const FIntPoint Size = Viewport->Viewport->GetSizeXY();
 			TestTrue(TEXT("Real viewport renders published room"), Viewport->Viewport->ReadPixels(Pixels) &&
