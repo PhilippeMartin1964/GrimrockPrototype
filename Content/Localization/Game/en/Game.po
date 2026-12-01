@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Game\n"
-"POT-Creation-Date: 2026-12-01 09:46\n"
-"PO-Revision-Date: 2026-12-01 09:46\n"
+"POT-Creation-Date: 2026-12-01 11:04\n"
+"PO-Revision-Date: 2026-12-01 11:04\n"
 "Language-Team: \n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -7947,6 +7947,126 @@ msgctxt "ST_UI,Inventory.Tooltip.Weapon.Title"
 msgid "CARACTÉRISTIQUES DE L'ARME"
 msgstr ""
 
+#. Key:	Item.Examination.Action.ArmorDamage
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.ArmorDamage"
+msgid "Dégâts à l'armure {Armor} : {Amount} (sans transfert aux PV)"
+msgstr "Damage to {Armor} armor: {Amount} (no health spill)"
+
+#. Key:	Item.Examination.Action.DamagePerRank
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.DamagePerRank"
+msgid "+{Scale} dégâts par rang de {Skill}"
+msgstr "+{Scale} damage per {Skill} rank"
+
+#. Key:	Item.Examination.Action.RemoveDebuffs
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.RemoveDebuffs"
+msgid "Retire jusqu'à {Count} effet(s) négatif(s)"
+msgstr "Removes up to {Count} negative effect(s)"
+
+#. Key:	Item.Examination.Action.RemoveStatus
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.RemoveStatus"
+msgid "Retire jusqu'à {Count} statut(s) parmi : {Names}"
+msgstr "Removes up to {Count} status effect(s) from: {Names}"
+
+#. Key:	Item.Examination.Action.RequirementUnknown
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.RequirementUnknown"
+msgid "Prérequis supplémentaire défini par l'action"
+msgstr "Additional action-specific requirement"
+
+#. Key:	Item.Examination.Action.ScalePerRank
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.ScalePerRank"
+msgid "{Base} + {Scale} × rang de {Skill}"
+msgstr "{Base} + {Scale} x {Skill} rank"
+
+#. Key:	Item.Examination.Action.Surface
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface"
+msgid "Surface : {Surface}"
+msgstr "Surface: {Surface}"
+
+#. Key:	Item.Examination.Action.Surface.Fire
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.Fire"
+msgid "Feu"
+msgstr "Fire"
+
+#. Key:	Item.Examination.Action.Surface.Ice
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.Ice"
+msgid "Glace"
+msgstr "Ice"
+
+#. Key:	Item.Examination.Action.Surface.Oil
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.Oil"
+msgid "Huile"
+msgstr "Oil"
+
+#. Key:	Item.Examination.Action.Surface.Poison
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.Poison"
+msgid "Poison"
+msgstr "Poison"
+
+#. Key:	Item.Examination.Action.Surface.PoisonCloud
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.PoisonCloud"
+msgid "Nuage de poison"
+msgstr "Poison cloud"
+
+#. Key:	Item.Examination.Action.SurfaceInteraction
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.SurfaceInteraction"
+msgid "Déclenche une réaction compatible avec la surface présente"
+msgstr "Triggers a compatible reaction with the existing surface"
+
+#. Key:	Item.Examination.Action.SurfacePeriodicDamage
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.SurfacePeriodicDamage"
+msgid "{Amount} dégâts de type {DamageType} par manche"
+msgstr "{Amount} {DamageType} damage per round"
+
+#. Key:	Item.Examination.Action.SurfaceTraversal
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.SurfaceTraversal"
+msgid "Coût de déplacement supplémentaire : {Amount}"
+msgstr "Additional movement cost: {Amount}"
+
 #. Key:	Item.Examination.Actions
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
 #. InfoMetaData:	"Comment" : "Libellé statique du Designer examen objet"
@@ -8681,7 +8801,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Status.Duration.Permanent"
 msgid "Permanent"
-msgstr ""
+msgstr "Permanent"
 
 #. Key:	Status.Duration.Rounds
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -8713,7 +8833,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Status.Label.StackedTimed"
 msgid "{Name} x{Stacks} | {Duration}"
-msgstr ""
+msgstr "{Name} x{Stacks} | {Duration}"
 
 #. Key:	Status.Label.Timed
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -8721,7 +8841,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Status.Label.Timed"
 msgid "{Name} | {Duration}"
-msgstr ""
+msgstr "{Name} | {Duration}"
 
 #. Key:	Status.Tooltip.Duration
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -8977,7 +9097,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Context.TargetStatus"
 msgid "Statut requis sur la cible :"
-msgstr ""
+msgstr "Required target status:"
 
 #. Key:	Talent.Context.Weapon.Bludgeoning
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9025,7 +9145,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.Area"
 msgid "Zone :"
-msgstr ""
+msgstr "Area:"
 
 #. Key:	Talent.Detail.AreaRadiusCells
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -9089,7 +9209,7 @@ msgstr "Mana:"
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Detail.Prerequisite"
 msgid "Prérequis :"
-msgstr ""
+msgstr "Prerequisite:"
 
 #. Key:	Talent.Detail.Range
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10113,7 +10233,7 @@ msgstr ""
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Talent.Value.AreaCanAffectAllies"
 msgid "Peut également affecter les alliés"
-msgstr ""
+msgstr "May also affect allies"
 
 #. Key:	Talent.Value.Required
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI

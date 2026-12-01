@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Game\n"
-"POT-Creation-Date: 2026-12-01 09:46\n"
-"PO-Revision-Date: 2026-12-01 09:46\n"
+"POT-Creation-Date: 2026-12-01 11:04\n"
+"PO-Revision-Date: 2026-12-01 11:04\n"
 "Language-Team: \n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
@@ -7946,6 +7946,126 @@ msgstr "Attribut"
 msgctxt "ST_UI,Inventory.Tooltip.Weapon.Title"
 msgid "CARACTÉRISTIQUES DE L'ARME"
 msgstr "CARACTÉRISTIQUES DE L'ARME"
+
+#. Key:	Item.Examination.Action.ArmorDamage
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.ArmorDamage"
+msgid "Dégâts à l'armure {Armor} : {Amount} (sans transfert aux PV)"
+msgstr "Dégâts à l'armure {Armor} : {Amount} (sans transfert aux PV)"
+
+#. Key:	Item.Examination.Action.DamagePerRank
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.DamagePerRank"
+msgid "+{Scale} dégâts par rang de {Skill}"
+msgstr "+{Scale} dégâts par rang de {Skill}"
+
+#. Key:	Item.Examination.Action.RemoveDebuffs
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.RemoveDebuffs"
+msgid "Retire jusqu'à {Count} effet(s) négatif(s)"
+msgstr "Retire jusqu'à {Count} effet(s) négatif(s)"
+
+#. Key:	Item.Examination.Action.RemoveStatus
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.RemoveStatus"
+msgid "Retire jusqu'à {Count} statut(s) parmi : {Names}"
+msgstr "Retire jusqu'à {Count} statut(s) parmi : {Names}"
+
+#. Key:	Item.Examination.Action.RequirementUnknown
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.RequirementUnknown"
+msgid "Prérequis supplémentaire défini par l'action"
+msgstr "Prérequis supplémentaire défini par l'action"
+
+#. Key:	Item.Examination.Action.ScalePerRank
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.ScalePerRank"
+msgid "{Base} + {Scale} × rang de {Skill}"
+msgstr "{Base} + {Scale} × rang de {Skill}"
+
+#. Key:	Item.Examination.Action.Surface
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface"
+msgid "Surface : {Surface}"
+msgstr "Surface : {Surface}"
+
+#. Key:	Item.Examination.Action.Surface.Fire
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.Fire"
+msgid "Feu"
+msgstr "Feu"
+
+#. Key:	Item.Examination.Action.Surface.Ice
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.Ice"
+msgid "Glace"
+msgstr "Glace"
+
+#. Key:	Item.Examination.Action.Surface.Oil
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.Oil"
+msgid "Huile"
+msgstr "Huile"
+
+#. Key:	Item.Examination.Action.Surface.Poison
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.Poison"
+msgid "Poison"
+msgstr "Poison"
+
+#. Key:	Item.Examination.Action.Surface.PoisonCloud
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.Surface.PoisonCloud"
+msgid "Nuage de poison"
+msgstr "Nuage de poison"
+
+#. Key:	Item.Examination.Action.SurfaceInteraction
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.SurfaceInteraction"
+msgid "Déclenche une réaction compatible avec la surface présente"
+msgstr "Déclenche une réaction compatible avec la surface présente"
+
+#. Key:	Item.Examination.Action.SurfacePeriodicDamage
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.SurfacePeriodicDamage"
+msgid "{Amount} dégâts de type {DamageType} par manche"
+msgstr "{Amount} dégâts de type {DamageType} par manche"
+
+#. Key:	Item.Examination.Action.SurfaceTraversal
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Examen objet : mécanique canonique de l'action"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Item.Examination.Action.SurfaceTraversal"
+msgid "Coût de déplacement supplémentaire : {Amount}"
+msgstr "Coût de déplacement supplémentaire : {Amount}"
 
 #. Key:	Item.Examination.Actions
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
