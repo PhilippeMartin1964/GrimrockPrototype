@@ -1,5 +1,6 @@
 #include "UI/GridItemExaminationWidget.h"
 #include "UI/GridItemExaminationActionWidget.h"
+#include "UI/GridItemExaminationStatWidget.h"
 
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
@@ -165,7 +166,8 @@ bool UGridItemExaminationWidget::HasDesignerContract() const
 	Require(Button_Profile != nullptr, TEXT("Button_Profile"));
 	Require(Button_Back != nullptr, TEXT("Button_Back"));
 	Require(Button_Reset != nullptr, TEXT("Button_Reset"));
-	Require(StatRowWidgetClass.Get() != nullptr, TEXT("StatRowWidgetClass (Class Defaults)"));
+	Require(ExaminationStatRowWidgetClass.Get() != nullptr || StatRowWidgetClass.Get() != nullptr,
+		TEXT("ExaminationStatRowWidgetClass (Class Defaults)"));
 	Require(ActionRowWidgetClass.Get() != nullptr, TEXT("ActionRowWidgetClass (Class Defaults)"));
 	if (!Missing.IsEmpty())
 	{
@@ -226,24 +228,34 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	SetValue(Text_Description, View.Item.Description);
 	SetValue(Text_Weight, FText::AsNumber(View.Item.WeightKg));
 	SetValue(Text_Quantity, FText::AsNumber(View.Quantity));
-	const auto PresentRow = [this](UVerticalBox* Container, const FGridWeaponTooltipFact& Fact)
-	{
-		UGridItemTooltipWeaponLineWidget* Row = CreateWidget<UGridItemTooltipWeaponLineWidget>(this, StatRowWidgetClass);
-		if (!Row || !Row->PresentFact(Fact))
-		{
-			UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Row failed Class=%s Fact=%s; check Text_Label and Text_Value"),
-				*GetNameSafe(StatRowWidgetClass.Get()), *Fact.StatId.ToString());
-			return false;
-		}
-		Container->AddChildToVerticalBox(Row);
-		return true;
-	};
 	for (const FGridWeaponTooltipFact& Fact : Data.Facts)
 	{
-		if (!PresentRow(VerticalBox_Stats, Fact))
+		if (ExaminationStatRowWidgetClass)
 		{
-			ClearExamination();
-			return false;
+			UGridItemExaminationStatWidget* Row =
+				CreateWidget<UGridItemExaminationStatWidget>(this, ExaminationStatRowWidgetClass);
+			if (!Row || !Row->PresentFact(Fact))
+			{
+				UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Stat=%s"),
+					*GetNameSafe(ExaminationStatRowWidgetClass.Get()), *Fact.StatId.ToString());
+				ClearExamination();
+				return false;
+			}
+			VerticalBox_Stats->AddChildToVerticalBox(Row);
+		}
+		else
+		{
+			// Temporary native authoring adapter: remove once the new WBP is published.
+			UGridItemTooltipWeaponLineWidget* Row =
+				CreateWidget<UGridItemTooltipWeaponLineWidget>(this, StatRowWidgetClass);
+			if (!Row || !Row->PresentFact(Fact))
+			{
+				UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Stat row failed Class=%s Stat=%s"),
+					*GetNameSafe(StatRowWidgetClass.Get()), *Fact.StatId.ToString());
+				ClearExamination();
+				return false;
+			}
+			VerticalBox_Stats->AddChildToVerticalBox(Row);
 		}
 	}
 	SetShown(Section_Stats, !Data.Facts.IsEmpty());

@@ -13,6 +13,7 @@ class UTextBlock;
 class UVerticalBox;
 class UWidget;
 class UGridItemTooltipWeaponLineWidget;
+class UGridItemExaminationStatWidget;
 class UGridItemExaminationActionWidget;
 class UGridItemSubsystem;
 
@@ -56,6 +57,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
 	TSubclassOf<UGridItemTooltipWeaponLineWidget> StatRowWidgetClass;
+
+	/** Native authoring transition: assign WBP_ItemExaminationStat in Class Defaults. */
+	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")
+	TSubclassOf<UGridItemExaminationStatWidget> ExaminationStatRowWidgetClass;
 
 	/** Required Designer-authored action row, independent of stat/tooltip presentation. */
 	UPROPERTY(EditDefaultsOnly, Category="Inspection|Designer")

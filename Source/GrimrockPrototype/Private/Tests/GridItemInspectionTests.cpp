@@ -17,6 +17,9 @@
 #include "Runtime/Inspection/GridItemPreviewActor.h"
 #include "UI/GridItemExaminationWidget.h"
 #include "UI/GridItemExaminationActionWidget.h"
+#include "UI/GridItemExaminationStatWidget.h"
+#include "UI/GridItemTooltipWeaponLineWidget.h"
+#include "../UI/GridStatIconLookup.h"
 #include "UI/GridInventoryWidget.h"
 #include "Tests/GridCanonicalRegistryFixture.h"
 
@@ -483,6 +486,27 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 	TestFalse(TEXT("Invalid read clears prior view"), Data.View.IsValid());
 	TestTrue(TEXT("Invalid read clears facts"), Data.Facts.IsEmpty());
 	TestTrue(TEXT("Invalid read clears actions"), Data.Actions.IsEmpty());
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridItemExaminationStatRowContractTest, "Grimrock.UI.Items.Inspection.StatRowContract",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridItemExaminationStatRowContractTest::RunTest(const FString&)
+{
+	TestFalse(TEXT("Dedicated stat row has no tooltip widget inheritance"),
+		UGridItemExaminationStatWidget::StaticClass()->IsChildOf(UGridItemTooltipWeaponLineWidget::StaticClass()));
+	TStrongObjectPtr<UTexture2D> Armor(NewObject<UTexture2D>());
+	TStrongObjectPtr<UTexture2D> Exact(NewObject<UTexture2D>());
+	TMap<FName, TObjectPtr<UTexture2D>> Icons;
+	Icons.Add(TEXT("Armor"), Armor.Get());
+	TestTrue(TEXT("Existing physical armor icon also applies to remaining armor"),
+		GridStatIconLookup::Find(Icons, TEXT("WeaponPhysicalArmorRemaining")) == Armor.Get());
+	Icons.Add(TEXT("WeaponPhysicalArmorRemaining"), Exact.Get());
+	TestTrue(TEXT("Explicit icon wins over shared armor alias"),
+		GridStatIconLookup::Find(Icons, TEXT("WeaponPhysicalArmorRemaining")) == Exact.Get());
+	TestNull(TEXT("No fabricated icon for an unmapped characteristic"),
+		GridStatIconLookup::Find(Icons, TEXT("Strength")));
 	return !HasAnyErrors();
 }
 

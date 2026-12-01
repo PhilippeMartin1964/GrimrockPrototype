@@ -4,6 +4,7 @@
 #include "Components/Image.h"
 #include "Components/SizeBox.h"
 #include "Engine/Texture2D.h"
+#include "GridStatIconLookup.h"
 
 namespace
 {
@@ -26,29 +27,13 @@ EGridItemTooltipDeltaState UGridItemTooltipWeaponLineWidget::VisibleDeltaState(
 
 FName UGridItemTooltipWeaponLineWidget::GetFallbackIconStatId(FName StatId)
 {
-    // The global preview reports effective remaining armor rather than the
-    // historical nominal Armor stat. Both use the same physical-armor icon.
-    if (StatId == TEXT("CurrentPhysicalArmor") ||
-        StatId == TEXT("WeaponPhysicalArmor") ||
-        StatId == TEXT("WeaponPhysicalArmorRemaining"))
-    {
-        return TEXT("Armor");
-    }
-    return NAME_None;
+    return GridStatIconLookup::GetFallbackIconStatId(StatId);
 }
 
 void UGridItemTooltipWeaponLineWidget::PresentIcon(FName StatId)
 {
-    const TObjectPtr<UTexture2D>* Texture = StatIconTextures.Find(StatId);
-    if (!Texture || !IsValid(Texture->Get()))
-    {
-        const FName FallbackId = GetFallbackIconStatId(StatId);
-        if (!FallbackId.IsNone())
-        {
-            Texture = StatIconTextures.Find(FallbackId);
-        }
-    }
-    const bool bHasIcon = Image_StatIcon && Texture && IsValid(Texture->Get());
+    UTexture2D* Texture = GridStatIconLookup::Find(StatIconTextures, StatId);
+    const bool bHasIcon = Image_StatIcon && Texture;
     // Keep the Designer-chosen icon footprint on every row, even when
     // no texture is assigned. Hidden preserves the Image's layout size;
     // Collapsed would remove it and shift the text. No fixed pixels in C++.
@@ -62,7 +47,7 @@ void UGridItemTooltipWeaponLineWidget::PresentIcon(FName StatId)
     }
     if (bHasIcon)
     {
-        Image_StatIcon->SetBrushFromTexture(Texture->Get(), false);
+        Image_StatIcon->SetBrushFromTexture(Texture, false);
         Image_StatIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
     }
     else
