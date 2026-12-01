@@ -9,7 +9,6 @@
 #include "GridItemExaminationWidget.generated.h"
 
 class UButton;
-class UImage;
 class UTextBlock;
 class UVerticalBox;
 class UWidget;
@@ -58,11 +57,6 @@ protected:
 	/** Optional transparent Designer surface for mouse navigation in the native viewport. */
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UWidget> Preview_InputArea;
-	/** Hide the retired Designer elements until the native WBP is cleaned. */
-	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
-	TObjectPtr<UImage> Image_FallbackIcon;
-	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
-	TObjectPtr<UTextBlock> Text_PreviewUnavailable;
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UTextBlock> Text_ItemName;
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")

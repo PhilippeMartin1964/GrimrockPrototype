@@ -90,12 +90,10 @@ $TranslationsByKey = [ordered]@{
 
     # ARMEMENT-INSPECTION02.5B.9A: examination labels and reused runtime facts.
     "Item.Examination.Title" = "Examine"
-    "Item.Examination.PreviewUnavailable" = "3D preview unavailable"
     "Item.Examination.View.Front" = "Front"
     "Item.Examination.View.Side" = "Side"
     "Item.Examination.View.Back" = "Back"
     "Item.Examination.View.Reset" = "Reset view"
-    "Item.Examination.ControlsHint" = ("Left drag: rotate {0} right or middle drag: pan {0} wheel: zoom" -f [char]0x00B7)
     "Item.Examination.Weight" = "Unit weight (kg)"
     "Item.Examination.Quantity" = "Quantity"
     "Item.Examination.Stats" = "Item attributes"

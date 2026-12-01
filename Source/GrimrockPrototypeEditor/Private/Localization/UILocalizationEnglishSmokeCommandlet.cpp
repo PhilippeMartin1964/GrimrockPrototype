@@ -171,8 +171,6 @@ int32 UUILocalizationEnglishSmokeCommandlet::Main(const FString& Params)
 	// ARMEMENT-INSPECTION02.5B.9A: exercise compiled resources, not just the PO.
 	CheckText(TEXT("fr"), TEXT("Item.Examination.Title"), TEXT("Examiner"));
 	CheckText(TEXT("en"), TEXT("Item.Examination.Title"), TEXT("Examine"));
-	CheckText(TEXT("fr"), TEXT("Item.Examination.PreviewUnavailable"), TEXT("Aperçu 3D indisponible"));
-	CheckText(TEXT("en"), TEXT("Item.Examination.PreviewUnavailable"), TEXT("3D preview unavailable"));
 	CheckText(TEXT("fr"), TEXT("Item.Examination.View.Front"), TEXT("Face"));
 	CheckText(TEXT("en"), TEXT("Item.Examination.View.Front"), TEXT("Front"));
 	CheckText(TEXT("fr"), TEXT("Item.Examination.View.Side"), TEXT("Profil"));
@@ -181,8 +179,6 @@ int32 UUILocalizationEnglishSmokeCommandlet::Main(const FString& Params)
 	CheckText(TEXT("en"), TEXT("Item.Examination.View.Back"), TEXT("Back"));
 	CheckText(TEXT("fr"), TEXT("Item.Examination.View.Reset"), TEXT("Recentrer"));
 	CheckText(TEXT("en"), TEXT("Item.Examination.View.Reset"), TEXT("Reset view"));
-	CheckText(TEXT("fr"), TEXT("Item.Examination.ControlsHint"), TEXT("Glisser gauche : tourner · glisser droit ou milieu : déplacer · molette : zoom"));
-	CheckText(TEXT("en"), TEXT("Item.Examination.ControlsHint"), TEXT("Left drag: rotate · right or middle drag: pan · wheel: zoom"));
 	CheckText(TEXT("fr"), TEXT("Item.Examination.Weight"), TEXT("Poids unitaire (kg)"));
 	CheckText(TEXT("en"), TEXT("Item.Examination.Weight"), TEXT("Unit weight (kg)"));
 	CheckText(TEXT("fr"), TEXT("Item.Examination.Quantity"), TEXT("Quantité"));

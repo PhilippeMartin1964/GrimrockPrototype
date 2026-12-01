@@ -349,6 +349,13 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 			TArray<UUserWidget*> Widgets;
 			UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UGridItemExaminationWidget::StaticClass(), true);
 			TestEqual(TEXT("Exactly one examination widget in the viewport"), Widgets.Num(), 1);
+			if (!Widgets.IsEmpty())
+			{
+				TestNull(TEXT("No retired Render Target image"), Widgets[0]->GetWidgetFromName(TEXT("Image_RenderTarget")));
+				TestNull(TEXT("No retired fallback icon"), Widgets[0]->GetWidgetFromName(TEXT("Image_FallbackIcon")));
+				TestNull(TEXT("No retired unavailable text"), Widgets[0]->GetWidgetFromName(TEXT("Text_PreviewUnavailable")));
+				TestNull(TEXT("No retired controls hint"), Widgets[0]->GetWidgetFromName(TEXT("Text_ControlsHint")));
+			}
 			TArray<FColor> Pixels;
 			const FIntPoint Size = Viewport->Viewport->GetSizeXY();
 			TestTrue(TEXT("Real viewport renders published room"), Viewport->Viewport->ReadPixels(Pixels) &&

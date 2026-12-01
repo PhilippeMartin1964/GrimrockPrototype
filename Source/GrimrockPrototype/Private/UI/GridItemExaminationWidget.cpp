@@ -2,7 +2,6 @@
 
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
-#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/Widget.h"
@@ -292,8 +291,6 @@ void UGridItemExaminationWidget::ClearExamination()
 		PreviewTicker.Reset();
 	}
 	PresentationWorld.Reset();
-	SetShown(Image_FallbackIcon, false);
-	SetShown(Text_PreviewUnavailable, false);
 	SetShown(Border_LevelBadge, false);
 	SetShown(Section_Stats, false);
 	SetShown(Section_Actions, false);
