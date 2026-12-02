@@ -411,6 +411,9 @@ private:
 	TSet<FGuid> ReservedTransactionCharacters;
 	TSet<FGuid> ReservedTransactionItems;
 	bool AddItemToCharacterInventoryInternal(int32 CharacterIndex, const FGridItemInstance& Item);
+	// Resolve once, then reuse the capacity for preflight and the staged write.
+	int32 MaterializeItemDefinition(FGridItemInstance& ItemInstance) const;
+	int32 PrepareInventoryAddition(int32 CharacterIndex, FGridItemInstance& Candidate) const;
 	/** Preflight a single physical cursor/slot transfer without changing its quantity. */
 	bool CanAcceptSingleInventoryItem(const FGridItemInstance& Item) const;
 

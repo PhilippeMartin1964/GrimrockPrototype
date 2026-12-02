@@ -189,6 +189,21 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
         Fixture.Inventory->AddItemToCharacterInventory(0, More));
     TestEqual(TEXT("Second stack now contains four"), Character.InventorySlots[1].Item.Quantity, 4);
 
+    // A shared capacity preflight must remain atomic when a grant is too large.
+    const TArray<FGridInventorySlot> BeforeOverflow = Character.InventorySlots;
+    FGridItemInstance Overflow = ARMCLEAN063AS::MakeItem(AmmoId, 0, MAX_int32);
+    TestFalse(TEXT("Preflight refuses a grant beyond all available capacity"),
+        Fixture.Inventory->CanAddItemToCharacterInventory(0, Overflow));
+    TestFalse(TEXT("Actual grant refuses the same overflow"),
+        Fixture.Inventory->AddItemToCharacterInventory(0, Overflow));
+    TestEqual(TEXT("Rejected grant preserves slot count"), Character.InventorySlots.Num(), BeforeOverflow.Num());
+    for (int32 Index = 0; Index < BeforeOverflow.Num() && Character.InventorySlots.IsValidIndex(Index); ++Index)
+    {
+        TestTrue(TEXT("Rejected grant preserves the complete physical slot"),
+            FGridInventorySlot::StaticStruct()->CompareScriptStruct(&BeforeOverflow[Index], &Character.InventorySlots[Index], 0));
+    }
+    TestEqual(TEXT("Preflight and grant preserve source quantity"), Overflow.Quantity, MAX_int32);
+
     // Contradicting legacy capacity MUST NOT change registered ammo policy.
     FName UnusedId;
     UnusedId = AmmoId;

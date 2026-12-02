@@ -1037,22 +1037,19 @@ bool UGridPartyInventoryComponent::CanAcceptSingleInventoryItem(const FGridItemI
 
 bool UGridPartyInventoryComponent::CanAddItemToCharacterInventory(int32 CharacterIndex, const FGridItemInstance& Item) const
 {
-	FGridItemInstance ItemToAdd = Item;
+	FGridItemInstance Candidate = Item;
+	return PrepareInventoryAddition(CharacterIndex, Candidate) > 0;
+}
+
+int32 UGridPartyInventoryComponent::PrepareInventoryAddition(int32 CharacterIndex, FGridItemInstance& ItemToAdd) const
+{
 	const int32 InitialQuantity = ItemToAdd.Quantity;
-	if (!ApplyItemDefinitionToInstance(ItemToAdd))
-	{
-		// A failed resolution cannot grant an object from snapshot metadata.
-		return false;
-	}
+	const int32 MaxStackSize = MaterializeItemDefinition(ItemToAdd);
 	ItemToAdd.Quantity = InitialQuantity;
-
-	if (!IsValidCharacterIndex(CharacterIndex) || !ItemToAdd.IsValid())
+	if (MaxStackSize == 0 || !IsValidCharacterIndex(CharacterIndex) || !ItemToAdd.IsValid())
 	{
-		return false;
+		return 0;
 	}
-
-	const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(ResolvePartyWeightRegistry(this), ItemToAdd);
-	if (MaxStackSize == 0) return false;
 	const bool bStackable = MaxStackSize > 1;
 
 	int64 AvailableCapacity = 0;
@@ -1070,11 +1067,11 @@ bool UGridPartyInventoryComponent::CanAddItemToCharacterInventory(int32 Characte
 
 		if (AvailableCapacity >= InitialQuantity)
 		{
-			return true;
+			return MaxStackSize;
 		}
 	}
 
-	return AvailableCapacity >= InitialQuantity;
+	return AvailableCapacity >= InitialQuantity ? MaxStackSize : 0;
 }
 
 bool UGridPartyInventoryComponent::CanAddItemToSelectedCharacterInventory(const FGridItemInstance& Item) const
@@ -1102,19 +1099,7 @@ bool UGridPartyInventoryComponent::AddItemToCharacterInventoryInternal(int32 Cha
 {
 	FGridItemInstance ItemToAdd = Item;
 	const int32 InitialQuantity = ItemToAdd.Quantity;
-	if (!ApplyItemDefinitionToInstance(ItemToAdd))
-	{
-		// A failed resolution cannot grant an object from snapshot metadata.
-		return false;
-	}
-	ItemToAdd.Quantity = InitialQuantity;
-
-	if (!IsValidCharacterIndex(CharacterIndex) || !ItemToAdd.IsValid() || !CanAddItemToCharacterInventory(CharacterIndex, ItemToAdd))
-	{
-		return false;
-	}
-
-	const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(ResolvePartyWeightRegistry(this), ItemToAdd);
+	const int32 MaxStackSize = PrepareInventoryAddition(CharacterIndex, ItemToAdd);
 	if (MaxStackSize == 0) return false;
 	const bool bStackable = MaxStackSize > 1;
 
@@ -1595,6 +1580,11 @@ bool UGridPartyInventoryComponent::RehydrateOwnedItems(FName& OutMissingDefiniti
 
 bool UGridPartyInventoryComponent::ApplyItemDefinitionToInstance(FGridItemInstance& ItemInstance) const
 {
+    return MaterializeItemDefinition(ItemInstance) > 0;
+}
+
+int32 UGridPartyInventoryComponent::MaterializeItemDefinition(FGridItemInstance& ItemInstance) const
+{
     const UGridItemSubsystem* Registry = ResolvePartyWeightRegistry(this);
     // Stage mutations until both the canonical metadata AND stack policy
     // resolve. Known fixed-level instances no longer require any old asset.
@@ -1602,12 +1592,12 @@ bool UGridPartyInventoryComponent::ApplyItemDefinitionToInstance(FGridItemInstan
     FGridResolvedItem Resolved;
     if (!FGridItemInstanceMaterializationReadModel::TryApply(Registry, Candidate, &Resolved))
     {
-        return false;
+        return 0;
     }
     const int32 MaxStackSize = GridInventoryStack::Capacity(&Resolved);
     if (MaxStackSize == 0)
     {
-        return false;
+        return 0;
     }
 
     // Mutable light and armor debt belong to the instance, never to its
@@ -1619,7 +1609,7 @@ bool UGridPartyInventoryComponent::ApplyItemDefinitionToInstance(FGridItemInstan
     UE_LOG(LogGridInventory, Verbose,
         TEXT("GridInventory ItemDefinition Applied Item=%s Weight=%.2f Canonical=true"),
         *ItemInstance.ItemDefinitionId.ToString(), UnitWeight);
-    return true;
+    return MaxStackSize;
 }
 
 float UGridPartyInventoryComponent::CalculateCharacterCurrentWeight(int32 CharacterIndex) const
