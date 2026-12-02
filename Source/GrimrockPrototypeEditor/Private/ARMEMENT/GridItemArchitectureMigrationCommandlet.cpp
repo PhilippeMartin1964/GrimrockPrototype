@@ -45,13 +45,14 @@ int32 UGridItemArchitectureMigrationCommandlet::Main(const FString& Params)
     }
     if (bCapture)
     {
-        if (!FFileHelper::SaveStringToFile(Manifest, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+        if (!FFileHelper::SaveStringToFile(Manifest, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+            &IFileManager::Get(), FILEWRITE_NoReplaceExisting))
             return 4;
     }
     else
     {
         FString Previous;
-        if (!FFileHelper::LoadFileToString(Previous, *File) || Previous != Manifest)
+        if (!FFileHelper::LoadFileToString(Previous, *File) || !Previous.Equals(Manifest, ESearchCase::CaseSensitive))
         {
             UE_LOG(LogTemp, Error, TEXT("OPT01 native parity failed; no package written."));
             return 5;

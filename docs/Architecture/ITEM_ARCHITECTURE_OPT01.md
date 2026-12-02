@@ -109,3 +109,7 @@ git status --short
 ```
 
 Le fichier doit être absent avant Capture. Conserver le SHA de capture et son empreinte. Verify utilise le même fichier, la même culture et refuse toute différence. Ne pas publier le témoin ou les sauvegardes. La prochaine étape est le code de conversion/normalisation avec redirections, validation Windows puis une opération native isolée sur les seuls packages attendus, suivie d'une vérification dans un nouveau processus. L'agent permanent effectue des validations en lecture seule et ne constitue pas un outil d'écriture du checkout utilisateur. Le commandlet est temporaire, destiné à disparaître après le cutover et la conservation des preuves utiles.
+
+### Capture par la validation Windows
+
+Sur le commit de capture, le test `Grimrock.RPG.ARM.CLEAN06_4.NativeEquippedNonArm` utilise le commandlet avec la culture `en` lorsque le rapport Automation est isolé hors du projet. Il écrit `Before.txt` dans le répertoire utilisateur unique de la session et le relit via `Verify`. L'agent conserve le témoin privé sous `Runs/<SHA-date>/Automation/TD04-<date>/GrimrockAutomation-<GUID>/Before.txt`. Le commit de capture reprend les mêmes données natives et le même schéma que `45b995b`. Pour la comparaison après conversion, retrouver ce rapport par son SHA et calculer l'empreinte du fichier localement. Les packages, les niveaux et les sauvegardes sont uniquement lus par le commandlet. La recette dans un nouveau processus reste requise après conversion.

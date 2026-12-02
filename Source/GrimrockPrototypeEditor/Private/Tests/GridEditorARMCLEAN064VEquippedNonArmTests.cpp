@@ -1,8 +1,11 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Tests/GridAutomationSaveIsolation.h"
 #include "Tests/GridCanonicalLootRegistryTestUtils.h"
+#include "ARMEMENT/GridItemArchitectureMigrationCommandlet.h"
 #include "Engine/GameInstance.h"
+#include "Internationalization/Internationalization.h"
 #include "Runtime/Items/GridItemCatalogues.h"
 #include "Runtime/Items/GridItemDefinitionAsset.h"
 #include "Runtime/Items/GridItemSubsystem.h"
@@ -202,6 +205,45 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
             return false;
         }
     }
-    return TestEqual(TEXT("Native equipped action count"), Validated, ExpectedEquipped);
+    if (!TestEqual(TEXT("Native equipped action count"), Validated, ExpectedEquipped))
+    {
+        return false;
+    }
+
+    // The Windows validation agent keeps its reports outside the project. Regular
+    // Editor Automation and the default local report run only the in-memory proof.
+    FString IsolationRoot;
+    if (!GridAutomationSaveIsolation::ReadRoot(IsolationRoot))
+    {
+        return true;
+    }
+    IsolationRoot = GridAutomationSaveIsolation::FullDirectory(IsolationRoot);
+    if (FPaths::IsUnderDirectory(IsolationRoot, FPaths::ConvertRelativePathToFull(FPaths::ProjectDir())))
+    {
+        return true;
+    }
+    if (!GridAutomationSaveIsolation::Require(*this) ||
+        !TestEqual(TEXT("Native witness archives the 48-definition production registry"), OriginalCount, 48))
+    {
+        return false;
+    }
+
+    const FString Witness = IsolationRoot / TEXT("Before.txt");
+    FInternationalization& Internationalization = FInternationalization::Get();
+    FInternationalization::FCultureStateSnapshot PreviousCulture;
+    Internationalization.BackupCultureState(PreviousCulture);
+    bool bWitnessVerified = false;
+    if (TestTrue(TEXT("Native witness uses the documented English culture"),
+        Internationalization.SetCurrentCulture(TEXT("en"))))
+    {
+        TStrongObjectPtr<UGridItemArchitectureMigrationCommandlet> Migration(
+            NewObject<UGridItemArchitectureMigrationCommandlet>());
+        bWitnessVerified = TestEqual(TEXT("Native witness captured in the isolated report"),
+            Migration->Main(FString::Printf(TEXT("-Capture=\"%s\""), *Witness)), 0) &&
+            TestEqual(TEXT("Archived native witness matches on readback"),
+                Migration->Main(FString::Printf(TEXT("-Verify=\"%s\""), *Witness)), 0);
+    }
+    Internationalization.RestoreCultureState(PreviousCulture);
+    return bWitnessVerified;
 }
 #endif
