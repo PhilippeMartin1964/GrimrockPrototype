@@ -2,7 +2,7 @@
 
 ## Décision et périmètre
 
-Reprise autorisée par le propriétaire le 02.12.2026 après analyse de InventoryItemsUML.svg. Base exacte `9ab4423c1ac078f5753df67425e42ab5c1bfef22` : SilentTask et LocalAuto success. Le chantier ARM014 reste suspendu au profit de cette optimisation ciblée. [UML actuel](InventoryItemsUML.svg) et [UML cible](InventoryItemsUML_Target.svg) restent distincts. La cible exprime les responsabilités et chemins de lecture souhaités, pas un nombre arbitraire de types ni une nouvelle autorité de données.
+Reprise autorisée par le propriétaire le 02.12.2026 après analyse de InventoryItemsUML.svg. Base exacte `9ab4423c1ac078f5753df67425e42ab5c1bfef22` : SilentTask et LocalAuto success. Au démarrage, le chantier ARM014 était suspendu au profit de cette optimisation ciblée. Le [diagramme cible initial (historique Git)](https://github.com/PhilippeMartin1964/GrimrockPrototype/blob/7757e60b92da29f7302419597ae00b52ee4b8f7a/docs/Architecture/InventoryItemsUML_Target.svg) exprimait les responsabilités et chemins de lecture souhaités, pas un nombre arbitraire de types ni une nouvelle autorité de données. Le [diagramme UML actuel](InventoryItemsUML.svg) représente désormais le résultat. Les sections de réalisation ci-dessous conservent la chronologie des décisions et preuves ; les procédures temporaires ne sont plus à exécuter.
 
 Conserver le contrat normatif ARM-CLEAN06, le registre DA_ItemSystem, l'identité ItemId / RuntimeObjectId, FGridItemInstance, FGridResolvedItem, les quatre catalogues, les réserves dépensées, les niveaux ARM N1–N20 / non ARM N0, la possession unique, les deux Readables, SaveGame v27, les redirections et les assets utilisateur. C++ comportement, Designer présentation. Aucun changement mécanique, de rendu ou de persistance par opportunisme.
 
@@ -139,3 +139,18 @@ La recette de clôture utilise la suite `Grimrock` et les contrôles Windows Exa
 Le contrôle Shipping construit une archive Windows et vérifie les 53 packages du registre dans le contenu cuit. Ils comprennent la racine, les 48 définitions et les quatre catalogues. La recette de packaging couvre aussi les 18 ressources Examiner déclarées. Les statuts GitHub du commit de clôture indiquent le résultat de chaque contrôle.
 
 Le [diagramme UML actuel](InventoryItemsUML.svg) représente les cinq classes de définition, la possession physique, les catalogues et les lectures de production. Les deux formes d’action mécanique restent nécessaires au runtime. La collection de présentations et les champs non ARM communs sont documentés dans le [contrat normatif](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md) et le [modèle de données](DataModel.md).
+
+## Bilan définitif — ITEM-ARCHITECTURE-DOC01 (02.12.2026)
+
+Le [commit de clôture OPT01.6](https://github.com/PhilippeMartin1964/GrimrockPrototype/commit/53292308d5f0b100d6399ce0bb7ee8f887eee4a2) a obtenu les cinq statuts `UE5.5.4/SilentTask`, `LocalAuto`, `InspectionGPU`, `InspectionPIE` et `InspectionCook` à success. LocalAuto couvre Development Editor, Shipping et la suite Automation Grimrock ; InspectionCook contrôle le packaging, les 53 packages du registre et les 18 ressources Examiner, sans lancement du jeu Shipping.
+
+| Lot | Résultat acquis |
+| --- | --- |
+| OPT01.1 | Une résolution par opération sur les chemins redondants identifiés ; pas de prétention d’unicité par frame ni de gain CPU mesuré. |
+| OPT01.2 | Onze types intermédiaires supprimés, sans nouveau type de remplacement ; projections métier distinctes conservées. |
+| OPT01.3 | Prévalidation et matérialisation simplifiées ; aucun index supplémentaire spéculatif. |
+| OPT01.4 | Cinq classes de définition au total, dont la base abstraite ; MaxStack et ActionBindings mutualisés pour les non ARM ; deux sous-classes retirées. |
+| OPT01.5 | Une collection de présentations ; deux formes mécaniques disjointes conservées sur décision explicite du propriétaire. |
+| OPT01.6 | 19 packages réenregistrés et vérifiés ; parité des 48 définitions et 466 projections ; SaveGame v27 et compatibilité conservées. Commandlet temporaire retiré. |
+
+La cible approuvée est atteinte. Les deux formes mécaniques ne constituent pas une migration inachevée. Aucun travail supplémentaire d’optimisation n’est prescrit. DOC01 retire les deux photographies SVG obsolètes du tree actif (versions figées dans [DataModel.md](DataModel.md)), clarifie les références et conserve [InventoryItemsUML.svg](InventoryItemsUML.svg) comme unique diagramme actif des objets inventoriables. Ce lot est strictement documentaire : aucun changement C++, asset, configuration, persistance ou comportement, et aucune nouvelle validation Unreal revendiquée pour DOC01.
