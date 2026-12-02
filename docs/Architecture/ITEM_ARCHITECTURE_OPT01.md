@@ -128,4 +128,14 @@ Seuls les packages vérifiés qui ont changé sont préparés par Git LFS. Le st
 
 ### Intégration des packages migrés
 
-Un premier processus Unreal a réenregistré les 19 packages sur la copie isolée. Le second a chargé ces packages sans les deux redirections de propriété `UseActions`. Les 48 définitions et 466 projections correspondent intégralement au témoin. Les 19 fichiers publiés ont été relus depuis Git LFS et vérifiés par taille et SHA-256. L'import temporaire des présentations détaillées et le script de réenregistrement ont été retirés. Le commandlet de comparaison reste disponible pour la recette de clôture. Les redirections de classe et d'identifiants protègent les références issues des versions antérieures.
+Un premier processus Unreal a réenregistré les 19 packages sur la copie isolée. Le second a chargé ces packages sans les deux redirections de propriété `UseActions`. Les 48 définitions et 466 projections correspondent intégralement au témoin. Les 19 fichiers publiés ont été relus depuis Git LFS et vérifiés par taille et SHA-256. L'import temporaire des présentations détaillées et le script de réenregistrement ont été retirés. Le commandlet de comparaison a servi jusqu’à la validation du schéma publié. Les redirections de classe et d'identifiants protègent les références issues des versions antérieures.
+
+## OPT01.6 — clôture
+
+Le commit `26308853f77a817512d06ae391512c562021baee` a confirmé la parité avec le témoin archivé pour les 48 définitions et 466 projections et obtenu SilentTask, LocalAuto, InspectionGPU et InspectionPIE. Les 19 packages migrés ont été relus dans un processus Unreal distinct. Les tests natifs permanents continuent de contrôler la résolution, les 15 anciens types de Primary Asset IDs, la possession, les actions équipées et la présentation. Le commandlet de comparaison et la dépendance de l’Automation envers `Before.txt` sont retirés. La preuve de migration reste archivée sur le poste Windows.
+
+La recette de clôture utilise la suite `Grimrock` et les contrôles Windows Examiner sur RHI réel. La persistance v27 est vérifiée par les tests de sérialisation et de rechargement de copies de test, y compris les identités physiques, les réserves d’armure, les raccourcis et les deux Readables. `Grimrock.Monsters.MON13.5.RealPIEIntegration` enchaîne New Game et Continue sur un slot isolé.
+
+Le contrôle Shipping construit une archive Windows et vérifie les 53 packages du registre dans le contenu cuit. Ils comprennent la racine, les 48 définitions et les quatre catalogues. La recette de packaging couvre aussi les 18 ressources Examiner déclarées. Les statuts GitHub du commit de clôture indiquent le résultat de chaque contrôle.
+
+Le [diagramme UML actuel](InventoryItemsUML.svg) représente les cinq classes de définition, la possession physique, les catalogues et les lectures de production. Les deux formes d’action mécanique restent nécessaires au runtime. La collection de présentations et les champs non ARM communs sont documentés dans le [contrat normatif](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md) et le [modèle de données](DataModel.md).

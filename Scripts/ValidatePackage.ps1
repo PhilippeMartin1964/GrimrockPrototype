@@ -294,6 +294,34 @@ Write-Host '[OK] Both oil decal resources present in cooked Windows content.'
 
 # ARMEMENT-INSPECTION02.5B.8A: verify the actual cooked output, not source assets.
 $CookedContentRoot = Join-Path $RepoRoot 'Saved\Cooked\Windows\GrimrockPrototype\Content'
+
+# Inventory definitions and catalogues are authored in the canonical Items tree.
+$ItemsRelativeRoot = 'GrimrockPrototype\Core\DataAssets\Items'
+$SourceItemsRoot = Join-Path (Join-Path $RepoRoot 'Content') $ItemsRelativeRoot
+$CookedItemsRoot = Join-Path $CookedContentRoot $ItemsRelativeRoot
+$SourceItemAssets = @(Get-ChildItem -LiteralPath $SourceItemsRoot -File -Filter '*.uasset' -Recurse)
+if ($SourceItemAssets.Count -eq 0)
+{
+    throw 'CANONICAL_ITEM_COOK_NO_SOURCE_ASSETS'
+}
+$MissingItemAssets = @()
+foreach ($SourceItemAsset in $SourceItemAssets)
+{
+    $RelativeItemAsset = $SourceItemAsset.FullName.Substring($SourceItemsRoot.Length + 1)
+    $CookedItemAsset = Join-Path $CookedItemsRoot $RelativeItemAsset
+    if (-not (Test-Path -LiteralPath $CookedItemAsset -PathType Leaf) -or
+        (Get-Item -LiteralPath $CookedItemAsset).Length -le 0)
+    {
+        $MissingItemAssets += $RelativeItemAsset
+    }
+}
+if ($MissingItemAssets.Count -gt 0)
+{
+    Write-Host ('Canonical item cook missing: ' + ($MissingItemAssets -join ', '))
+    throw 'CANONICAL_ITEM_COOK_ASSETS_MISSING'
+}
+Write-Host ('[OK] Canonical item packages cooked: {0}/{0}.' -f $SourceItemAssets.Count)
+
 $InspectionCookAssets = @(
     'GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemExamination.uasset',
     'GrimrockPrototype/Blueprints/UI/Inventory/WBP_ItemTooltipNativeLine.uasset',

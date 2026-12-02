@@ -1,6 +1,6 @@
 # Modèle relationnel des objets — CLEANUP04-D
 
-Référence actuelle `2941d211ded3ffca873065d93eb05a9a2c51c7b3`. L’audit natif CLEANUP06 a confirmé 48 définitions, 82 archétypes et 1 640 profils, dont 260 passifs. La recette Shipping D.16 et les contrôles de persistance sont documentés dans la [consolidation](../Technical/Consolidation.md). [Diagramme SVG](DataModel.svg). [Diagramme UML complémentaire des objets inventoriables](InventoryItemsUML.svg).
+Référence des déclarations C++ au commit `26308853f77a817512d06ae391512c562021baee`. L’audit natif CLEANUP06 a confirmé 48 définitions, 82 archétypes et 1 640 profils, dont 260 passifs. La [consolidation](../Technical/Consolidation.md) conserve les preuves historiques de Shipping et de persistance. Consulter le [diagramme UML actuel](InventoryItemsUML.svg) et le [modèle relationnel historique](DataModel.svg).
 
 ## Lecture du modèle
 
@@ -23,16 +23,14 @@ La base abstraite `UGridItemDefinitionAsset` contient exactement les cinq champs
 | Classe concrète actuelle | Assets | Champs propres / rôle |
 | --- | ---: | --- |
 | `UGridArmamentDefinitionAsset` | 22 | `ArchetypeId`, jointure vers le catalogue ARM |
-| `UGridNonArmamentDefinitionAsset` directement | 7 | Visuels, lecture, lumière, physique et actions non ARM |
-| `UGridConsumableDefinitionAsset` | 12 | `MaxStack`, `UseActions` |
-| `UGridAmmoDefinitionAsset` | 1 | `AmmoKindId`, `MaxStack` |
-| `UGridGenericStackableDefinitionAsset` | 3 | `MaxStack` pour objets génériques empilables |
-| `UGridOtherEquipmentDefinitionAsset` | 3 | `EquipmentSlots`, `Bonuses`, `HandPolicy`, `Resistances`, `EquippedMesh`, `MaxStack` |
-| **Total** | **48** | Toutes sous la même identité de base |
+| `UGridNonArmamentDefinitionAsset` directement | 22 | `MaxStack`, `ActionBindings`, visuels, lecture, lumière et physique non ARM |
+| `UGridAmmoDefinitionAsset` | 1 | `AmmoKindId` |
+| `UGridOtherEquipmentDefinitionAsset` | 3 | `EquipmentSlots`, `Bonuses`, `HandPolicy`, `Resistances`, `EquippedMesh` |
+| **Total** | **48** | Identité de base commune |
 
-Les quatre dernières classes héritent de `UGridNonArmamentDefinitionAsset`. `GENERIC_ITEM_VISUAL` de l'ancien SVG correspond donc à des champs de cette classe, pas à une table indépendante 1:1 attachée à tous les objets. Les visuels non ARM n'appartiennent pas au catalogue visuel ARM. Les consommables disposent encore de `UseActions` ; la validation interdit de remplir simultanément cette liste et `ActionBindings` héritée.
+Les munitions et autres équipements héritent de `UGridNonArmamentDefinitionAsset`, qui porte la capacité de pile et les liaisons d’action de tous les objets non ARM. L’ancienne entité `GENERIC_ITEM_VISUAL` correspond aux champs visuels de cette classe.
 
-Les assets sont organisés sous `Content/GrimrockPrototype/Core/DataAssets/Items/` : racine `DA_ItemSystem`, quatre catalogues dans `Catalogues/` (`DA_WeaponCatalogue`, `DA_WeaponVisualCatalogue`, `DA_ActionCatalogue`, `DA_ActionPresentationCatalogue`) et 48 définitions dans `Definitions/`, notamment `DA_Weapon_ThrowingKnife_01`. `CanonicalStage/` ne contient plus que les 53 redirecteurs de compatibilité ; aucune seconde définition n’y est conservée. Le Cook inclut les assets actifs et les deux Readables protégés dans `Tests/Readables/`. Les anciens chemins cuisinés passent par les redirections d’objet. Les Primary Asset IDs dérivés du nom ont 50 redirections ; aucun ItemId, ActionId, ArchetypeId ou GUID n’est renommé. Les trois noms définitifs appartiennent aux classes actives. Les anciens noms actifs se résolvent par trois Core Redirects de classe. Les types Asset Manager des deux catalogues restent `GridCanonicalWeaponCatalogueAsset` et `GridCanonicalWeaponVisualCatalogueAsset`.
+Sous `Content/GrimrockPrototype/Core/DataAssets/Items/`, `DA_ItemSystem` référence quatre catalogues dans `Catalogues/` et 48 définitions dans `Definitions/`. La compatibilité couvre 53 anciens chemins d’objet, 50 alias Primary Asset IDs et deux redirections de type Primary Asset. Cinq redirections de classe couvrent les trois renommages historiques et les deux classes d’objets regroupées par OPT01. Les deux Readables restent protégés par le contrat de persistance. Les types Asset Manager `GridCanonicalWeaponCatalogueAsset` et `GridCanonicalWeaponVisualCatalogueAsset` conservent leurs noms de compatibilité.
 
 ## B — Armement, progression et classes
 
@@ -56,13 +54,13 @@ Les noms de propriétés exacts remplacent `VisualBindings`, `CosmeticProgressio
 
 ## D — Actions, effets et présentation
 
-Le propriétaire d'un `FGridItemActionBinding` est un archétype ARM, une définition non ARM ou un consommable. Chaque binding contient seulement `ActionId` et `PresentationId`.
+Un `FGridItemActionBinding` appartient à un archétype ARM ou à une définition non ARM. Chaque binding contient seulement `ActionId` et `PresentationId`.
 
 `DA_ActionCatalogue` possède deux collections effectivement utilisées : `Actions` (`FGridAction`) et `DetailedActions` (`FGridRuntimeAction`, contenant `FGridCombatActionDefinition`). La validation cherche l'identité dans les formes autorisées ; `ResolveDetailedNonArmAction` exige la forme détaillée, valide sa présentation et son identité. La preuve native constate 14 actions détaillées. Ces formes sont signalées en ambre : il faut démontrer leurs rôles et la parité avant de supprimer ou fusionner une représentation.
 
 L'action compacte possède `Kind`, `Targeting`, les flags de portée/ligne de vue, `SourceItemQuantityCost`, `ManaCost`, `CooldownRounds`, `WeaponDamagePercent`, `Effects`. Chaque `FGridActionEffect` possède `Kind`, `Magnitude`, `StatusId` ; le `TypedPayload` initial n'existe pas ici. Le catalogue valide la présence de `StatusId` pour les opérations de statut, pas une table SQL de statuts. `UGridStatusEffectDefinitionAsset` utilise **`EffectId`**, avec durée, cumul, tags, contrôle, périodicité, modificateurs et réactions. Les formes détaillées ont leurs propres payloads et références de statuts : ne pas prétendre qu'une simple chaîne remplace tous ces mécanismes.
 
-`DA_ActionPresentationCatalogue` possède également `Presentations` et `DetailedPresentations`. Le profil compact porte mouvement, temporisations, offsets, dix groupes audio et cinq groupes VFX ; le détaillé contient `FGridPlayerAttackPresentationProfile` avec `PresentationId`. Ces données décrivent les événements réels ; elles n'accordent ni dégâts, ni PA, ni capacités. Sorts, talents et statuts conservent leurs autorités spécialisées ; ils ne deviennent pas des définitions d'objets.
+`DA_ActionPresentationCatalogue` contient une collection `Presentations` composée de `FGridActionPresentation`. Le profil porte le mouvement, les temporisations, les offsets et les canaux audio et VFX. Il décrit les événements rendus. Les autorisations d’action et les valeurs mécaniques proviennent des bindings et du catalogue d’actions.
 
 Le tooltip d'inventaire délègue depuis `WBP_ItemTooltip.InitFromInventorySlot` à `UGridItemTooltipWidget::PresentFromInventorySlot`. La vue du slot fournit les textes, poids, caractéristiques et comparaisons à partir du registre actif et de l'instance. Le Designer conserve la mise en forme.
 
@@ -151,10 +149,10 @@ Les noms relationnels sont conservés comme repères documentaires ; les types c
 | `ACTION_CATALOGUE` | UGridActionCatalogueAsset · DA_ActionCatalogue |
 | `PRESENTATION_CATALOGUE` | UGridActionPresentationCatalogueAsset |
 | `ARMAMENT_DEFINITION` | UGridArmamentDefinitionAsset · 22 assets |
-| `CONSUMABLE_DEFINITION` | UGridConsumableDefinitionAsset · 12 assets |
+| `CONSUMABLE_DEFINITION` | UGridNonArmamentDefinitionAsset · ActionBindings |
 | `AMMO_DEFINITION` | UGridAmmoDefinitionAsset · 1 asset |
 | `OTHER_EQUIPMENT_DEFINITION` | UGridOtherEquipmentDefinitionAsset · 3 assets |
-| `GENERIC_ITEM_VISUAL` | UGridNonArmamentDefinitionAsset · 7 assets directs |
+| `GENERIC_ITEM_VISUAL` | UGridNonArmamentDefinitionAsset · 22 assets directs |
 | `WEAPON_ARCHETYPE` | FGridWeaponArchetype |
 | `ITEM_ACTION_BINDING` | FGridItemActionBinding |
 | `AMMO_KIND` | FName AmmoKindId / RequiredAmmoKindId |
@@ -177,10 +175,10 @@ Les noms relationnels sont conservés comme repères documentaires ; les types c
 
 ## Complément UML — objets inventoriables (02.12.2026)
 
-[InventoryItemsUML.svg](InventoryItemsUML.svg) complète le modèle relationnel sans le remplacer. Référence des déclarations C++ : `63af2719508c078632a139dda3cd282e3640e68e`. Quatre panneaux : A héritage des définitions, B possession et états physiques, C catalogues partagés, D résolution et lectures transitoires. Les membres présentés sont sélectionnés (notamment pour les structures secondaires et les états de personnage) ; les regroupements de champs de même type sont graphiques. Les triangles représentent l'héritage, les losanges pleins la composition de valeurs C++, les traits simples les références et les pointillés les dépendances de lecture. Les jointures entre panneaux sont nommées sans inventer de pointeurs persistants.
+[InventoryItemsUML.svg](InventoryItemsUML.svg) complète le modèle relationnel sans le remplacer. Référence des déclarations C++ : `26308853f77a817512d06ae391512c562021baee`. Quatre panneaux : A héritage des définitions, B possession et états physiques, C catalogues partagés, D résolution et lectures transitoires. Les membres présentés sont sélectionnés (notamment pour les structures secondaires et les états de personnage) ; les regroupements de champs de même type sont graphiques. Les triangles représentent l'héritage, les losanges pleins la composition de valeurs C++, les traits simples les références et les pointillés les dépendances de lecture. Les jointures entre panneaux sont nommées sans inventer de pointeurs persistants.
 
 `FGridResolvedItem` est une structure de lecture transitoire obtenue via `UGridItemSubsystem::ResolveItem` ou `ResolvePhysicalItem`, non une classe de loot ni une donnée stockée dans `FGridInventorySlot`. `FGridItemInstance` porte le GUID, la quantité, le niveau physique, le propriétaire et les réserves consommées. La définition et les catalogues portent l'autorité statique. `FGridItemInspectionView` et `FGridItemExaminationData` complètent le chemin jusqu'à Examiner ; le tooltip conserve sa projection distincte. Les systèmes de donjon, les acteurs monde, les monstres, les capacités RPG sans objet et les familles futures sont hors champ. SVG vectoriel avec texte sélectionnable et métadonnées de disposition ; aucun asset natif ni code modifié.
 
 ## ITEM-ARCHITECTURE-OPT01 — simplification approuvée
 
-Le [plan d'optimisation](ITEM_ARCHITECTURE_OPT01.md) et le [diagramme UML cible](InventoryItemsUML_Target.svg) distinguent les invariants conservés, les changements sans migration et les évolutions de schéma conditionnelles. Le diagramme actuel `InventoryItemsUML.svg` reste une photographie des types au SHA indiqué ; la cible n'est pas la preuve d'une migration effectuée.
+Le [plan d’optimisation](ITEM_ARCHITECTURE_OPT01.md) documente la migration achevée. Le [diagramme UML actuel](InventoryItemsUML.svg) représente les classes et lecteurs C++ en service. Le [diagramme cible initial](InventoryItemsUML_Target.svg) conserve la trace des décisions de conception.

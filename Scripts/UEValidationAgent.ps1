@@ -852,7 +852,9 @@ try {
                 '" -EngineRoot "' + $EngineRoot + '" -Configuration Shipping -ArchiveRoot "' + $ArchiveRoot + '"'
             $PackageProcess = Start-Process -FilePath $PsExe -ArgumentList $PackageArguments -WorkingDirectory $WorktreePath -RedirectStandardOutput $RunLog -RedirectStandardError $RunStderrLog -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
             $ExitCode = $PackageProcess.ExitCode
-            if ($ExitCode -ne 0 -or -not (Select-String -LiteralPath $RunLog -SimpleMatch '[OK] Examiner cooked assets: 18/18.' -Quiet) -or
+            $ItemCookProof = @(Select-String -LiteralPath $RunLog -Pattern '^\[OK\] Canonical item packages cooked: ([1-9][0-9]{0,4})/\1\.$')
+            if ($ExitCode -ne 0 -or $ItemCookProof.Count -ne 1 -or
+                -not (Select-String -LiteralPath $RunLog -SimpleMatch '[OK] Examiner cooked assets: 18/18.' -Quiet) -or
                 -not (Select-String -LiteralPath $RunLog -SimpleMatch '[OK] Cook / package validated.' -Quiet)) {
                 throw 'INSPECTION_COOK_VALIDATION_FAILED'
             }
@@ -861,7 +863,8 @@ try {
             if ($CookHead.Count -ne 1 -or $CookHead[0] -cne $Sha -or $CookChanges.Count -ne 0) {
                 throw 'Le worktree packaging a change pendant la validation.'
             }
-            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionCook' -Description 'Shipping package OK, 18/18 ressources Examiner cuites (jeu non lance)'
+            $CookedItemCount = [int]$ItemCookProof[0].Matches[0].Groups[1].Value
+            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionCook' -Description "Shipping package OK, $CookedItemCount packages objets et 18 ressources Examiner (jeu non lance)"
             $InspectionCookCompleted = $true
         }
         $Phase = 'publication'

@@ -1,16 +1,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
-#include "Tests/GridAutomationSaveIsolation.h"
 #include "Tests/GridCanonicalLootRegistryTestUtils.h"
-#include "ARMEMENT/GridItemArchitectureMigrationCommandlet.h"
 #include "Engine/GameInstance.h"
-#include "Internationalization/Internationalization.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "Runtime/Items/GridItemCatalogues.h"
 #include "Runtime/Items/GridItemDefinitionAsset.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "../ARMEMENT/GridEditorItemArchitectureSnapshot.h"
 #include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClean064VEquippedNonArm,
@@ -45,22 +41,6 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
     {
         return false;
     }
-    // Compare repeated native reads without modifying the production packages.
-    if (OriginalCount == 48)
-    {
-        FString Manifest, Repeated, Error;
-        if (!TestTrue(TEXT("Native authoring witness builds"), GridEditorItemArchitectureSnapshot::Build(*Root.Get(), Manifest, Error)))
-        {
-            AddError(Error);
-            return false;
-        }
-        if (!TestTrue(TEXT("Native authoring witness is repeatable"), GridEditorItemArchitectureSnapshot::Build(*Root.Get(), Repeated, Error)) ||
-            !TestTrue(TEXT("Repeated read-only witnesses match exactly"), Manifest.Equals(Repeated, ESearchCase::CaseSensitive)) ||
-            !TestTrue(TEXT("Witness covers 466 physical level projections"), Manifest.Contains(TEXT("ResolvedCount=3:466"))))
-            return false;
-    }
-    Errors.Reset();
-
     TStrongObjectPtr<UGameInstance> GameInstance(NewObject<UGameInstance>());
     TStrongObjectPtr<UGridItemSubsystem> Registry(
         NewObject<UGridItemSubsystem>(GameInstance.Get()));
@@ -174,60 +154,7 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
             return false;
         }
     }
-    if (!TestEqual(TEXT("Native equipped action count"), Validated, ExpectedEquipped))
-    {
-        return false;
-    }
-
-    FString IsolationRoot;
-    if (!GridAutomationSaveIsolation::ReadRoot(IsolationRoot))
-    {
-        return true;
-    }
-    IsolationRoot = GridAutomationSaveIsolation::FullDirectory(IsolationRoot);
-    const FString ReportRoot = FPaths::GetPath(IsolationRoot);
-    const FString AutomationRoot = FPaths::GetPath(ReportRoot);
-    const FString RunsRoot = FPaths::GetPath(FPaths::GetPath(AutomationRoot));
-    if (FPaths::GetCleanFilename(RunsRoot) != TEXT("Runs") ||
-        FPaths::GetCleanFilename(AutomationRoot) != TEXT("Automation") ||
-        FPaths::IsUnderDirectory(RunsRoot, FPaths::ConvertRelativePathToFull(FPaths::ProjectDir())))
-    {
-        return true;
-    }
-    if (!GridAutomationSaveIsolation::Require(*this) ||
-        !TestEqual(TEXT("Native parity checks the 48-definition production registry"), OriginalCount, 48))
-    {
-        return false;
-    }
-
-    // Read only the archived report of the pre-migration revision, in the
-    // same private validation directory as the current report.
-    TArray<FString> CaptureRuns;
-    IFileManager::Get().FindFiles(CaptureRuns, *(RunsRoot / TEXT("b1d852b8ff4d-*")), false, true);
-    TArray<FString> WitnessFiles;
-    for (const FString& CaptureRun : CaptureRuns)
-    {
-        IFileManager::Get().FindFilesRecursive(
-            WitnessFiles, *(RunsRoot / CaptureRun / TEXT("Automation")), TEXT("Before.txt"), true, false);
-    }
-    if (!TestEqual(TEXT("An archived pre-migration native witness is available"), WitnessFiles.Num(), 1))
-    {
-        return false;
-    }
-
-    FInternationalization& Internationalization = FInternationalization::Get();
-    FInternationalization::FCultureStateSnapshot PreviousCulture;
-    Internationalization.BackupCultureState(PreviousCulture);
-    bool bWitnessVerified = false;
-    if (TestTrue(TEXT("Native parity uses the archived English culture"),
-        Internationalization.SetCurrentCulture(TEXT("en"))))
-    {
-        TStrongObjectPtr<UGridItemArchitectureMigrationCommandlet> Migration(
-            NewObject<UGridItemArchitectureMigrationCommandlet>());
-        bWitnessVerified = TestEqual(TEXT("Migrated native reads match the archived reference"),
-            Migration->Main(FString::Printf(TEXT("-Verify=\"%s\""), *WitnessFiles[0])), 0);
-    }
-    Internationalization.RestoreCultureState(PreviousCulture);
-    return bWitnessVerified;
+    TestEqual(TEXT("Native equipped action count"), Validated, ExpectedEquipped);
+    return !HasAnyErrors();
 }
 #endif
