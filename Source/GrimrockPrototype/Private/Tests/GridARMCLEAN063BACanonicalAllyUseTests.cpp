@@ -27,7 +27,7 @@ namespace ARMCLEAN063BA
         UGameInstance* GI = nullptr;
         UGridItemSubsystem* Registry = nullptr;
         UGridItemSystemAsset* System = nullptr;
-        UGridConsumableDefinitionAsset* Item = nullptr;
+        UGridNonArmamentDefinitionAsset* Item = nullptr;
         UGridStatusEffectDefinitionAsset* Status = nullptr;
         AGrimrockPartyPawn* Pawn = nullptr;
         UGridPartyInventoryComponent* Inventory = nullptr;
@@ -60,7 +60,7 @@ namespace ARMCLEAN063BA
             System = DuplicateObject<UGridItemSystemAsset>(Production, GetTransientPackage());
             System->ActionCatalogue = DuplicateObject<UGridActionCatalogueAsset>(
                 Production->ActionCatalogue, System);
-            Item = NewObject<UGridConsumableDefinitionAsset>(System);
+            Item = NewObject<UGridNonArmamentDefinitionAsset>(System);
             Item->ItemId = ItemId();
             Item->DisplayName = FText::FromString(TEXT("BA synthetic ally item"));
             Item->WeightKg = 0.2f;
@@ -68,7 +68,7 @@ namespace ARMCLEAN063BA
             FGridItemActionBinding Binding;
             Binding.ActionId = ActionId();
             Binding.PresentationId = Production->ActionPresentationCatalogue->Presentations[0].PresentationId;
-            Item->UseActions.Add(Binding);
+            Item->ActionBindings.Add(Binding);
             System->ItemDefinitions.Add(Item);
             FGridAction Action;
             Action.ActionId = ActionId();

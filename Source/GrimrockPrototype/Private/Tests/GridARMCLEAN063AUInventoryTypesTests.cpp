@@ -279,13 +279,13 @@ bool FGridClean064X61LootPresentationCategory::RunTest(const FString&)
             if (I == 0) D = NewObject<UGridNonArmamentDefinitionAsset>(Preview.Get());
             else if (I == 2)
             {
-                auto* FoodItem = NewObject<UGridConsumableDefinitionAsset>(Preview.Get());
+                auto* FoodItem = NewObject<UGridNonArmamentDefinitionAsset>(Preview.Get());
                 FoodItem->MaxStack = Capacities[I];
                 D = FoodItem;
             }
             else
             {
-                auto* Stack = NewObject<UGridGenericStackableDefinitionAsset>(Preview.Get());
+                auto* Stack = NewObject<UGridNonArmamentDefinitionAsset>(Preview.Get());
                 Stack->MaxStack = Capacities[I];
                 D = Stack;
             }
@@ -342,7 +342,7 @@ bool FGridClean064X63PotionPresentationOnly::RunTest(const FString&)
     Preview->ActionCatalogue = Root->ActionCatalogue;
     Preview->ActionPresentationCatalogue = Root->ActionPresentationCatalogue;
     Preview->ItemDefinitions = Root->ItemDefinitions;
-    auto* Definition = NewObject<UGridConsumableDefinitionAsset>(Preview.Get());
+    auto* Definition = NewObject<UGridNonArmamentDefinitionAsset>(Preview.Get());
     Definition->ItemId = TEXT("Item_X63_PresentationOnly");
     Definition->DisplayName = FText::FromName(Definition->ItemId);
     Definition->Tags = {TEXT("QuickItem.Alchemy"), Tags::Potion()};

@@ -13,7 +13,7 @@ namespace
 {
 	void AddStackDefinition(UGridItemSystemAsset& Root, FName Id)
 	{
-		auto* Definition = NewObject<UGridGenericStackableDefinitionAsset>(&Root);
+		auto* Definition = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Definition->ItemId = Id;
 		Definition->DisplayName = FText::FromName(Id);
 		Definition->MaxStack = 10;

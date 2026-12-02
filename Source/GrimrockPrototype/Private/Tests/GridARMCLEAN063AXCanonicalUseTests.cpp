@@ -20,7 +20,7 @@ namespace ARMCLEAN063AX
         AGrimrockPartyPawn* Pawn = nullptr;
         UGridPartyInventoryComponent* Inventory = nullptr;
         UGridItemSubsystem* Registry = nullptr;
-        UGridConsumableDefinitionAsset* Consumable = nullptr;
+        UGridNonArmamentDefinitionAsset* Consumable = nullptr;
         UGridItemSystemAsset* System = nullptr;
         static FName ItemId() { return TEXT("Item_ARM063AX_SyntheticHeal"); }
         static FName ActionId() { return TEXT("Use_ARM063AX_SyntheticHeal"); }
@@ -56,7 +56,7 @@ namespace ARMCLEAN063AX
             System = DuplicateObject<UGridItemSystemAsset>(Production, GetTransientPackage());
             System->ActionCatalogue =
                 DuplicateObject<UGridActionCatalogueAsset>(Production->ActionCatalogue, System);
-            Consumable = NewObject<UGridConsumableDefinitionAsset>(System);
+            Consumable = NewObject<UGridNonArmamentDefinitionAsset>(System);
             Consumable->ItemId = ItemId();
             Consumable->DisplayName = FText::FromString(TEXT("Potion de test canonique"));
             Consumable->WeightKg = 0.2f;
@@ -65,7 +65,7 @@ namespace ARMCLEAN063AX
             Binding.ActionId = ActionId();
             Binding.PresentationId =
                 Production->ActionPresentationCatalogue->Presentations[0].PresentationId;
-            Consumable->UseActions.Add(Binding);
+            Consumable->ActionBindings.Add(Binding);
             System->ItemDefinitions.Add(Consumable);
             FGridAction Heal;
             Heal.ActionId = ActionId();

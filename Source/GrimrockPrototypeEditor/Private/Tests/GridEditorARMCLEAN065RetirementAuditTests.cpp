@@ -34,6 +34,8 @@ bool FGridEditorARMCLEAN065NativeAudit::RunTest(const FString&)
     };
     const FRedirectCase Classes[] = {
         {TEXT("GridCanonicalItemDefinitionAsset"), TEXT("GridItemDefinitionAsset"), UGridItemDefinitionAsset::StaticClass()},
+        {TEXT("GridConsumableDefinitionAsset"), TEXT("GridNonArmamentDefinitionAsset"), UGridNonArmamentDefinitionAsset::StaticClass()},
+        {TEXT("GridGenericStackableDefinitionAsset"), TEXT("GridNonArmamentDefinitionAsset"), UGridNonArmamentDefinitionAsset::StaticClass()},
         {TEXT("GridCanonicalWeaponCatalogueAsset"), TEXT("GridWeaponCatalogueAsset"), UGridWeaponCatalogueAsset::StaticClass()},
         {TEXT("GridCanonicalWeaponVisualCatalogueAsset"), TEXT("GridWeaponVisualCatalogueAsset"), UGridWeaponVisualCatalogueAsset::StaticClass()}
     };
@@ -148,8 +150,19 @@ bool FGridEditorARMCLEAN065NativeAudit::RunTest(const FString&)
         TEXT("EmptyVial"), TEXT("Gem_Blue"), TEXT("GoblinKnife"),
         TEXT("Key_Copper"), TEXT("Key_Iron"), TEXT("Shuriken"), TEXT("Stone")
     };
+    const TSet<FName> FormerGenericStacks = {
+        TEXT("DA_Item_EmptyVial"), TEXT("DA_Item_RatTooth"), TEXT("DA_Item_SurfaceCatalyst_01")
+    };
+    const TSet<FName> FormerConsumables = {
+        TEXT("DA_Item_Antidote"), TEXT("DA_Item_Bomb_Fire"), TEXT("DA_Item_Bomb_Toxic"),
+        TEXT("DA_Item_DefensiveElixir_Fire"), TEXT("DA_Item_DefensiveElixir_Ice"),
+        TEXT("DA_Item_DefensiveElixir_Lightning"), TEXT("DA_Item_DefensiveElixir_Poison"),
+        TEXT("DA_Item_Flask_Acid"), TEXT("DA_Item_Flask_CorrosiveCloud"),
+        TEXT("DA_Item_Panacea"), TEXT("DA_Item_Potion_Healing_01"), TEXT("DA_Item_RatMeat")
+    };
     int32 RedirectedPaths = 0;
     int32 RedirectedIds = 0;
+    int32 RedirectedTypes = 0;
     for (const auto& Value : ActivePackages)
     {
         const FString Target = Value->AsString();
@@ -186,7 +199,22 @@ bool FGridEditorARMCLEAN065NativeAudit::RunTest(const FString&)
             FormerSoftPath.ToString(), TargetPath);
         TestTrue(TEXT("Redirected soft path loads the live primary data asset"), FormerSoftPath.TryLoad() == Asset);
         const FPrimaryAssetId CurrentId = Asset->GetPrimaryAssetId();
-        const FPrimaryAssetId OldId(CurrentId.PrimaryAssetType, FName(*FormerName));
+        FPrimaryAssetType FormerType = CurrentId.PrimaryAssetType;
+        if (FormerGenericStacks.Contains(CurrentId.PrimaryAssetName))
+        {
+            FormerType = FPrimaryAssetType(TEXT("GridGenericStackableDefinitionAsset"));
+        }
+        else if (FormerConsumables.Contains(CurrentId.PrimaryAssetName))
+        {
+            FormerType = FPrimaryAssetType(TEXT("GridConsumableDefinitionAsset"));
+        }
+        if (FormerType != CurrentId.PrimaryAssetType)
+        {
+            if (TestEqual(TEXT("PrimaryAssetId of the former class redirects for the current package name"),
+                UAssetManager::Get().GetRedirectedPrimaryAssetId(FPrimaryAssetId(FormerType, CurrentId.PrimaryAssetName)),
+                CurrentId)) ++RedirectedTypes;
+        }
+        const FPrimaryAssetId OldId(FormerType, FName(*FormerName));
         if (OldId == CurrentId)
         {
             TestFalse(TEXT("Unchanged PrimaryAssetId has no artificial self-redirect"),
@@ -200,6 +228,7 @@ bool FGridEditorARMCLEAN065NativeAudit::RunTest(const FString&)
     }
     TestEqual(TEXT("All 53 former object paths resolve without native redirectors"), RedirectedPaths, 53);
     TestEqual(TEXT("Exactly 50 derived PrimaryAssetIds redirect to live identities"), RedirectedIds, 50);
+    TestEqual(TEXT("All 15 former item types redirect for the current package names"), RedirectedTypes, 15);
     const auto& Categories = Audit.Report->GetArrayField(TEXT("puzzle_category_sources"));
     TestEqual(TEXT("No obsolete type source remains after cutover"), Categories.Num(), 0);
     TSet<FName> CategoryIds;

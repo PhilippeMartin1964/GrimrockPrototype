@@ -208,13 +208,13 @@ bool FGridTD0737RatLootDefinitionsNormalizedTest::RunTest(const FString& Paramet
 	{
 		return false;
 	}
-	TestTrue(TEXT("Rat meat retains the canonical consumable class"),
-		RatMeat->IsA<UGridConsumableDefinitionAsset>());
+	TestTrue(TEXT("Rat meat is authored as a non-armament item"),
+		RatMeat->GetClass() == UGridNonArmamentDefinitionAsset::StaticClass());
 	TestTrue(TEXT("Rat meat retains Food category"),
 		RatMeat->Tags.Contains(GridInventoryCategoryTags::Food()));
 	TestTrue(TEXT("Rat meat validates canonical identity"), RatMeat->HasValidIdentity());
-	TestTrue(TEXT("Rat tooth retains the canonical stackable class"),
-		RatTooth->IsA<UGridGenericStackableDefinitionAsset>());
+	TestTrue(TEXT("Rat tooth is authored as a non-armament item"),
+		RatTooth->GetClass() == UGridNonArmamentDefinitionAsset::StaticClass());
 	TestTrue(TEXT("Rat tooth retains Component category"),
 		RatTooth->Tags.Contains(GridInventoryCategoryTags::Component()));
 	TestTrue(TEXT("Rat tooth validates canonical identity"), RatTooth->HasValidIdentity());

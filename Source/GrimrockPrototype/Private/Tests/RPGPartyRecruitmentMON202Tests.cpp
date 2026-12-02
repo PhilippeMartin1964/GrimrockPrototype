@@ -158,7 +158,7 @@ bool FGridMON202InventoryOwnershipNormalizationTest::RunTest(const FString& Para
 
 	FGridCanonicalWeightTestWorld Fixture({}, [](UGridItemSystemAsset& Root)
 	{
-		auto* Item = NewObject<UGridGenericStackableDefinitionAsset>(&Root);
+		auto* Item = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Item->ItemId = TEXT("Item_TestRecruitment");
 		Item->DisplayName = FText::FromString(TEXT("Objet de recrutement"));
 		Item->WeightKg = 1.25f;

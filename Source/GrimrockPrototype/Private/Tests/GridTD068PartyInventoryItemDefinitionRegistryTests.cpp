@@ -69,7 +69,7 @@ bool FGridTD068PartyInventoryItemDefinitionRegistryContractTest::RunTest(const F
 		{ CursorId, 1.0f }, { HotbarQuickItemId, 1.0f }, { OtherRegisteredId, 1.0f }
 	}, [&](UGridItemSystemAsset& Root)
 	{
-		auto* Stack = NewObject<UGridGenericStackableDefinitionAsset>(&Root);
+		auto* Stack = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Stack->ItemId = StackId;
 		Stack->DisplayName = StackName;
 		Stack->WeightKg = 2.5f;

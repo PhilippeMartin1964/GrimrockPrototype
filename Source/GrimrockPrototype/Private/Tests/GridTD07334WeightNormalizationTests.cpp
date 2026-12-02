@@ -65,7 +65,7 @@ bool FGridTD07334LiveProjectionTest::RunTest(const FString& Parameters)
 	using namespace GridTD07334Normalization;
 	FGridCanonicalWeightTestWorld Fixture(TMap<FName, float>{}, [](UGridItemSystemAsset& Root)
 	{
-		auto* Pack = NewObject<UGridGenericStackableDefinitionAsset>(&Root);
+		auto* Pack = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Pack->ItemId = TEXT("TD07334_NormalizedPack");
 		Pack->DisplayName = FText::FromName(Pack->ItemId);
 		Pack->WeightKg = 3.0f;

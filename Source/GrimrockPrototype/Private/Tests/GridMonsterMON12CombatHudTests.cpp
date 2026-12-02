@@ -118,11 +118,11 @@ namespace
 	{
 		return Registry.AttachWithWeights(World, {}, [&](UGridItemSystemAsset& Root)
 		{
-			auto* Item = NewObject<UGridConsumableDefinitionAsset>(&Root);
+			auto* Item = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 			Item->ItemId = ItemId;
 			Item->DisplayName = Definition.DisplayName;
 			Item->MaxStack = 10;
-			FGridCanonicalLootTestScope::BindDetailedAction(Root, Item->UseActions, Definition);
+			FGridCanonicalLootTestScope::BindDetailedAction(Root, Item->ActionBindings, Definition);
 			Root.ItemDefinitions.Add(Item);
 		});
 	}

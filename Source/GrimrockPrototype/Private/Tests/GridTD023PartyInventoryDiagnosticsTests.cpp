@@ -14,7 +14,7 @@ bool FGridTD023PartyInventoryDiagnosticsContractTest::RunTest(const FString& Par
 
 	FGridCanonicalWeightTestWorld Fixture(TMap<FName, float>{}, [](UGridItemSystemAsset& Root)
 	{
-		auto* Stone = NewObject<UGridGenericStackableDefinitionAsset>(&Root);
+		auto* Stone = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Stone->ItemId = TEXT("TD02_Stone");
 		Stone->DisplayName = FText::FromString(TEXT("Stone"));
 		Stone->WeightKg = 1.f;

@@ -105,7 +105,7 @@ bool FGridPUZZLE01Lua02RuntimeGuardianDoorCompletionTest::RunTest(const FString&
 	for (auto& Item : TestRoot->ItemDefinitions)
 	{
 		if (!Item || Item->ItemId != BlueGemId) continue;
-		auto* Gem = NewObject<UGridGenericStackableDefinitionAsset>(TestRoot.Get());
+		auto* Gem = NewObject<UGridNonArmamentDefinitionAsset>(TestRoot.Get());
 		Gem->ItemId = Item->ItemId;
 		Gem->DisplayName = Item->DisplayName;
 		Gem->Description = Item->Description;

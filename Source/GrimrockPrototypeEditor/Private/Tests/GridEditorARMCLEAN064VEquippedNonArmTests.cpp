@@ -6,6 +6,7 @@
 #include "ARMEMENT/GridItemArchitectureMigrationCommandlet.h"
 #include "Engine/GameInstance.h"
 #include "Internationalization/Internationalization.h"
+#include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "Runtime/Items/GridItemCatalogues.h"
 #include "Runtime/Items/GridItemDefinitionAsset.h"
 #include "Runtime/Items/GridItemSubsystem.h"
@@ -40,45 +41,11 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
     }
     const int32 ExpectedEquipped = OriginalCount == 32 ? 0 : 1;
     if (!TestEqual(TEXT("Exactly 3 QuickItems plus equipped detail"),
-            Root->ActionCatalogue->DetailedActions.Num(), 3 + ExpectedEquipped + (OriginalCount == 48 ? 10 : 0)) ||
-        !TestEqual(TEXT("Original full presentation is authored only after V"),
-            Root->ActionPresentationCatalogue->DetailedPresentations.Num(), ExpectedEquipped))
+            Root->ActionCatalogue->DetailedActions.Num(), 3 + ExpectedEquipped + (OriginalCount == 48 ? 10 : 0)))
     {
         return false;
     }
-    // Read-only proof on a transient catalogue: preserve every reflected field
-    // of the actual detailed profiles, including all ordered soft references.
-    TStrongObjectPtr<UGridActionPresentationCatalogueAsset> Candidate(
-        NewObject<UGridActionPresentationCatalogueAsset>());
-    Candidate->Presentations = Root->ActionPresentationCatalogue->Presentations;
-    Candidate->EquipmentDefensePresentations = Root->ActionPresentationCatalogue->EquipmentDefensePresentations;
-    for (const FGridRuntimePresentation& Record : Root->ActionPresentationCatalogue->DetailedPresentations)
-    {
-        const FGridPlayerAttackPresentationProfile& P = Record.Profile;
-        FGridActionPresentation Converted;
-        if (!TestTrue(TEXT("Native presentation conversion is lossless"),
-            GridEditorItemArchitectureSnapshot::ConvertPresentation(Record.PresentationId, P, Converted)))
-        {
-            return false;
-        }
-        Candidate->Presentations.Add(MoveTemp(Converted));
-    }
-    Errors.Reset();
-    if (!TestTrue(TEXT("Single presentation collection validates in memory"), Candidate->Validate(Errors)) ||
-        !TestEqual(TEXT("All presentation IDs retained"),
-            Candidate->Presentations.Num(),
-            Root->ActionPresentationCatalogue->Presentations.Num() + ExpectedEquipped))
-    {
-        for (const FString& Error : Errors) { AddError(Error); }
-        return false;
-    }
-    for (const FGridRuntimePresentation& Record : Root->ActionPresentationCatalogue->DetailedPresentations)
-    {
-        if (!TestNotNull(TEXT("Original detailed ID resolves in the single collection"),
-            Candidate->Find(Record.PresentationId))) return false;
-    }
-    // On the real current 48-definition registry, exercise the exact native
-    // witness builder used by the read-only commandlet. No filesystem writes.
+    // Compare repeated native reads without modifying the production packages.
     if (OriginalCount == 48)
     {
         FString Manifest, Repeated, Error;
@@ -88,7 +55,7 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
             return false;
         }
         if (!TestTrue(TEXT("Native authoring witness is repeatable"), GridEditorItemArchitectureSnapshot::Build(*Root.Get(), Repeated, Error)) ||
-            !TestTrue(TEXT("Repeated read-only witnesses match exactly"), Manifest == Repeated) ||
+            !TestTrue(TEXT("Repeated read-only witnesses match exactly"), Manifest.Equals(Repeated, ESearchCase::CaseSensitive)) ||
             !TestTrue(TEXT("Witness covers 466 physical level projections"), Manifest.Contains(TEXT("ResolvedCount=3:466"))))
             return false;
     }
@@ -187,14 +154,16 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
                     [&Source](const FGridItemActionBinding& Binding) {
                         return Binding.ActionId == Source.ActionId;
                     });
-            const FGridPlayerAttackPresentationProfile* SavedPresentation = Link ?
-                Root->ActionPresentationCatalogue->FindDetailed(Link->PresentationId) : nullptr;
-            if (!TestNotNull(TEXT("Full presentation is persisted globally"),
+            const FGridActionPresentation* SavedPresentation = Link ?
+                Root->ActionPresentationCatalogue->Find(Link->PresentationId) : nullptr;
+            FGridPlayerAttackPresentationProfile ExpectedPresentation;
+            if (!TestNotNull(TEXT("Presentation is persisted in the global catalogue"),
                     SavedPresentation) ||
+                !TestTrue(TEXT("The persisted presentation projects a complete attack profile"),
+                    FGridAttackPresentationReadModel::ProjectProfile(*SavedPresentation, ExpectedPresentation)) ||
                 !TestTrue(TEXT("No authored presentation VFX/audio/motion lost"),
                     FGridPlayerAttackPresentationProfile::StaticStruct()->
-                        CompareScriptStruct(&AuthoritativePresentation,
-                            SavedPresentation, 0)))
+                        CompareScriptStruct(&AuthoritativePresentation, &ExpectedPresentation, 0)))
             {
                 return false;
             }
@@ -210,38 +179,53 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
         return false;
     }
 
-    // The Windows validation agent keeps its reports outside the project. Regular
-    // Editor Automation and the default local report run only the in-memory proof.
     FString IsolationRoot;
     if (!GridAutomationSaveIsolation::ReadRoot(IsolationRoot))
     {
         return true;
     }
     IsolationRoot = GridAutomationSaveIsolation::FullDirectory(IsolationRoot);
-    if (FPaths::IsUnderDirectory(IsolationRoot, FPaths::ConvertRelativePathToFull(FPaths::ProjectDir())))
+    const FString ReportRoot = FPaths::GetPath(IsolationRoot);
+    const FString AutomationRoot = FPaths::GetPath(ReportRoot);
+    const FString RunsRoot = FPaths::GetPath(FPaths::GetPath(AutomationRoot));
+    if (FPaths::GetCleanFilename(RunsRoot) != TEXT("Runs") ||
+        FPaths::GetCleanFilename(AutomationRoot) != TEXT("Automation") ||
+        FPaths::IsUnderDirectory(RunsRoot, FPaths::ConvertRelativePathToFull(FPaths::ProjectDir())))
     {
         return true;
     }
     if (!GridAutomationSaveIsolation::Require(*this) ||
-        !TestEqual(TEXT("Native witness archives the 48-definition production registry"), OriginalCount, 48))
+        !TestEqual(TEXT("Native parity checks the 48-definition production registry"), OriginalCount, 48))
     {
         return false;
     }
 
-    const FString Witness = IsolationRoot / TEXT("Before.txt");
+    // Read only the archived report of the pre-migration revision, in the
+    // same private validation directory as the current report.
+    TArray<FString> CaptureRuns;
+    IFileManager::Get().FindFiles(CaptureRuns, *(RunsRoot / TEXT("b1d852b8ff4d-*")), false, true);
+    TArray<FString> WitnessFiles;
+    for (const FString& CaptureRun : CaptureRuns)
+    {
+        IFileManager::Get().FindFilesRecursive(
+            WitnessFiles, *(RunsRoot / CaptureRun / TEXT("Automation")), TEXT("Before.txt"), true, false);
+    }
+    if (!TestEqual(TEXT("An archived pre-migration native witness is available"), WitnessFiles.Num(), 1))
+    {
+        return false;
+    }
+
     FInternationalization& Internationalization = FInternationalization::Get();
     FInternationalization::FCultureStateSnapshot PreviousCulture;
     Internationalization.BackupCultureState(PreviousCulture);
     bool bWitnessVerified = false;
-    if (TestTrue(TEXT("Native witness uses the documented English culture"),
+    if (TestTrue(TEXT("Native parity uses the archived English culture"),
         Internationalization.SetCurrentCulture(TEXT("en"))))
     {
         TStrongObjectPtr<UGridItemArchitectureMigrationCommandlet> Migration(
             NewObject<UGridItemArchitectureMigrationCommandlet>());
-        bWitnessVerified = TestEqual(TEXT("Native witness captured in the isolated report"),
-            Migration->Main(FString::Printf(TEXT("-Capture=\"%s\""), *Witness)), 0) &&
-            TestEqual(TEXT("Archived native witness matches on readback"),
-                Migration->Main(FString::Printf(TEXT("-Verify=\"%s\""), *Witness)), 0);
+        bWitnessVerified = TestEqual(TEXT("Migrated native reads match the archived reference"),
+            Migration->Main(FString::Printf(TEXT("-Verify=\"%s\""), *WitnessFiles[0])), 0);
     }
     Internationalization.RestoreCultureState(PreviousCulture);
     return bWitnessVerified;

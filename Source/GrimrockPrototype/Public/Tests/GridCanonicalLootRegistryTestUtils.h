@@ -37,11 +37,12 @@ namespace GridCanonicalLootRegistryTestUtils
             if (I >= 38)
             {
                 const int32 J = I - 38;
-                const auto* C = Cast<UGridConsumableDefinitionAsset>(D);
+                const auto* C = Cast<UGridNonArmamentDefinitionAsset>(D);
                 const bool bPotion = J == 0 || (J >= 3 && J <= 6) || J == 9;
-                if (!C || C->ItemId != AlchemyIds[J] || C->WeightKg != 0.f || C->MaxStack != 1 ||
-                    C->UseActions.Num() != 1 || C->UseActions[0].ActionId != ActionIds[J] ||
-                    C->UseActions[0].PresentationId != FName(TEXT("PRES_AttackNoFX")) ||
+                if (!C || C->GetClass() != UGridNonArmamentDefinitionAsset::StaticClass() ||
+                    C->ItemId != AlchemyIds[J] || C->WeightKg != 0.f || C->MaxStack != 1 ||
+                    C->ActionBindings.Num() != 1 || C->ActionBindings[0].ActionId != ActionIds[J] ||
+                    C->ActionBindings[0].PresentationId != FName(TEXT("PRES_AttackNoFX")) ||
                     C->Tags.Contains(GridInventoryCategoryTags::Potion()) != bPotion ||
                     Root.ActionCatalogue->DetailedActions[4+J].Definition.ActionId != ActionIds[J])
                     return false;
@@ -53,12 +54,9 @@ namespace GridCanonicalLootRegistryTestUtils
                 continue;
             }
             const int32 J = I-34;
-            const UClass* Class = J == 0 ? UGridNonArmamentDefinitionAsset::StaticClass() :
-                J == 2 ? UGridConsumableDefinitionAsset::StaticClass() :
-                UGridGenericStackableDefinitionAsset::StaticClass();
             const FName Tag = J == 0 ? GridInventoryCategoryTags::Weapon() :
                 J == 2 ? GridInventoryCategoryTags::Food() : GridInventoryCategoryTags::Component();
-            if (D->ItemId != IDs[J] || D->GetClass() != Class ||
+            if (D->ItemId != IDs[J] || D->GetClass() != UGridNonArmamentDefinitionAsset::StaticClass() ||
                 !GridPuzzleCategoryTags::MatchesBeforeOrAfter(D->Tags, {Tag},
                     J == 0 ? FName(TEXT("Weapon")) : J == 2 ? FName(TEXT("Food")) : FName(TEXT("Component")))) return false;
         }

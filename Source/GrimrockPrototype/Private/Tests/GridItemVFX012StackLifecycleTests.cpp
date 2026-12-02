@@ -104,7 +104,7 @@ bool FGridItemVFX012StackLifecycleTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Potion definition registers in an isolated ItemSystem"),
         RegistryScope.AttachWithWeights(TestWorld.World, {}, [&](UGridItemSystemAsset& Root)
         {
-            auto* Potion = NewObject<UGridConsumableDefinitionAsset>(&Root);
+            auto* Potion = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
             Potion->ItemId = PotionId;
             Potion->DisplayName = FText::FromString(TEXT("Permanent bubbling potion"));
             Potion->MaxStack = 10;

@@ -327,8 +327,7 @@ struct GRIMROCKPROTOTYPE_API FGridActionPresentation
 	bool IsValid() const;
 };
 
-/** Full player presentation data where compact channels are not yet a
- * proven lossless projection; disjoint IDs in the SAME global catalogue. */
+/** Serialized input for the OPT01 native catalogue resave. */
 USTRUCT(BlueprintType)
 struct GRIMROCKPROTOTYPE_API FGridRuntimePresentation
 {
@@ -350,16 +349,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentations")
 	TArray<FGridActionPresentation> Presentations;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentations|Detailed")
-	TArray<FGridRuntimePresentation> DetailedPresentations;
-
 	/** Reactions after an actual defense, keyed by the defending armament. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentations|Defense")
 	TMap<FName, FName> EquipmentDefensePresentations;
 
 	const FGridActionPresentation* Find(FName PresentationId) const;
-	const FGridPlayerAttackPresentationProfile* FindDetailed(FName PresentationId) const;
 	bool Validate(TArray<FString>& Errors) const;
+	virtual void PostLoad() override;
+
+private:
+	// Retain the serialized input until the native packages are verified and resaved.
+	UPROPERTY()
+	TArray<FGridRuntimePresentation> DetailedPresentations;
 };
 
 USTRUCT(BlueprintType)

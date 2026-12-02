@@ -83,9 +83,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Visual")
 	TSoftObjectPtr<UStaticMesh> WorldMesh;
 
-	/** Explicit per-owner action bindings; mechanics/presentations stay in
-	 * the two global catalogues. Existing consumable UseActions remain until
-	 * their verified Editor cutover (never duplicate bindings per item). */
+	/** Stack capacity for every non-ARM item. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Stack", meta = (ClampMin = "1"))
+	int32 MaxStack = 1;
+
+	/** Explicit per-owner bindings to the global action and presentation catalogues. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Actions")
 	TArray<FGridItemActionBinding> ActionBindings;
 
@@ -143,19 +145,6 @@ public:
 };
 
 UCLASS(BlueprintType)
-class GRIMROCKPROTOTYPE_API UGridConsumableDefinitionAsset : public UGridNonArmamentDefinitionAsset
-{
-	GENERATED_BODY()
-
-public:
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Consumable", meta = (ClampMin = "1"))
-	int32 MaxStack = 1;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Consumable")
-	TArray<FGridItemActionBinding> UseActions;
-};
-
-UCLASS(BlueprintType)
 class GRIMROCKPROTOTYPE_API UGridAmmoDefinitionAsset : public UGridNonArmamentDefinitionAsset
 {
 	GENERATED_BODY()
@@ -163,21 +152,6 @@ class GRIMROCKPROTOTYPE_API UGridAmmoDefinitionAsset : public UGridNonArmamentDe
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo")
 	FName AmmoKindId = NAME_None;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ammo", meta = (ClampMin = "1"))
-	int32 MaxStack = 1;
-};
-
-/** Only generic non-ARM stacks. Consumables and ammo retain their OWN
- * existing MaxStack, never a second capacity or an inferred ItemType. */
-UCLASS(BlueprintType)
-class GRIMROCKPROTOTYPE_API UGridGenericStackableDefinitionAsset : public UGridNonArmamentDefinitionAsset
-{
-    GENERATED_BODY()
-
-public:
-    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item|Stack", meta = (ClampMin = "1"))
-    int32 MaxStack = 1;
 };
 
 UCLASS(BlueprintType)
@@ -186,11 +160,6 @@ class GRIMROCKPROTOTYPE_API UGridOtherEquipmentDefinitionAsset : public UGridNon
 	GENERATED_BODY()
 
 public:
-	/** Exact stack capacity for equipped non-ARM throwables. A weapon ARCHEtype
-	 * is not inferred from a stack, and non-stackable gear retains capacity 1. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Equipment|Stack", meta = (ClampMin = "1"))
-	int32 MaxStack = 1;
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Equipment")
 	TArray<EGridEquipmentSlot> EquipmentSlots;
 

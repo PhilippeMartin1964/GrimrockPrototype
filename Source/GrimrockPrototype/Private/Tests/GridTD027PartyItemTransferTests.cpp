@@ -83,7 +83,7 @@ bool FGridTD027PartyItemTransferCursorFacadeContractTest::RunTest(const FString&
 	FGridCanonicalLootTestScope Scope;
 	if (!TestTrue(TEXT("Canonical transfer stack"), Scope.AttachWithWeights(TestWorld.World, {}, [](UGridItemSystemAsset& Root)
 	{
-		auto* Stack = NewObject<UGridGenericStackableDefinitionAsset>(&Root);
+		auto* Stack = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Stack->ItemId = TEXT("TD027_CursorTransferItem");
 		Stack->DisplayName = FText::FromString(TEXT("TD02.7 Cursor Transfer Item"));
 		Stack->WeightKg = 0.5f;

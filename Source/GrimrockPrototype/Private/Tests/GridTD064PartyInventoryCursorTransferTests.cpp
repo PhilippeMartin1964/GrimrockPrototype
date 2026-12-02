@@ -40,7 +40,7 @@ bool FGridTD064PartyInventoryCursorTransferContractTest::RunTest(const FString& 
 	const FName WeaponBId(TEXT("WeaponB_TD064"));
 	FGridCanonicalWeightTestWorld Fixture({{TEXT("TemporaryCursor_TD064"), 1.f}}, [&](UGridItemSystemAsset& Root)
 	{
-		auto* Stack = NewObject<UGridGenericStackableDefinitionAsset>(&Root);
+		auto* Stack = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Stack->ItemId = StackId;
 		Stack->DisplayName = FText::FromName(StackId);
 		Stack->WeightKg = 1.f;

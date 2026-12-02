@@ -109,7 +109,7 @@ bool FGridTD064InventoryStackMergeTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Canonical stack definitions registered"), Scope.AttachWithWeights(
 		TestWorld.World, {{OtherDefinition, 0.f}}, [&](UGridItemSystemAsset& Root)
 		{
-			auto* Stone = NewObject<UGridGenericStackableDefinitionAsset>(&Root);
+			auto* Stone = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 			Stone->ItemId = StoneDefinition;
 			Stone->DisplayName = FText::FromString(TEXT("Pierre TD06.4 merge"));
 			Stone->MaxStack = 10;

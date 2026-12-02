@@ -1,4 +1,5 @@
 #include "Runtime/Items/GridItemCatalogues.h"
+#include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "Runtime/Items/GridInventoryCategoryTags.h"
 #include "Runtime/Items/GridPuzzleCategoryTags.h"
 
@@ -28,14 +29,58 @@ namespace
 			}
 			Seen.Add(Binding.ActionId);
 			if ((!Actions->Find(Binding.ActionId) && !Actions->FindDetailed(Binding.ActionId)) ||
-			(!Presentations->Find(Binding.PresentationId) &&
-			 !Presentations->FindDetailed(Binding.PresentationId)))
+				!Presentations->Find(Binding.PresentationId))
 			{
 				bValid = AddError(Errors, FString::Printf(TEXT("%s: unknown action/presentation %s/%s"),
 					*Owner, *Binding.ActionId.ToString(), *Binding.PresentationId.ToString()));
 			}
 		}
 		return bValid;
+	}
+
+	bool ConvertDetailedPresentation(FName PresentationId, const FGridPlayerAttackPresentationProfile& P,
+		FGridActionPresentation& Converted)
+	{
+		Converted = FGridActionPresentation();
+		Converted.PresentationId = PresentationId;
+		Converted.MotionStyle = P.MotionStyle;
+		Converted.bAnimateHeldItem = P.bAnimateHeldItem;
+		Converted.MotionDurationSeconds = P.MotionDurationSeconds;
+		Converted.ImpactDelaySeconds = P.ImpactDelaySeconds;
+		Converted.RecoveryDelaySeconds = P.RecoveryDelaySeconds;
+		Converted.PeakLocationOffset = P.PeakLocationOffset;
+		Converted.PeakRotationOffset = P.PeakRotationOffset;
+		Converted.FeedbackDurationSeconds = P.FeedbackDurationSeconds;
+		Converted.CriticalAudioSurface = P.CriticalAudioSurface;
+		const auto CopyAudio = [](const FGridPlayerAttackAudioDefinition& From, FGridAudioVariants& To)
+		{
+			To.Sounds = From.Sounds;
+			To.VolumeMultiplier = From.VolumeMultiplier;
+			To.PitchMin = From.PitchMin;
+			To.PitchMax = From.PitchMax;
+		};
+		const auto CopyVFX = [](const FGridPlayerAttackVFXDefinition& From, FGridVFXVariants& To)
+		{
+			To.Systems = From.Systems;
+			To.bAttachToHeldItem = From.bAttachToHeldItem;
+			To.SocketName = From.SocketName;
+			To.LocationOffset = From.LocationOffset;
+			To.RotationOffset = From.RotationOffset;
+			To.Scale = From.Scale;
+		};
+		CopyAudio(P.AttackAudio, Converted.AttackAudio);
+		CopyAudio(P.ImpactHitAudio, Converted.ImpactHitAudio);
+		CopyAudio(P.ImpactMissAudio, Converted.ImpactMissAudio);
+		CopyAudio(P.ImpactFleshAudio, Converted.ImpactFleshAudio);
+		CopyAudio(P.ImpactMetalAudio, Converted.ImpactMetalAudio);
+		CopyAudio(P.ImpactWoodAudio, Converted.ImpactWoodAudio);
+		CopyAudio(P.CriticalAudio, Converted.CriticalAudio);
+		CopyVFX(P.AttackVFX, Converted.AttackVFX);
+		CopyVFX(P.ImpactHitVFX, Converted.ImpactHitVFX);
+		CopyVFX(P.ImpactMissVFX, Converted.ImpactMissVFX);
+		FGridPlayerAttackPresentationProfile RoundTrip;
+		return Converted.IsValid() && FGridAttackPresentationReadModel::ProjectProfile(Converted, RoundTrip) &&
+			FGridPlayerAttackPresentationProfile::StaticStruct()->CompareScriptStruct(&P, &RoundTrip, 0);
 	}
 }
 
@@ -179,15 +224,28 @@ const FGridActionPresentation* UGridActionPresentationCatalogueAsset::Find(
 	});
 }
 
-const FGridPlayerAttackPresentationProfile*
-UGridActionPresentationCatalogueAsset::FindDetailed(FName PresentationId) const
+void UGridActionPresentationCatalogueAsset::PostLoad()
 {
-	const FGridRuntimePresentation* Entry = DetailedPresentations.FindByPredicate(
-		[PresentationId](const FGridRuntimePresentation& Candidate)
+	Super::PostLoad();
+	if (DetailedPresentations.IsEmpty())
+	{
+		return;
+	}
+
+	TArray<FGridActionPresentation> Converted;
+	Converted.Reserve(DetailedPresentations.Num());
+	for (const FGridRuntimePresentation& Entry : DetailedPresentations)
+	{
+		FGridActionPresentation Presentation;
+		if (Find(Entry.PresentationId) ||
+			!ConvertDetailedPresentation(Entry.PresentationId, Entry.Profile, Presentation))
 		{
-			return Candidate.PresentationId == PresentationId;
-		});
-	return Entry ? &Entry->Profile : nullptr;
+			return;
+		}
+		Converted.Add(MoveTemp(Presentation));
+	}
+	Presentations.Append(MoveTemp(Converted));
+	DetailedPresentations.Reset();
 }
 
 bool UGridActionPresentationCatalogueAsset::Validate(TArray<FString>& Errors) const
@@ -203,16 +261,9 @@ bool UGridActionPresentationCatalogueAsset::Validate(TArray<FString>& Errors) co
 		}
 		Seen.Add(Entry.PresentationId);
 	}
-	for (const FGridRuntimePresentation& Detailed : DetailedPresentations)
+	if (!DetailedPresentations.IsEmpty())
 	{
-		if (Detailed.PresentationId.IsNone() ||
-			Seen.Contains(Detailed.PresentationId) ||
-			!Detailed.Profile.IsValid())
-		{
-			bValid = AddError(Errors,
-				TEXT("Presentation catalogue: duplicate or invalid detailed profile"));
-		}
-		Seen.Add(Detailed.PresentationId);
+		bValid = AddError(Errors, TEXT("Presentation catalogue: detailed profile could not be imported without loss"));
 	}
 	for (const auto& Binding : EquipmentDefensePresentations)
 	{
@@ -694,9 +745,9 @@ bool UGridItemSystemAsset::Validate(TArray<FString>& Errors) const
 		}
 		if (const UGridAmmoDefinitionAsset* Ammo = Cast<UGridAmmoDefinitionAsset>(Item))
 		{
-			if (Ammo->AmmoKindId.IsNone() || Ammo->MaxStack < 1)
+			if (Ammo->AmmoKindId.IsNone())
 			{
-				bValid = AddError(Errors, TEXT("Item system: invalid ammunition kind/stack"));
+				bValid = AddError(Errors, TEXT("Item system: invalid ammunition kind"));
 			}
 			else if (AmmoKinds.Contains(Ammo->AmmoKindId))
 			{
@@ -710,34 +761,12 @@ bool UGridItemSystemAsset::Validate(TArray<FString>& Errors) const
 		if (const UGridNonArmamentDefinitionAsset* NonArm =
 			Cast<UGridNonArmamentDefinitionAsset>(Item))
 		{
-			if (const UGridConsumableDefinitionAsset* Consumable =
-				Cast<UGridConsumableDefinitionAsset>(Item))
+			if (NonArm->MaxStack < 1)
 			{
-				if (!NonArm->ActionBindings.IsEmpty() && !Consumable->UseActions.IsEmpty())
-				{
-					bValid = AddError(Errors,
-						TEXT("Item system: consumable action bindings have duplicate owners"));
-				}
+				bValid = AddError(Errors, TEXT("Item system: invalid non-armament stack size"));
 			}
 			bValid = ValidateBindings(NonArm->ActionBindings, ActionCatalogue,
 				ActionPresentationCatalogue, Item->ItemId.ToString(), Errors) && bValid;
-		}
-		if (const UGridConsumableDefinitionAsset* Consumable = Cast<UGridConsumableDefinitionAsset>(Item))
-		{
-			if (Consumable->MaxStack < 1)
-			{
-				bValid = AddError(Errors, TEXT("Item system: invalid consumable stack size"));
-			}
-			bValid = ValidateBindings(Consumable->UseActions, ActionCatalogue,
-				ActionPresentationCatalogue, Item->ItemId.ToString(), Errors) && bValid;
-		}
-		if (const UGridGenericStackableDefinitionAsset* GenericStack =
-			Cast<UGridGenericStackableDefinitionAsset>(Item))
-		{
-			if (GenericStack->MaxStack < 1)
-			{
-				bValid = AddError(Errors, TEXT("Item system: invalid generic non-arm stack size"));
-			}
 		}
 		if (const UGridOtherEquipmentDefinitionAsset* Equipment =
 			Cast<UGridOtherEquipmentDefinitionAsset>(Item))

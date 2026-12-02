@@ -17,7 +17,7 @@ namespace Clean061
 		UGridItemSystemAsset* System = nullptr;
 		UGridArmamentDefinitionAsset* Sword = nullptr;
 		UGridArmamentDefinitionAsset* Shield = nullptr;
-		UGridConsumableDefinitionAsset* Potion = nullptr;
+		UGridNonArmamentDefinitionAsset* Potion = nullptr;
 		UGridAmmoDefinitionAsset* Ammo = nullptr;
 	};
 
@@ -98,14 +98,14 @@ namespace Clean061
 		F.Shield->WeightKg = 3.5f;
 		F.System->ItemDefinitions.Add(F.Shield);
 
-		F.Potion = NewObject<UGridConsumableDefinitionAsset>(F.System);
+		F.Potion = NewObject<UGridNonArmamentDefinitionAsset>(F.System);
 		F.Potion->ItemId = TEXT("TestPotion");
 		F.Potion->WeightKg = 0.3f;
 		F.Potion->MaxStack = 12;
 		FGridItemActionBinding UseBinding;
 		UseBinding.ActionId = TEXT("BasicStrike");
 		UseBinding.PresentationId = TEXT("BasicMotion");
-		F.Potion->UseActions.Add(UseBinding);
+		F.Potion->ActionBindings.Add(UseBinding);
 		F.System->ItemDefinitions.Add(F.Potion);
 
 		F.Ammo = NewObject<UGridAmmoDefinitionAsset>(F.System);

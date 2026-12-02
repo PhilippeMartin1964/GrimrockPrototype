@@ -26,7 +26,7 @@ namespace ARMCLEAN063AY
         UGameInstance* GI = nullptr;
         UGridItemSubsystem* Registry = nullptr;
         UGridItemSystemAsset* System = nullptr;
-        UGridConsumableDefinitionAsset* Item = nullptr;
+        UGridNonArmamentDefinitionAsset* Item = nullptr;
         AGrimrockPartyPawn* Pawn = nullptr;
         UGridPartyInventoryComponent* Inventory = nullptr;
 
@@ -58,7 +58,7 @@ namespace ARMCLEAN063AY
             System = DuplicateObject<UGridItemSystemAsset>(Production, GetTransientPackage());
             System->ActionCatalogue = DuplicateObject<UGridActionCatalogueAsset>(
                 Production->ActionCatalogue, System);
-            Item = NewObject<UGridConsumableDefinitionAsset>(System);
+            Item = NewObject<UGridNonArmamentDefinitionAsset>(System);
             Item->ItemId = ItemId();
             Item->DisplayName = FText::FromString(TEXT("AX/AY diagnostic cleanse"));
             Item->WeightKg = 0.2f;
@@ -67,7 +67,7 @@ namespace ARMCLEAN063AY
             Binding.ActionId = ActionId();
             Binding.PresentationId =
                 Production->ActionPresentationCatalogue->Presentations[0].PresentationId;
-            Item->UseActions.Add(Binding);
+            Item->ActionBindings.Add(Binding);
             System->ItemDefinitions.Add(Item);
 
             FGridAction Use;

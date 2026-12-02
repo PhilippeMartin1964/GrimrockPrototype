@@ -1,4 +1,5 @@
 #include "Runtime/Items/GridItemSubsystem.h"
+#include "Runtime/Combat/GridAttackPresentationReadModel.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGridCanonicalItems, Log, All);
 
@@ -122,6 +123,7 @@ bool UGridItemSubsystem::ResolveItem(FName ItemId, int32 ItemLevel, FGridResolve
 	if (const UGridNonArmamentDefinitionAsset* Other =
 		Cast<UGridNonArmamentDefinitionAsset>(Definition))
 	{
+		OutItem.MaxStack = Other->MaxStack;
 		OutItem.GenericThrow = Other->GenericThrow;
 		OutItem.LightEmitter = Other->LightEmitter;
 		OutItem.VisualEffects = Other->VisualEffects;
@@ -146,7 +148,6 @@ bool UGridItemSubsystem::ResolveItem(FName ItemId, int32 ItemLevel, FGridResolve
 		OutItem.ItemIcon = Ammo->Icon;
 		OutItem.WorldMesh = Ammo->WorldMesh;
 		OutItem.AmmoKindId = Ammo->AmmoKindId;
-		OutItem.MaxStack = Ammo->MaxStack;
 		OutItem.Error = EGridItemResolveError::None;
 		return true;
 	}
@@ -238,12 +239,9 @@ bool UGridItemSubsystem::ResolveItem(FName ItemId, int32 ItemLevel, FGridResolve
 			OutItem.WorldMesh = Other->WorldMesh;
 			OutItem.AvailableActions = Other->ActionBindings;
 		}
-		// ARM-CLEAN06.4Q: generic non-ARM stack capacity is an item-family
-		// authority, distinct from consumable and ammunition MaxStack.
 		if (const UGridOtherEquipmentDefinitionAsset* Equipment =
 			Cast<UGridOtherEquipmentDefinitionAsset>(Definition))
 		{
-			OutItem.MaxStack = Equipment->MaxStack;
 			OutItem.EquippedMesh = Equipment->GetEffectiveEquippedMesh();
 			// Hand and armor-slot permissions are authored on the ONE
 			// registered non-ARM equipment definition. A torch must not
@@ -256,17 +254,7 @@ bool UGridItemSubsystem::ResolveItem(FName ItemId, int32 ItemLevel, FGridResolve
 				Equipment->HandPolicy == EGridNonArmamentHandPolicy::TwoHanded &&
 				OutItem.NonArmEquipmentSlots.Contains(EGridEquipmentSlot::MainHand);
 		}
-		if (const UGridGenericStackableDefinitionAsset* Generic =
-			Cast<UGridGenericStackableDefinitionAsset>(Definition))
-		{
-			OutItem.MaxStack = Generic->MaxStack;
-		}
-		if (const UGridConsumableDefinitionAsset* Consumable =
-			Cast<UGridConsumableDefinitionAsset>(Definition))
-		{
-			OutItem.MaxStack = Consumable->MaxStack;
-			OutItem.AvailableActions = Consumable->UseActions;
-		}
+
 	}
 	OutItem.Error = EGridItemResolveError::None;
 	return true;
@@ -497,8 +485,7 @@ bool UGridItemSubsystem::ResolveDetailedNonArmAction(
 			return Candidate.ActionId == ActionId && !Candidate.PresentationId.IsNone();
 		});
 	if (!Binding || RootRegistry->ActionCatalogue->Find(Binding->ActionId) ||
-		RootRegistry->ActionPresentationCatalogue->Find(Binding->PresentationId) == nullptr &&
-		RootRegistry->ActionPresentationCatalogue->FindDetailed(Binding->PresentationId) == nullptr)
+		!RootRegistry->ActionPresentationCatalogue->Find(Binding->PresentationId))
 	{
 		return false;
 	}
@@ -584,13 +571,12 @@ bool UGridItemSubsystem::ResolveDetailedNonArmEquippedPresentation(
 	{
 		const FGridCombatActionDefinition* Action =
 			RootRegistry->ActionCatalogue->FindDetailed(Binding.ActionId);
-		const FGridPlayerAttackPresentationProfile* Profile =
-			RootRegistry->ActionPresentationCatalogue->FindDetailed(Binding.PresentationId);
+		const FGridActionPresentation* Presentation =
+			RootRegistry->ActionPresentationCatalogue->Find(Binding.PresentationId);
 		if (Action && Action->IsValid() &&
 			Action->SourcePolicy == EGridCombatActionSourcePolicy::Equipment &&
-			Profile && Profile->IsValid())
+			Presentation && FGridAttackPresentationReadModel::ProjectProfile(*Presentation, OutPresentation))
 		{
-			OutPresentation = *Profile;
 			return true;
 		}
 	}

@@ -68,7 +68,7 @@ bool FGridUIFilter01CategoryMappingTest::RunTest(const FString& Parameters)
 		Belt->EquipmentSlots.Add(EGridEquipmentSlot::Belt);
 		Root.ItemDefinitions.Add(Belt);
 
-		auto* Potion = NewObject<UGridConsumableDefinitionAsset>(&Root);
+		auto* Potion = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Potion->ItemId = PotionId;
 		Potion->DisplayName = FText::FromName(PotionId);
 		Potion->Tags.Add(GridInventoryCategoryTags::Potion());
@@ -117,7 +117,7 @@ bool FGridUIFilter01GridProjectionTest::RunTest(const FString& Parameters)
 
 	FGridCanonicalWeightTestWorld World({}, [](UGridItemSystemAsset& Root)
 	{
-		auto* Potion = NewObject<UGridConsumableDefinitionAsset>(&Root);
+		auto* Potion = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Potion->ItemId = TEXT("FilterPotion");
 		Potion->DisplayName = FText::FromName(Potion->ItemId);
 		Potion->Tags.Add(GridInventoryCategoryTags::Potion());

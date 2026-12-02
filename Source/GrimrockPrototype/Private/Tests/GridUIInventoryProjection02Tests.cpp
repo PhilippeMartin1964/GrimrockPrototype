@@ -48,7 +48,7 @@ bool FGridUIInventory02SortingProjectionTest::RunTest(const FString& Parameters)
 		Torch->Tags.Add(GridInventoryCategoryTags::Torch());
 		Root.ItemDefinitions.Add(Torch);
 
-		auto* Potion = NewObject<UGridConsumableDefinitionAsset>(&Root);
+		auto* Potion = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Potion->ItemId = TEXT("SortPotion");
 		Potion->DisplayName = FText::FromString(TEXT("Alpha Potion"));
 		Potion->WeightKg = 1.0f;
@@ -167,7 +167,7 @@ bool FGridUIInventory021FixedCapacityTest::RunTest(const FString& Parameters)
 	const FName PotionId(TEXT("FixedCapacityPotion"));
 	FGridCanonicalWeightTestWorld World({}, [PotionId](UGridItemSystemAsset& Root)
 	{
-		auto* Potion = NewObject<UGridConsumableDefinitionAsset>(&Root);
+		auto* Potion = NewObject<UGridNonArmamentDefinitionAsset>(&Root);
 		Potion->ItemId = PotionId;
 		Potion->DisplayName = FText::FromString(TEXT("Potion"));
 		Potion->Tags.Add(GridInventoryCategoryTags::Potion());

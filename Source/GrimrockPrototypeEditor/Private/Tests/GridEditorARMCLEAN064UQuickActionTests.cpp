@@ -64,11 +64,7 @@ bool FGridClean064UQuickActionMigration::RunTest(const FString&)
             const UGridNonArmamentDefinitionAsset* Item =
                 Cast<UGridNonArmamentDefinitionAsset>(Concrete);
             if (!IsValid(Item)) { continue; }
-            const UGridConsumableDefinitionAsset* Consumable =
-                Cast<UGridConsumableDefinitionAsset>(Item);
-            const TArray<FGridItemActionBinding>& Bindings = Consumable
-                ? Consumable->UseActions : Item->ActionBindings;
-            if (Bindings.ContainsByPredicate([&Saved](const FGridItemActionBinding& Link)
+            if (Item->ActionBindings.ContainsByPredicate([&Saved](const FGridItemActionBinding& Link)
                 { return Link.ActionId == Saved.ActionId; }))
             {
                 ++Owners;
