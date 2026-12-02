@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="8870" height="10222" viewBox="0 0 8870 10222" role="img" aria-labelledby="title description">
   <title id="title">GrimrockPrototype — Modèle global entité-relation</title>
-  <desc id="description">Neuf domaines, 119 entités ou types logiques et 150 relations directement tracées entre leurs blocs, avec cardinalités et rôles. Référence C++ 8de316131e6420d5f474f30b895ba8c0febdb5ab. Champs sélectionnés, cardinalités logiques non SQL.</desc>
+  <desc id="description">Neuf domaines, 123 entités ou types logiques et 162 relations directement tracées entre leurs blocs, avec cardinalités et rôles. Référence C++ 8de316131e6420d5f474f30b895ba8c0febdb5ab. Champs sélectionnés, cardinalités logiques non SQL.</desc>
   <metadata id="editable-global-er">
     {
       &quot;baseline&quot;: &quot;8de316131e6420d5f474f30b895ba8c0febdb5ab&quot;,
@@ -14,7 +14,7 @@
           &quot;x&quot;: 267,
           &quot;y&quot;: 262,
           &quot;w&quot;: 2556,
-          &quot;h&quot;: 2017,
+          &quot;h&quot;: 3010,
           &quot;nodes&quot;: [
             {
               &quot;id&quot;: &quot;DUNGEON&quot;,
@@ -157,6 +157,68 @@
               &quot;y&quot;: 2008,
               &quot;w&quot;: 660,
               &quot;h&quot;: 245
+            },
+            {
+              &quot;id&quot;: &quot;DOOR_SYSTEM&quot;,
+              &quot;type&quot;: &quot;UGridDoorSystemComponent&quot;,
+              &quot;kind&quot;: &quot;X&quot;,
+              &quot;x&quot;: 285,
+              &quot;y&quot;: 2559,
+              &quot;w&quot;: 660,
+              &quot;h&quot;: 270,
+              &quot;fields&quot;: [
+                &quot;RuntimeBlockedDoorEdges : TSet&lt;FGridEdgeKey&gt;&quot;,
+                &quot;DoorIndexByEdge : TMap&lt;FGridEdgeKey, int32&gt;&quot;,
+                &quot;DoorActorByEdge : map clé → weak actor&quot;,
+                &quot;RebuildIndexes ; IsDoorPassageBlocked&quot;,
+                &quot;Index runtime, clés orientées&quot;
+              ]
+            },
+            {
+              &quot;id&quot;: &quot;ACTIVATION&quot;,
+              &quot;type&quot;: &quot;UGridActivationComponent&quot;,
+              &quot;kind&quot;: &quot;X&quot;,
+              &quot;x&quot;: 1215,
+              &quot;y&quot;: 2559,
+              &quot;w&quot;: 660,
+              &quot;h&quot;: 270,
+              &quot;fields&quot;: [
+                &quot;InteractableObjectIdByEdge : TMap&lt;FGridEdgeKey, FGuid&gt;&quot;,
+                &quot;RebuildIndexes ; interactions murales&quot;,
+                &quot;Source : WorldObjectInstances (identités)&quot;,
+                &quot;Index runtime, non persistant&quot;
+              ]
+            },
+            {
+              &quot;id&quot;: &quot;LEVEL_EDITOR&quot;,
+              &quot;type&quot;: &quot;AGridLevelEditorActor&quot;,
+              &quot;kind&quot;: &quot;X&quot;,
+              &quot;x&quot;: 2145,
+              &quot;y&quot;: 2559,
+              &quot;w&quot;: 660,
+              &quot;h&quot;: 270,
+              &quot;fields&quot;: [
+                &quot;ValidateCurrentLevel&quot;,
+                &quot;OccupiedBoundaries : map locale clé → FGuid&quot;,
+                &quot;RemoveObjectsConflictingWithPlacementInternal&quot;,
+                &quot;MakeCanonical : frontière occupée unique&quot;,
+                &quot;Éditeur uniquement, non persistant&quot;
+              ]
+            },
+            {
+              &quot;id&quot;: &quot;MAP_BUILDER&quot;,
+              &quot;type&quot;: &quot;FGridMapReadModelBuilder&quot;,
+              &quot;kind&quot;: &quot;X&quot;,
+              &quot;x&quot;: 285,
+              &quot;y&quot;: 3051,
+              &quot;w&quot;: 660,
+              &quot;h&quot;: 195,
+              &quot;fields&quot;: [
+                &quot;BuildTileView ; BuildFloorView&quot;,
+                &quot;DoorByEdge : map locale clé → placement&quot;,
+                &quot;Système de portes actif facultatif&quot;,
+                &quot;Construit les projections cartographiques&quot;
+              ]
             }
           ],
           &quot;relationships&quot;: [
@@ -263,6 +325,102 @@
               &quot;1&quot;,
               &quot;MonsterDefinition (valide)&quot;,
               &quot;R&quot;
+            ],
+            [
+              &quot;DOOR_SYSTEM&quot;,
+              &quot;&quot;,
+              &quot;EDGE_KEY&quot;,
+              &quot;&quot;,
+              &quot;Index des portes&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;ACTIVATION&quot;,
+              &quot;&quot;,
+              &quot;EDGE_KEY&quot;,
+              &quot;&quot;,
+              &quot;InteractableObjectIdByEdge&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;MAP_BUILDER&quot;,
+              &quot;&quot;,
+              &quot;EDGE_KEY&quot;,
+              &quot;&quot;,
+              &quot;DoorByEdge (local)&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;LEVEL_EDITOR&quot;,
+              &quot;&quot;,
+              &quot;BOUNDARY_KEY&quot;,
+              &quot;&quot;,
+              &quot;MakeCanonical&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;B.WORLD_INSTANCE&quot;,
+              &quot;&quot;,
+              &quot;EDGE_KEY&quot;,
+              &quot;&quot;,
+              &quot;Coordonnées → clé orientée&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;B.WORLD_INSTANCE&quot;,
+              &quot;&quot;,
+              &quot;BOUNDARY_KEY&quot;,
+              &quot;&quot;,
+              &quot;Coordonnées → clé canonique&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;LEVEL_EDITOR&quot;,
+              &quot;&quot;,
+              &quot;LEVEL&quot;,
+              &quot;&quot;,
+              &quot;ValidateCurrentLevel&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;DOOR_SYSTEM&quot;,
+              &quot;&quot;,
+              &quot;B.WORLD_INSTANCE&quot;,
+              &quot;&quot;,
+              &quot;Index des placements&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;ACTIVATION&quot;,
+              &quot;&quot;,
+              &quot;B.WORLD_INSTANCE&quot;,
+              &quot;&quot;,
+              &quot;Index des interactions&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;MAP_BUILDER&quot;,
+              &quot;&quot;,
+              &quot;I.MAP_TILE&quot;,
+              &quot;&quot;,
+              &quot;BuildTileView&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;MAP_BUILDER&quot;,
+              &quot;&quot;,
+              &quot;I.MAP_FLOOR&quot;,
+              &quot;&quot;,
+              &quot;BuildFloorView&quot;,
+              &quot;P&quot;
+            ],
+            [
+              &quot;MAP_BUILDER&quot;,
+              &quot;&quot;,
+              &quot;DOOR_SYSTEM&quot;,
+              &quot;&quot;,
+              &quot;LiveDoorSystem (facultatif)&quot;,
+              &quot;P&quot;
             ]
           ]
         },
@@ -7747,6 +7905,426 @@
           &quot;targetCardinality&quot;: &quot;0..N&quot;,
           &quot;kind&quot;: &quot;P&quot;,
           &quot;role&quot;: &quot;Item ; données physiques additionnelles&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A14&quot;,
+          &quot;source&quot;: &quot;A.DOOR_SYSTEM&quot;,
+          &quot;target&quot;: &quot;A.EDGE_KEY&quot;,
+          &quot;points&quot;: [
+            [
+              885,
+              2559
+            ],
+            [
+              885,
+              2517
+            ],
+            [
+              977,
+              2517
+            ],
+            [
+              977,
+              1869
+            ],
+            [
+              1275,
+              1869
+            ],
+            [
+              1275,
+              1786
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;Index des portes&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A15&quot;,
+          &quot;source&quot;: &quot;A.ACTIVATION&quot;,
+          &quot;target&quot;: &quot;A.EDGE_KEY&quot;,
+          &quot;points&quot;: [
+            [
+              1515,
+              2559
+            ],
+            [
+              1515,
+              2517
+            ],
+            [
+              1188,
+              2517
+            ],
+            [
+              1188,
+              1910
+            ],
+            [
+              1515,
+              1910
+            ],
+            [
+              1515,
+              1786
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;InteractableObjectIdByEdge&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A16&quot;,
+          &quot;source&quot;: &quot;A.MAP_BUILDER&quot;,
+          &quot;target&quot;: &quot;A.EDGE_KEY&quot;,
+          &quot;points&quot;: [
+            [
+              885,
+              3051
+            ],
+            [
+              885,
+              3009
+            ],
+            [
+              1034,
+              3009
+            ],
+            [
+              1034,
+              1951
+            ],
+            [
+              1335,
+              1951
+            ],
+            [
+              1335,
+              1786
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;DoorByEdge (local)&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A17&quot;,
+          &quot;source&quot;: &quot;A.LEVEL_EDITOR&quot;,
+          &quot;target&quot;: &quot;A.BOUNDARY_KEY&quot;,
+          &quot;points&quot;: [
+            [
+              2445,
+              2559
+            ],
+            [
+              2445,
+              2517
+            ],
+            [
+              2118,
+              2517
+            ],
+            [
+              2118,
+              1828
+            ],
+            [
+              2445,
+              1828
+            ],
+            [
+              2445,
+              1786
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;MakeCanonical&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A18&quot;,
+          &quot;source&quot;: &quot;B.WORLD_INSTANCE&quot;,
+          &quot;target&quot;: &quot;A.EDGE_KEY&quot;,
+          &quot;points&quot;: [
+            [
+              4165,
+              807
+            ],
+            [
+              4165,
+              849
+            ],
+            [
+              2849,
+              849
+            ],
+            [
+              2849,
+              1524
+            ],
+            [
+              1815,
+              1524
+            ],
+            [
+              1815,
+              1566
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;Coordonnées → clé orientée&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A19&quot;,
+          &quot;source&quot;: &quot;B.WORLD_INSTANCE&quot;,
+          &quot;target&quot;: &quot;A.BOUNDARY_KEY&quot;,
+          &quot;points&quot;: [
+            [
+              4225,
+              807
+            ],
+            [
+              4225,
+              890
+            ],
+            [
+              2927,
+              890
+            ],
+            [
+              2927,
+              1483
+            ],
+            [
+              2745,
+              1483
+            ],
+            [
+              2745,
+              1566
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;Coordonnées → clé canonique&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A20&quot;,
+          &quot;source&quot;: &quot;A.LEVEL_EDITOR&quot;,
+          &quot;target&quot;: &quot;A.LEVEL&quot;,
+          &quot;points&quot;: [
+            [
+              2385,
+              2559
+            ],
+            [
+              2385,
+              2476
+            ],
+            [
+              2083,
+              2476
+            ],
+            [
+              2083,
+              520
+            ],
+            [
+              2385,
+              520
+            ],
+            [
+              2385,
+              562
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;ValidateCurrentLevel&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A21&quot;,
+          &quot;source&quot;: &quot;A.DOOR_SYSTEM&quot;,
+          &quot;target&quot;: &quot;B.WORLD_INSTANCE&quot;,
+          &quot;points&quot;: [
+            [
+              825,
+              2559
+            ],
+            [
+              825,
+              2476
+            ],
+            [
+              1094,
+              2476
+            ],
+            [
+              1094,
+              931
+            ],
+            [
+              4285,
+              931
+            ],
+            [
+              4285,
+              807
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;Index des placements&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A22&quot;,
+          &quot;source&quot;: &quot;A.ACTIVATION&quot;,
+          &quot;target&quot;: &quot;B.WORLD_INSTANCE&quot;,
+          &quot;points&quot;: [
+            [
+              1815,
+              2559
+            ],
+            [
+              1815,
+              2476
+            ],
+            [
+              3090,
+              2476
+            ],
+            [
+              3090,
+              972
+            ],
+            [
+              4345,
+              972
+            ],
+            [
+              4345,
+              807
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;Index des interactions&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A23&quot;,
+          &quot;source&quot;: &quot;A.MAP_BUILDER&quot;,
+          &quot;target&quot;: &quot;I.MAP_TILE&quot;,
+          &quot;points&quot;: [
+            [
+              885,
+              3246
+            ],
+            [
+              885,
+              3288
+            ],
+            [
+              2849,
+              3288
+            ],
+            [
+              2849,
+              8234
+            ],
+            [
+              6125,
+              8234
+            ],
+            [
+              6125,
+              8276
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;BuildTileView&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A24&quot;,
+          &quot;source&quot;: &quot;A.MAP_BUILDER&quot;,
+          &quot;target&quot;: &quot;I.MAP_FLOOR&quot;,
+          &quot;points&quot;: [
+            [
+              825,
+              3246
+            ],
+            [
+              825,
+              3329
+            ],
+            [
+              2927,
+              3329
+            ],
+            [
+              2927,
+              8193
+            ],
+            [
+              7055,
+              8193
+            ],
+            [
+              7055,
+              8276
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;BuildFloorView&quot;
+        },
+        {
+          &quot;id&quot;: &quot;A25&quot;,
+          &quot;source&quot;: &quot;A.MAP_BUILDER&quot;,
+          &quot;target&quot;: &quot;A.DOOR_SYSTEM&quot;,
+          &quot;points&quot;: [
+            [
+              585,
+              3051
+            ],
+            [
+              585,
+              2968
+            ],
+            [
+              977,
+              2968
+            ],
+            [
+              977,
+              2871
+            ],
+            [
+              645,
+              2871
+            ],
+            [
+              645,
+              2829
+            ]
+          ],
+          &quot;sourceCardinality&quot;: &quot;&quot;,
+          &quot;targetCardinality&quot;: &quot;&quot;,
+          &quot;kind&quot;: &quot;P&quot;,
+          &quot;role&quot;: &quot;LiveDoorSystem (facultatif)&quot;
         }
       ]
     }
@@ -7778,7 +8356,7 @@
   </defs>
   <rect width="8870" height="10222" fill="#0d1016"/>
   <text x="65" y="65" class="h1">GrimrockPrototype — Modèle global entité-relation</text>
-  <text x="65" y="104" class="sub">UE 5.5.4 · Référence C++ 8de316131e64 · 119 entités / types · 150 relations graphiques</text>
+  <text x="65" y="104" class="sub">UE 5.5.4 · Référence C++ 8de316131e64 · 123 entités / types · 162 relations graphiques</text>
   <rect x="44" y="125" width="28" height="26" rx="4" fill="#1c3047" stroke="#689fdf" stroke-width="2"/>
   <text x="83" y="146" class="sub">STATIQUE</text>
   <rect x="394" y="125" width="28" height="26" rx="4" fill="#1d362c" stroke="#70b68d" stroke-width="2"/>
@@ -7790,8 +8368,8 @@
   <rect x="1509" y="125" width="28" height="26" rx="4" fill="#28313d" stroke="#91a5bd" stroke-width="2"/>
   <text x="1548" y="146" class="sub">TYPE ASSOCIÉ</text>
   <text x="65" y="181" class="sub">PK / FK = identité / jointure logique ; REF = référence d’asset ; cardinalités aux extrémités. Losange vert : composition ; flèche grise : référence ; triangle bleu : héritage ; pointillé ambre : projection.</text>
-  <text x="65" y="216" class="sub">Toutes les relations sont dessinées entre les entités, y compris entre domaines. Le rôle figure sur le trait ; aucune jonction implicite lors d’un croisement.</text>
-  <rect id="panel-A" x="267" y="262" width="2556" height="2017" rx="14" fill="#171b23" stroke="#455365" stroke-width="2"/>
+  <text x="65" y="216" class="sub">Toutes les relations sont dessinées entre les entités, y compris entre domaines. Les dépendances techniques n’ont pas de cardinalité ; aucune jonction implicite lors d’un croisement.</text>
+  <rect id="panel-A" x="267" y="262" width="2556" height="3010" rx="14" fill="#171b23" stroke="#455365" stroke-width="2"/>
   <rect id="panel-B" x="3157" y="262" width="2556" height="3010" rx="14" fill="#171b23" stroke="#455365" stroke-width="2"/>
   <rect id="panel-C" x="6047" y="262" width="2556" height="2593" rx="14" fill="#171b23" stroke="#455365" stroke-width="2"/>
   <rect id="panel-D" x="267" y="3394" width="2556" height="3234" rx="14" fill="#171b23" stroke="#455365" stroke-width="2"/>
@@ -7800,6 +8378,66 @@
   <rect id="panel-G" x="267" y="6614" width="2556" height="2442" rx="14" fill="#171b23" stroke="#455365" stroke-width="2"/>
   <rect id="panel-H" x="3157" y="6614" width="2556" height="3418" rx="14" fill="#171b23" stroke="#455365" stroke-width="2"/>
   <rect id="panel-I" x="6047" y="6614" width="2556" height="2976" rx="14" fill="#171b23" stroke="#455365" stroke-width="2"/>
+  <g id="relation-A14" data-source="A.DOOR_SYSTEM" data-target="A.EDGE_KEY" data-kind="P">
+    <title>A.DOOR_SYSTEM — Index des portes — A.EDGE_KEY</title>
+    <path d="M885 2559 L885 2517 L977 2517 L977 1869 L1275 1869 L1275 1786" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M885 2559 L885 2517 L977 2517 L977 1869 L1275 1869 L1275 1786" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A15" data-source="A.ACTIVATION" data-target="A.EDGE_KEY" data-kind="P">
+    <title>A.ACTIVATION — InteractableObjectIdByEdge — A.EDGE_KEY</title>
+    <path d="M1515 2559 L1515 2517 L1188 2517 L1188 1910 L1515 1910 L1515 1786" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M1515 2559 L1515 2517 L1188 2517 L1188 1910 L1515 1910 L1515 1786" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A16" data-source="A.MAP_BUILDER" data-target="A.EDGE_KEY" data-kind="P">
+    <title>A.MAP_BUILDER — DoorByEdge (local) — A.EDGE_KEY</title>
+    <path d="M885 3051 L885 3009 L1034 3009 L1034 1951 L1335 1951 L1335 1786" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M885 3051 L885 3009 L1034 3009 L1034 1951 L1335 1951 L1335 1786" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A17" data-source="A.LEVEL_EDITOR" data-target="A.BOUNDARY_KEY" data-kind="P">
+    <title>A.LEVEL_EDITOR — MakeCanonical — A.BOUNDARY_KEY</title>
+    <path d="M2445 2559 L2445 2517 L2118 2517 L2118 1828 L2445 1828 L2445 1786" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M2445 2559 L2445 2517 L2118 2517 L2118 1828 L2445 1828 L2445 1786" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A18" data-source="B.WORLD_INSTANCE" data-target="A.EDGE_KEY" data-kind="P">
+    <title>B.WORLD_INSTANCE — Coordonnées → clé orientée — A.EDGE_KEY</title>
+    <path d="M4165 807 L4165 849 L2849 849 L2849 1524 L1815 1524 L1815 1566" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M4165 807 L4165 849 L2849 849 L2849 1524 L1815 1524 L1815 1566" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A19" data-source="B.WORLD_INSTANCE" data-target="A.BOUNDARY_KEY" data-kind="P">
+    <title>B.WORLD_INSTANCE — Coordonnées → clé canonique — A.BOUNDARY_KEY</title>
+    <path d="M4225 807 L4225 890 L2927 890 L2927 1483 L2745 1483 L2745 1566" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M4225 807 L4225 890 L2927 890 L2927 1483 L2745 1483 L2745 1566" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A20" data-source="A.LEVEL_EDITOR" data-target="A.LEVEL" data-kind="P">
+    <title>A.LEVEL_EDITOR — ValidateCurrentLevel — A.LEVEL</title>
+    <path d="M2385 2559 L2385 2476 L2083 2476 L2083 520 L2385 520 L2385 562" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M2385 2559 L2385 2476 L2083 2476 L2083 520 L2385 520 L2385 562" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A21" data-source="A.DOOR_SYSTEM" data-target="B.WORLD_INSTANCE" data-kind="P">
+    <title>A.DOOR_SYSTEM — Index des placements — B.WORLD_INSTANCE</title>
+    <path d="M825 2559 L825 2476 L1094 2476 L1094 931 L4285 931 L4285 807" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M825 2559 L825 2476 L1094 2476 L1094 931 L4285 931 L4285 807" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A22" data-source="A.ACTIVATION" data-target="B.WORLD_INSTANCE" data-kind="P">
+    <title>A.ACTIVATION — Index des interactions — B.WORLD_INSTANCE</title>
+    <path d="M1815 2559 L1815 2476 L3090 2476 L3090 972 L4345 972 L4345 807" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M1815 2559 L1815 2476 L3090 2476 L3090 972 L4345 972 L4345 807" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A23" data-source="A.MAP_BUILDER" data-target="I.MAP_TILE" data-kind="P">
+    <title>A.MAP_BUILDER — BuildTileView — I.MAP_TILE</title>
+    <path d="M885 3246 L885 3288 L2849 3288 L2849 8234 L6125 8234 L6125 8276" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M885 3246 L885 3288 L2849 3288 L2849 8234 L6125 8234 L6125 8276" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A24" data-source="A.MAP_BUILDER" data-target="I.MAP_FLOOR" data-kind="P">
+    <title>A.MAP_BUILDER — BuildFloorView — I.MAP_FLOOR</title>
+    <path d="M825 3246 L825 3329 L2927 3329 L2927 8193 L7055 8193 L7055 8276" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M825 3246 L825 3329 L2927 3329 L2927 8193 L7055 8193 L7055 8276" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="relation-A25" data-source="A.MAP_BUILDER" data-target="A.DOOR_SYSTEM" data-kind="P">
+    <title>A.MAP_BUILDER — LiveDoorSystem (facultatif) — A.DOOR_SYSTEM</title>
+    <path d="M585 3051 L585 2968 L977 2968 L977 2871 L645 2871 L645 2829" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
+    <path class="relation-line" d="M585 3051 L585 2968 L977 2968 L977 2871 L645 2871 L645 2829" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
   <g id="relation-A01" data-source="A.DUNGEON" data-target="A.LEVEL_ENTRY" data-kind="C">
     <title>A.DUNGEON [1] — Levels — [0..N] A.LEVEL_ENTRY</title>
     <path d="M615 562 L615 451 L1545 451 L1545 562" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
@@ -8549,6 +9187,54 @@
     <title>I.RESOLVED_ITEM [1] — Item ; données physiques additionnelles — [0..N] I.INSPECTION</title>
     <path d="M7228 8980 L7228 9099 L6395 9099 L6395 9294" fill="none" stroke="#0d1016" stroke-width="8" stroke-linejoin="round"/>
     <path class="relation-line" d="M7228 8980 L7228 9099 L6395 9099 L6395 9294" fill="none" stroke="#e0ac6c" stroke-width="2.7" stroke-linejoin="round" stroke-dasharray="10 7" marker-end="url(#project)"/>
+  </g>
+  <g id="annotation-A14">
+    <title>Index des portes</title>
+    <text x="1126" y="1861" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">Index des portes</text>
+  </g>
+  <g id="annotation-A15">
+    <title>InteractableObjectIdByEdge</title>
+    <text x="1352" y="2509" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">InteractableObjectIdByEdge</text>
+  </g>
+  <g id="annotation-A16">
+    <title>DoorByEdge (local)</title>
+    <text x="1185" y="1943" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">DoorByEdge (local)</text>
+  </g>
+  <g id="annotation-A17">
+    <title>MakeCanonical</title>
+    <text x="2282" y="2509" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">MakeCanonical</text>
+  </g>
+  <g id="annotation-A18">
+    <title>Coordonnées → clé orientée</title>
+    <text x="3507" y="841" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">Coordonnées → clé orientée</text>
+  </g>
+  <g id="annotation-A19">
+    <title>Coordonnées → clé canonique</title>
+    <text x="3576" y="882" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">Coordonnées → clé canonique</text>
+  </g>
+  <g id="annotation-A20">
+    <title>ValidateCurrentLevel</title>
+    <text x="2234" y="2468" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">ValidateCurrentLevel</text>
+  </g>
+  <g id="annotation-A21">
+    <title>Index des placements</title>
+    <text x="960" y="2468" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">Index des placements</text>
+  </g>
+  <g id="annotation-A22">
+    <title>Index des interactions</title>
+    <text x="3718" y="964" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">Index des interactions</text>
+  </g>
+  <g id="annotation-A23">
+    <title>BuildTileView</title>
+    <text x="4487" y="8226" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">BuildTileView</text>
+  </g>
+  <g id="annotation-A24">
+    <title>BuildFloorView</title>
+    <text x="4991" y="8185" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">BuildFloorView</text>
+  </g>
+  <g id="annotation-A25">
+    <title>LiveDoorSystem (facultatif)</title>
+    <text x="781" y="2960" class="edge-role" text-anchor="middle" style="fill:#e0ac6c">LiveDoorSystem (facultatif)</text>
   </g>
   <g id="annotation-A01">
     <title>Levels</title>
@@ -9444,6 +10130,52 @@
   </g>
   <text x="293" y="292" class="panel-title-direct">A · Donjon, niveaux et géométrie</text>
   <text x="293" y="323" class="panel-note-direct">Autorité de conception : assets de donjon et de niveau. Les coordonnées sont locales au niveau.</text>
+  <g id="A-DOOR_SYSTEM" transform="translate(285 2559)">
+    <rect width="660" height="270" rx="8" fill="#2c2840" stroke="#a69bd9" stroke-width="2"/>
+    <text x="14" y="26" class="entity">A.DOOR_SYSTEM</text>
+    <text x="647" y="25" class="kind" text-anchor="end">RUNTIME / SERVICE</text>
+    <text x="14" y="53" class="type">UGridDoorSystemComponent</text>
+    <path d="M0 65 H660" stroke="#a69bd9" stroke-width="1.3"/>
+    <text x="14" y="86" class="field">RuntimeBlockedDoorEdges : TSet&lt;FGridEdgeKey&gt;</text>
+    <text x="14" y="111" class="field">DoorIndexByEdge : TMap&lt;FGridEdgeKey, int32&gt;</text>
+    <text x="14" y="136" class="field">DoorActorByEdge : map clé → weak actor</text>
+    <text x="14" y="161" class="field">RebuildIndexes ; IsDoorPassageBlocked</text>
+    <text x="14" y="186" class="field">Index runtime, clés orientées</text>
+  </g>
+  <g id="A-ACTIVATION" transform="translate(1215 2559)">
+    <rect width="660" height="270" rx="8" fill="#2c2840" stroke="#a69bd9" stroke-width="2"/>
+    <text x="14" y="26" class="entity">A.ACTIVATION</text>
+    <text x="647" y="25" class="kind" text-anchor="end">RUNTIME / SERVICE</text>
+    <text x="14" y="53" class="type">UGridActivationComponent</text>
+    <path d="M0 65 H660" stroke="#a69bd9" stroke-width="1.3"/>
+    <text x="14" y="86" class="field">InteractableObjectIdByEdge : TMap&lt;FGridEdgeKey, FGuid&gt;</text>
+    <text x="14" y="111" class="field">RebuildIndexes ; interactions murales</text>
+    <text x="14" y="136" class="field">Source : WorldObjectInstances (identités)</text>
+    <text x="14" y="161" class="field">Index runtime, non persistant</text>
+  </g>
+  <g id="A-LEVEL_EDITOR" transform="translate(2145 2559)">
+    <rect width="660" height="270" rx="8" fill="#2c2840" stroke="#a69bd9" stroke-width="2"/>
+    <text x="14" y="26" class="entity">A.LEVEL_EDITOR</text>
+    <text x="647" y="25" class="kind" text-anchor="end">RUNTIME / SERVICE</text>
+    <text x="14" y="53" class="type">AGridLevelEditorActor</text>
+    <path d="M0 65 H660" stroke="#a69bd9" stroke-width="1.3"/>
+    <text x="14" y="86" class="field">ValidateCurrentLevel</text>
+    <text x="14" y="111" class="field">OccupiedBoundaries : map locale clé → FGuid</text>
+    <text x="14" y="136" class="field">RemoveObjectsConflictingWithPlacementInternal</text>
+    <text x="14" y="161" class="field">MakeCanonical : frontière occupée unique</text>
+    <text x="14" y="186" class="field">Éditeur uniquement, non persistant</text>
+  </g>
+  <g id="A-MAP_BUILDER" transform="translate(285 3051)">
+    <rect width="660" height="195" rx="8" fill="#2c2840" stroke="#a69bd9" stroke-width="2"/>
+    <text x="14" y="26" class="entity">A.MAP_BUILDER</text>
+    <text x="647" y="25" class="kind" text-anchor="end">RUNTIME / SERVICE</text>
+    <text x="14" y="53" class="type">FGridMapReadModelBuilder</text>
+    <path d="M0 65 H660" stroke="#a69bd9" stroke-width="1.3"/>
+    <text x="14" y="86" class="field">BuildTileView ; BuildFloorView</text>
+    <text x="14" y="111" class="field">DoorByEdge : map locale clé → placement</text>
+    <text x="14" y="136" class="field">Système de portes actif facultatif</text>
+    <text x="14" y="161" class="field">Construit les projections cartographiques</text>
+  </g>
   <g id="A-DUNGEON" transform="translate(285 562)">
     <rect width="660" height="270" rx="8" fill="#1c3047" stroke="#689fdf" stroke-width="2"/>
     <text x="14" y="26" class="entity">A.DUNGEON</text>

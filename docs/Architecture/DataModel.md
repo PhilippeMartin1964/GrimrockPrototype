@@ -2,7 +2,7 @@
 
 ## DATA-MODEL-GLOBAL01 — référence entité-relation
 
-[**DataModel.svg — modèle global entité-relation**](DataModel.svg) constitue la référence graphique transversale de l’application. Il couvre neuf domaines et contient 119 entités ou types logiques et 150 relations annotées. Le diagramme est vectoriel, en thème sombre, avec texte sélectionnable, XML indenté et métadonnées JSON de disposition. Référence des sources : [`8de316131e64`](https://github.com/PhilippeMartin1964/GrimrockPrototype/commit/8de316131e6420d5f474f30b895ba8c0febdb5ab), 02.12.2026.
+[**DataModel.svg — modèle global entité-relation**](DataModel.svg) constitue la référence graphique transversale de l’application. Il couvre neuf domaines et contient 123 entités ou types logiques et 162 relations annotées. Le diagramme est vectoriel, en thème sombre, avec texte sélectionnable, XML indenté et métadonnées JSON de disposition. Référence des sources : [`8de316131e64`](https://github.com/PhilippeMartin1964/GrimrockPrototype/commit/8de316131e6420d5f474f30b895ba8c0febdb5ab), 02.12.2026.
 
 Il décrit les structures existantes, et non un schéma SQL à implémenter. Les attributs sont sélectionnés : les agrégats, champs de présentation secondaires et variantes complexes ne sont pas tous développés. Les identités logiques `PK` et jointures `FK` n’impliquent pas de nouvelles propriétés ni une contrainte SQL ; les identifiants de map ou d’index sont signalés comme tels. `REF` désigne une référence d’asset. Les cardinalités portent sur les relations valides ; les valeurs C++ embarquées existent parfois même quand elles ne contiennent aucun objet logique valide (slots, curseur, état de placement de monstre).
 
@@ -10,7 +10,7 @@ Il décrit les structures existantes, et non un schéma SQL à implémenter. Les
 
 | Panneau | Domaine | Entités / types | Relations | Sources C++ principales (sous `Source/GrimrockPrototype/Public/`) |
 | --- | --- | ---: | ---: | --- |
-| A | Donjon, niveaux et géométrie | 9 | 13 | `Core/GridDungeonAsset.h`, `Core/GridLevelAsset.h`, `Core/GridTypes.h`, `Core/GridBoundary.h`, `Core/GridLevelPlacementTypes.h` |
+| A | Donjon, niveaux et géométrie | 13 | 25 | `Core/GridDungeonAsset.h`, `Core/GridLevelAsset.h`, `Core/GridTypes.h`, `Core/GridBoundary.h`, `Core/GridLevelPlacementTypes.h`, `Runtime/GridDoorSystemComponent.h`, `Runtime/GridActivationComponent.h`, `Runtime/Map/GridMapReadModel.h` ; module `GrimrockPrototypeEditor` |
 | B | Objets du décor, énigmes et scripts | 14 | 14 | `Core/GridWorldObjectDefinitionAsset.h`, `Core/GridObjectBehavior.h`, `Core/GridLevelPlacementTypes.h`, `Core/GridDungeonTrapTypes.h`, `Core/GridObjectPaletteAsset.h`, `Core/GridLogicTypes.h`, `Core/GridLevelVariableTypes.h`, `Core/GridTypes.h` |
 | C | Personnages, classes et progression RPG | 12 | 14 | `Runtime/GridInventoryTypes.h`, `RPG/RPGCharacterTypes.h`, `RPG/RPGRaceAsset.h`, `RPG/RPGClassAsset.h`, `RPG/RPGSkillAsset.h`, `RPG/RPGSkillTypes.h`, `RPG/RPGStoryCompanionAsset.h` |
 | D | Registre des objets, armement et actions | 18 | 26 | `Runtime/Items/GridItemDefinitionAsset.h`, `Runtime/Items/GridItemCatalogues.h`, `Runtime/Items/GridItemSubsystem.h` |
@@ -22,11 +22,23 @@ Il décrit les structures existantes, et non un schéma SQL à implémenter. Les
 
 ### Lecture du diagramme
 
-Les couleurs distinguent les données statiques, états/snapshots, projections, services/runtime et types associés. Les 150 relations sont tracées directement entre les 119 fiches, y compris les relations inter-domaines : traits orthogonaux, cardinalités aux extrémités et rôle sur le trait. Les losanges verts indiquent la composition, les flèches grises les références, les pointillés ambre les projections et les triangles bleus l’héritage (sans cardinalité). Les croisements ne constituent pas des jonctions. Le routage élargit les couloirs entre blocs ; aucun tableau de relations sous les panneaux. Les rôles complets sont également conservés dans les titres SVG et les métadonnées. L’héritage détaillé des objets et les méthodes restent dans [InventoryItemsUML.svg](InventoryItemsUML.svg).
+Les couleurs distinguent les données statiques, états/snapshots, projections, services/runtime et types associés. Les 162 relations sont tracées directement entre les 123 fiches, y compris les relations inter-domaines : traits orthogonaux, cardinalités aux extrémités et rôle sur le trait. Les losanges verts indiquent la composition, les flèches grises les références, les pointillés ambre les projections et les triangles bleus l’héritage (sans cardinalité). Les croisements ne constituent pas des jonctions. Le routage élargit les couloirs entre blocs ; aucun tableau de relations sous les panneaux. Les rôles complets sont également conservés dans les titres SVG et les métadonnées. L’héritage détaillé des objets et les méthodes restent dans [InventoryItemsUML.svg](InventoryItemsUML.svg).
 
 Les autorités statiques ne sont pas des copies durables : `DA_ItemSystem` et les catalogues, les définitions RPG, niveaux, monstres, sorts et quêtes fournissent leurs données ; les états de possession et de niveau portent les mutations. Le combat en cours (ordre, points d’action, actions en file) n’est pas un agrégat SaveGame v27. Le grimoire projette `FGridCharacterInventoryState::KnownSpellIds`, sans stockage parallèle. Les états du monde, la carte explorée, les objets et les monstres sont représentés par leurs snapshots réels. Le champ durable de quête et les APIs de snapshot existent, mais le raccordement au Pawn et l’enregistrement à l’échelle du donjon restent suspendus : voir [feuille de route](../Design/PROJECT_COMPLETION_ROADMAP.md#fonctionnalités-partielles-et-travaux-déjà-définis). Le journal HUD n’est pas présenté comme une sauvegarde de journal de quêtes. Le catalogue de recettes constaté ne prouve pas une mécanique de fabrication complète.
 
 La planche ne prétend pas inventorier tous les champs de chaque classe, toutes les structures de rendu ni chaque fonction de service. Les données purement graphiques d’UMG, Niagara, audio, géométrie de rendu et animation restent référencées par les types métier. L’architecture de modules, les services d’exécution et leurs responsabilités sont détaillés dans la [carte du projet](Maps/GRIMROCK_PROJECT_MAP.md).
+
+### Clés spatiales et dépendances techniques
+
+Le contrôle des 119 fiches initiales a identifié exactement deux blocs isolés : `FGridEdgeKey` et `FGridBoundaryKey`. Les deux types sont utilisés ; aucun retrait de code n’est justifié. Quatre consommateurs et douze dépendances vérifiées sont ajoutés au panneau A (123 fiches, 162 relations au total). Les dépendances techniques n’ont pas de cardinalité de possession ; le trait pointillé indique une utilisation ou une dérivation et non une propriété persistante.
+
+- `FGridEdgeKey` : clé orientée (X, Y, Edge), utilisée par les trois index de `UGridDoorSystemComponent`, par `UGridActivationComponent::InteractableObjectIdByEdge` et par l’index local `DoorByEdge` de `FGridMapReadModelBuilder::BuildTileView`. Les coordonnées des placements alimentent ces index.
+- `FGridBoundaryKey` : clé canonique de frontière physique, utilisée par `AGridLevelEditorActor::ValidateCurrentLevel` et `RemoveObjectsConflictingWithPlacementInternal` (module éditeur). Les deux orientations d’une frontière sont normalisées par `MakeCanonical`. Le type n’est pas un état de sauvegarde.
+- Le constructeur de carte produit `FGridMapTileView` et `FGridMapFloorView` et peut recevoir le système de portes actif. Le système de portes et l’activation indexent les placements `FGridWorldObjectInstance` sans devenir propriétaires des données.
+
+Sources de contrôle supplémentaires au commit `20f708490bbd` : `Private/Runtime/GridDoorSystemComponent.cpp`, `Private/Runtime/GridActivationComponent.cpp`, `Private/Runtime/Map/GridMapReadModel.cpp` sous `Source/GrimrockPrototype/` ; `GridLevelEditorActor_Validation.inl` et `EditingObjectsLinks/GridLevelEditorActor_EditingObjectsLinks_01.inl` sous `Source/GrimrockPrototypeEditor/Private/EditorTools/GridLevelEditorActorParts/`. Voir aussi [ALIGN_B5_PLACEMENT_FINAL.md](ALIGN_B5_PLACEMENT_FINAL.md) pour l’unification topologique envisagée, non réalisée.
+
+Contrôle de connectivité : aucun bloc isolé après correction. Ce contrôle ne constitue pas un audit exhaustif de code mort ni de toutes les dépendances possibles.
 
 ### Maintenance
 
