@@ -27,6 +27,15 @@ struct FGridItemInteractionReadView
 
 struct FGridItemInteractionReadModel
 {
+	/** Reading does not require resolving combat actions or throw eligibility.
+	 * The caller must have already resolved the physical item. */
+	static bool CanRead(const FGridItemInstance& Item, const FGridResolvedItem& Resolved)
+	{
+		return !Item.ReadTextOverride.IsEmpty() ||
+			(IsValid(Item.ReadableContentAsset) && !Item.ReadableContentAsset->BodyText.IsEmpty()) ||
+			Resolved.bReadable || !Resolved.ReadText.IsEmpty();
+	}
+
 	static FGridItemInteractionReadView Project(const FGridItemInstance& Item,
 		const FGridResolvedItem* Resolved, const FGridQuickItemUseReadView& Use)
 	{
@@ -37,14 +46,12 @@ struct FGridItemInteractionReadModel
 			return Out;
 		}
 		const FGridResolvedItem& Canonical = *Resolved;
-		const bool bHasInstanceText = !Item.ReadTextOverride.IsEmpty() ||
-			(IsValid(Item.ReadableContentAsset) && !Item.ReadableContentAsset->BodyText.IsEmpty());
 		Out.bResolved = true;
 		Out.DisplayName = Canonical.DisplayName;
 		Out.Description = Canonical.Description;
 		Out.ItemIcon = Canonical.ItemIcon;
 		Out.DefaultReadText = Canonical.ReadText;
-		Out.bCanRead = bHasInstanceText || Canonical.bReadable || !Out.DefaultReadText.IsEmpty();
+		Out.bCanRead = CanRead(Item, Canonical);
 		Out.bPhysicalThrowHotbar = FGridPhysicalThrowPreflightReadModel::CanBind(Canonical, Item);
 		// Only a true direct self-heal may appear as the inline "Consume"
             // action. Status cleansing uses the combat hotbar executor.

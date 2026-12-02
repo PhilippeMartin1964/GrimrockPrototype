@@ -43,11 +43,12 @@ bool FGridItemInspectionReadModel::ResolvePhysical(const UGridItemSubsystem* Reg
 	Out.bPhysicalInstance = true;
 	Out.Quantity = Instance.Quantity;
 	Out.bItemLightsEnabled = Instance.bLightsEnabled;
-	const FGridItemInteractionReadView Interaction = FGridItemInteractionReadModel::Resolve(Registry, Instance);
-	Out.bCanRead = Interaction.bCanRead;
+	// Reuse the resolved snapshot. Inspection needs reading capability only,
+	// not the quick-item/hotbar/throw interaction projection.
+	Out.bCanRead = FGridItemInteractionReadModel::CanRead(Instance, Out.Item);
 	if (Out.HasProtection())
 	{
-		Out.bHasPhysicalReserve = Registry->ResolveArmorReserveForInstance(Instance, Out.PhysicalReserve);
+		Out.bHasPhysicalReserve = UGridItemSubsystem::ProjectArmorReserve(Instance, Out.Item, Out.PhysicalReserve);
 	}
 	return true;
 }

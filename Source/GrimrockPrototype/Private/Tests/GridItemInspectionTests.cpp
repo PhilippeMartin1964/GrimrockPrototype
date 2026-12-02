@@ -11,6 +11,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
 #include "Runtime/GridItemActor.h"
+#include "Runtime/GridReadableContentAsset.h"
 #include "../Runtime/Combat/GridEquippedAttackReadModel.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
@@ -194,6 +195,22 @@ bool FGridItemInspectionCapabilitiesTest::RunTest(const FString&)
 	TestEqual(TEXT("Physical level unchanged"), Shield.ItemLevel, 1);
 	TestEqual(TEXT("Spent armor unchanged"), Shield.AbsorbedEquipmentPhysicalArmor, 3);
 	TestEqual(TEXT("Quantity unchanged"), Shield.Quantity, 1);
+	FGridArmorReserveView DirectReserve;
+	if (TestTrue(TEXT("Direct reserve read succeeds"), Fixture.Registry->ResolveArmorReserveForInstance(Shield, DirectReserve)))
+	{
+		TestEqual(TEXT("Projected and direct physical maximum agree"), View.PhysicalReserve.NominalPhysicalArmor, DirectReserve.NominalPhysicalArmor);
+		TestEqual(TEXT("Projected and direct physical remaining agree"), View.PhysicalReserve.RemainingPhysicalArmor, DirectReserve.RemainingPhysicalArmor);
+		TestEqual(TEXT("Projected and direct magical maximum agree"), View.PhysicalReserve.NominalMagicalArmor, DirectReserve.NominalMagicalArmor);
+		TestEqual(TEXT("Projected and direct magical remaining agree"), View.PhysicalReserve.RemainingMagicalArmor, DirectReserve.RemainingMagicalArmor);
+	}
+	FGridItemInstance InvalidReserve = Shield;
+	InvalidReserve.AbsorbedEquipmentPhysicalArmor = -1;
+	if (TestTrue(TEXT("Invalid reserve does not invalidate the item definition"),
+		FGridItemInspectionReadModel::ResolvePhysical(Fixture.Registry.Get(), InvalidReserve, View)))
+	{
+		TestFalse(TEXT("Invalid reserve is not presented"), View.bHasPhysicalReserve);
+		TestEqual(TEXT("Failed reserve clears previous physical amount"), View.PhysicalReserve.RemainingPhysicalArmor, 0);
+	}
 	TestTrue(TEXT("Simulated shield resolves independently"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Shield.ItemDefinitionId, 20, View));
 	TestFalse(TEXT("Simulation never shows actual remaining reserve"), View.bHasPhysicalReserve);
 
@@ -208,6 +225,19 @@ bool FGridItemInspectionCapabilitiesTest::RunTest(const FString&)
 	if (TestTrue(TEXT("Instance with readable override resolves"), FGridItemInspectionReadModel::ResolvePhysical(Fixture.Registry.Get(), Readable, View)))
 	{
 		TestTrue(TEXT("Readable override is respected"), View.bCanRead);
+	}
+	Readable.ReadTextOverride = FText::GetEmpty();
+	Readable.ReadableContentAsset = NewObject<UGridReadableContentAsset>();
+	Readable.ReadableContentAsset->BodyText = FText::FromString(TEXT("Inspection readable asset fixture"));
+	if (TestTrue(TEXT("Instance with readable asset resolves"), FGridItemInspectionReadModel::ResolvePhysical(Fixture.Registry.Get(), Readable, View)))
+	{
+		TestTrue(TEXT("Instance readable asset is respected"), View.bCanRead);
+	}
+	Readable.ReadableContentAsset->BodyText = FText::GetEmpty();
+	if (TestTrue(TEXT("Instance with empty readable asset resolves"), FGridItemInspectionReadModel::ResolvePhysical(Fixture.Registry.Get(), Readable, View)))
+	{
+		TestEqual(TEXT("Empty instance text falls back to canonical reading capability"),
+			View.bCanRead, View.Item.bReadable || !View.Item.ReadText.IsEmpty());
 	}
 	Readable.RuntimeObjectId.Invalidate();
 	TestFalse(TEXT("Invalid physical identity is rejected"), FGridItemInspectionReadModel::ResolvePhysical(Fixture.Registry.Get(), Readable, View));
