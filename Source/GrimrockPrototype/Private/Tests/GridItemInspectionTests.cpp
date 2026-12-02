@@ -437,7 +437,9 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("Real level retained"), Data.View.Item.ItemLevel, 5);
-	TestFalse(TEXT("Single non-stackable sword needs no quantity"), Data.HasRelevantQuantity());
+	TestTrue(TEXT("Single non-stackable sword displays quantity"), Data.HasRelevantQuantity());
+	TestFalse(TEXT("Single item has no total weight row"), Data.HasTotalWeight());
+	TestEqual(TEXT("Physical quantity is one"), Data.View.Quantity, 1);
 	if (TestEqual(TEXT("Sword has one resolved authored action"), Data.Actions.Num(), 1))
 	{
 		const FGridCombatActionDefinition& Action = Data.Actions[0];
@@ -446,6 +448,10 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		TestEqual(TEXT("Exact N5 attack range"), Action.RangeCells, Data.View.Item.Weapon.RangeCells);
 		const FGridItemExaminationActionText Text = FGridItemExaminationActionText::Build(Action);
 		TestFalse(TEXT("Dedicated attack effects"), Text.Effects.IsEmpty());
+		TestTrue(TEXT("Attack title does not repeat the object"), !FGridItemExaminationActionText::BuildName(Action, Data.View.Item).EqualTo(Data.View.Item.DisplayName));
+		TestTrue(TEXT("Duplicate object description suppressed"), FGridItemExaminationActionText::BuildDescription(Action, Data.View.Item).IsEmpty());
+		TestTrue(TEXT("Action cost has a label separator"), Text.Cost.ToString().Contains(TEXT(":")));
+		TestTrue(TEXT("Damage fact has a label separator"), Text.Effects.ToString().Contains(TEXT(":")));
 		TestEqual(TEXT("Line of sight is shown only when required"), !Text.Conditions.IsEmpty(), Action.bRequiresLineOfSight);
 		TestTrue(TEXT("Canonical action icon, not object icon"), !Action.Icon.IsNull() &&
 			Action.Icon == Fixture.Registry->FindEquippedActionIcon(EGridEquippedWeaponActionIconKind::MeleeOneHand));
@@ -516,7 +522,7 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 	TestTrue(TEXT("Stone has no stale actions"), Data.Actions.IsEmpty());
 	TestFalse(TEXT("Non-arm has no level badge"), Data.View.HasLevel());
 	TestTrue(TEXT("Stone has no stale combat facts"), Data.Facts.IsEmpty());
-	TestEqual(TEXT("Single stone quantity relevance follows canonical stackability"), Data.HasRelevantQuantity(), Data.View.Item.MaxStack > 1);
+	TestTrue(TEXT("Single stone quantity is displayed"), Data.HasRelevantQuantity());
 	FGridItemInstance Stack = MakePhysicalItem(TEXT("Stone"), 0);
 	if (Data.View.Item.MaxStack > 1)
 	{
@@ -525,6 +531,8 @@ bool FGridItemExaminationDataTest::RunTest(const FString&)
 		{
 			TestTrue(TEXT("Multi-unit stack has meaningful quantity"), Data.HasRelevantQuantity());
 			TestEqual(TEXT("Actual stack quantity retained"), Data.View.Quantity, 2);
+			TestTrue(TEXT("Stack displays total weight"), Data.HasTotalWeight());
+			TestTrue(TEXT("Total weight follows the same resolved unit weight"), FMath::IsNearlyEqual(Data.GetTotalWeightKg(), Data.View.Item.WeightKg * 2.0f));
 		}
 	}
 	TestFalse(TEXT("Invalid physical instance refused"), FGridItemExaminationData::Build(Fixture.Registry.Get(), FGridItemInstance(), Data));

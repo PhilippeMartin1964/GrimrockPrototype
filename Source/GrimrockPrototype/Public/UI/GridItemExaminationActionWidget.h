@@ -7,6 +7,7 @@
 
 class UImage;
 class UTextBlock;
+struct FGridResolvedItem;
 
 /** Transient formatted view of one resolved action, not a gameplay definition. */
 struct GRIMROCKPROTOTYPE_API FGridItemExaminationActionText
@@ -17,6 +18,8 @@ struct GRIMROCKPROTOTYPE_API FGridItemExaminationActionText
 	FText Conditions;
 
 	static FText BuildCost(const FGridCombatActionDefinition& Action);
+	static FText BuildName(const FGridCombatActionDefinition& Action, const FGridResolvedItem& Item);
+	static FText BuildDescription(const FGridCombatActionDefinition& Action, const FGridResolvedItem& Item);
 	static FGridItemExaminationActionText Build(const FGridCombatActionDefinition& Action);
 };
 
@@ -27,7 +30,7 @@ class GRIMROCKPROTOTYPE_API UGridItemExaminationActionWidget : public UUserWidge
 	GENERATED_BODY()
 
 public:
-	bool PresentAction(const FGridCombatActionDefinition& Action);
+	bool PresentAction(const FGridCombatActionDefinition& Action, const FGridResolvedItem& Item);
 
 protected:
 	UPROPERTY(meta=(BindWidget))

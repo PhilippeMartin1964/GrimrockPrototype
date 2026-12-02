@@ -463,14 +463,10 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 						UHorizontalBox* Row = Cast<UHorizontalBox>(Quantity->GetParent());
 						const bool bDedicatedRow = Row && Row->GetChildrenCount() == 2 &&
 							Cast<UTextBlock>(Row->GetChildAt(0)) && Cast<UTextBlock>(Row->GetChildAt(1));
-						if (bDedicatedRow && !Expected.HasRelevantQuantity())
+						TestTrue(TEXT("Physical quantity remains accurate"), Quantity->GetText().EqualTo(FText::AsNumber(Expected.View.Quantity)));
+						if (bDedicatedRow)
 						{
-							TestTrue(TEXT("Irrelevant quantity row collapsed"), Row->GetVisibility() == ESlateVisibility::Collapsed);
-							TestTrue(TEXT("Irrelevant quantity value cleared"), Quantity->GetText().IsEmpty());
-						}
-						else
-						{
-							TestTrue(TEXT("Quantity remains accurate in other layouts"), Quantity->GetText().EqualTo(FText::AsNumber(Expected.View.Quantity)));
+							TestTrue(TEXT("Quantity row visible for single items"), Row->GetVisibility() != ESlateVisibility::Collapsed);
 						}
 					}
 					UVerticalBox* Stats = Cast<UVerticalBox>(Widgets[0]->GetWidgetFromName(TEXT("VerticalBox_Stats")));

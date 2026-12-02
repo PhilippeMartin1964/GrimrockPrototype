@@ -5,6 +5,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/AssetManager.h"
 #include "Runtime/Combat/GridCombatTargetingResolver.h"
+#include "Runtime/Items/GridItemSubsystem.h"
 #include "RPG/RPGAuthoringIdentityResolver.h"
 #include "RPG/RPGClassAsset.h"
 #include "RPG/RPGSkillAsset.h"
@@ -22,7 +23,12 @@ namespace
 	{
 		if (!Value.IsEmpty())
 		{
-			Lines.Add(FText::Format(FText::FromString(TEXT("{0} {1}")), FUILocalizationText::Get(Key), Value));
+			const FText Label = FUILocalizationText::Get(Key);
+			// Several shared labels already contain a colon; add it only when absent.
+			Lines.Add(Label.ToString().TrimEnd().EndsWith(TEXT(":"))
+				? FText::Format(FText::FromString(TEXT("{0} {1}")), Label, Value)
+				: FText::FormatNamed(FUILocalizationText::Get(TEXT("Inventory.Tooltip.Fallback.WeaponFact")),
+					TEXT("Label"), Label, TEXT("Value"), Value));
 		}
 	}
 
@@ -213,6 +219,31 @@ namespace
 	}
 }
 
+FText FGridItemExaminationActionText::BuildName(const FGridCombatActionDefinition& Action,
+	const FGridResolvedItem& Item)
+{
+	if (!Action.DisplayName.IsEmpty() &&
+		!Action.DisplayName.ToString().TrimStartAndEnd().Equals(Item.DisplayName.ToString().TrimStartAndEnd()))
+	{
+		return Action.DisplayName;
+	}
+	// Compact projections intentionally carry the source item's name. Examiner
+	// alone presents a functional title, without changing the shared action.
+	if (Action.ActionType == EGridCombatActionType::MeleeAttack ||
+		Action.ActionType == EGridCombatActionType::RangedAttack)
+	{
+		return FUILocalizationText::Get(TEXT("Combat.Tooltip.Section.Attack"));
+	}
+	return FUILocalizationText::Get(TEXT("Talent.Detail.Action"));
+}
+
+FText FGridItemExaminationActionText::BuildDescription(const FGridCombatActionDefinition& Action,
+	const FGridResolvedItem& Item)
+{
+	return Action.Description.ToString().TrimStartAndEnd().Equals(Item.Description.ToString().TrimStartAndEnd())
+		? FText::GetEmpty() : Action.Description;
+}
+
 FText FGridItemExaminationActionText::BuildCost(const FGridCombatActionDefinition& Action)
 {
 	return Action.ResourceCosts.ManaCost > 0
@@ -225,7 +256,8 @@ FText FGridItemExaminationActionText::BuildCost(const FGridCombatActionDefinitio
 FGridItemExaminationActionText FGridItemExaminationActionText::Build(const FGridCombatActionDefinition& Action)
 {
 	FGridItemExaminationActionText Out;
-	Out.Cost = BuildCost(Action);
+	Out.Cost = FText::FormatNamed(FUILocalizationText::Get(TEXT("Combat.Hotbar.Tooltip.Cost")),
+		TEXT("Cost"), BuildCost(Action));
 	TArray<FText> Usage, Effects, Conditions;
 	AddLine(Usage, TEXT("Talent.Detail.Target"), FUILocalizationText::GetOptional(
 		GridCombatActionText::TargetingPolicyTextId(Action.TargetingPolicy)));
@@ -358,7 +390,7 @@ FGridItemExaminationActionText FGridItemExaminationActionText::Build(const FGrid
 	return Out;
 }
 
-bool UGridItemExaminationActionWidget::PresentAction(const FGridCombatActionDefinition& Action)
+bool UGridItemExaminationActionWidget::PresentAction(const FGridCombatActionDefinition& Action, const FGridResolvedItem& Item)
 {
 	if (Action.ActionId.IsNone() || !Image_ActionIcon || !Text_ActionName ||
 		!Text_ActionDescription || !Text_ActionCost || !Text_ActionUsage ||
@@ -370,8 +402,8 @@ bool UGridItemExaminationActionWidget::PresentAction(const FGridCombatActionDefi
 	UTexture2D* Icon = Action.Icon.LoadSynchronous();
 	Image_ActionIcon->SetBrushFromTexture(Icon, false);
 	Image_ActionIcon->SetVisibility(Icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-	SetText(Text_ActionName, Action.DisplayName);
-	SetText(Text_ActionDescription, Action.Description);
+	SetText(Text_ActionName, FGridItemExaminationActionText::BuildName(Action, Item));
+	SetText(Text_ActionDescription, FGridItemExaminationActionText::BuildDescription(Action, Item));
 	SetText(Text_ActionCost, Data.Cost);
 	SetText(Text_ActionUsage, Data.Usage);
 	SetText(Text_ActionEffects, Data.Effects);

@@ -9,6 +9,7 @@
 #include "GridItemExaminationWidget.generated.h"
 
 class UButton;
+class UImage;
 class UTextBlock;
 class UVerticalBox;
 class UWidget;
@@ -25,8 +26,10 @@ struct GRIMROCKPROTOTYPE_API FGridItemExaminationData
 	 * No character-dependent availability, cost modifiers or execution permission. */
 	TArray<FGridCombatActionDefinition> Actions;
 
-	/** A stackable item or an actual multi-unit stack has a meaningful count. */
-	bool HasRelevantQuantity() const { return View.IsValid() && (View.Item.MaxStack > 1 || View.Quantity > 1); }
+	/** Every valid physical item has a displayed quantity, including a single non-stackable item. */
+	bool HasRelevantQuantity() const { return View.IsValid(); }
+	bool HasTotalWeight() const { return View.IsValid() && View.Quantity > 1; }
+	float GetTotalWeightKg() const { return View.Item.WeightKg * View.Quantity; }
 
 	static bool Build(const UGridItemSubsystem* Registry, const FGridItemInstance& Instance,
 		FGridItemExaminationData& Out);
@@ -71,6 +74,10 @@ protected:
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UTextBlock> Text_ItemName;
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
+	TObjectPtr<UImage> Image_ItemIcon;
+	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
+	TObjectPtr<UTextBlock> Text_ItemType;
+	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UTextBlock> Text_ItemLevel;
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UWidget> Border_LevelBadge;
@@ -81,6 +88,10 @@ protected:
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UTextBlock> Text_Quantity;
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
+	TObjectPtr<UWidget> HorizontalBox_TotalWeight;
+	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
+	TObjectPtr<UTextBlock> Text_TotalWeight;
+	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UVerticalBox> VerticalBox_Stats;
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UWidget> Section_Stats;
@@ -88,6 +99,8 @@ protected:
 	TObjectPtr<UVerticalBox> VerticalBox_Actions;
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UWidget> Section_Actions;
+	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
+	TObjectPtr<UTextBlock> Text_NoActions;
 
 	UPROPERTY(meta=(BindWidgetOptional), BlueprintReadOnly, Category="Inspection|Designer")
 	TObjectPtr<UButton> Button_Close;

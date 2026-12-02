@@ -54,29 +54,6 @@ namespace
 		}
 	}
 
-	FText GetItemTypeDisplayName(EGridItemType ItemType)
-	{
-		switch (ItemType)
-		{
-			case EGridItemType::Torch: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeTorch", "Source de lumière");
-			case EGridItemType::Weapon: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeWeapon", "Arme");
-			case EGridItemType::Shield: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeShield", "Bouclier");
-			case EGridItemType::Armor: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeArmor", "Armure");
-			case EGridItemType::Jewelry: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeJewelry", "Bijou");
-			case EGridItemType::Key: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeKey", "Clé");
-			case EGridItemType::Gem: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeGem", "Gemme");
-			case EGridItemType::Potion: return NSLOCTEXT("GridInventoryTooltip", "ItemTypePotion", "Potion");
-			case EGridItemType::Scroll: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeScroll", "Parchemin");
-			case EGridItemType::Book: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeBook", "Livre");
-			case EGridItemType::Food: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeFood", "Nourriture");
-			case EGridItemType::Component: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeComponent", "Composant");
-			case EGridItemType::Quest: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeQuest", "Objet de quête");
-			case EGridItemType::None:
-			case EGridItemType::Misc:
-			default: return NSLOCTEXT("GridInventoryTooltip", "ItemTypeGeneric", "Objet");
-		}
-	}
-
 	const UGridItemSubsystem* GetItemRegistry(const UGridInventorySlotWidget* Slot)
 	{
 		if (!IsValid(Slot)) return nullptr;
@@ -292,7 +269,7 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 	}
 	const EGridItemType ItemType = GridInventoryItemType::Classify(Definition);
 	View.ItemType = ItemType != EGridItemType::None
-		? GetItemTypeDisplayName(ItemType)
+		? GridInventoryItemType::DisplayName(ItemType)
 		: NSLOCTEXT("GridInventoryTooltip", "ItemTypeUnknown", "Objet");
 	View.Quantity = FMath::Max(1, CachedItem.Quantity);
 	if (View.Quantity > 1)

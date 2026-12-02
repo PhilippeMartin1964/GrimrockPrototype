@@ -5,16 +5,18 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/Widget.h"
 #include "Engine/World.h"
+#include "Engine/Texture2D.h"
 #include "Input/Events.h"
 #include "Input/Reply.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 #include "../Runtime/Combat/GridEquippedAttackReadModel.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
-#include "GridItemPresentationText.h"
+#include "GridInventoryItemType.h"
 #include "UI/GridWeaponTooltipProjection.h"
 #include "GridEquipmentTooltipStats.h"
 #include "UI/UILocalizationText.h"
@@ -40,15 +42,14 @@ namespace
 		}
 	}
 
-	// Hide the whole authored quantity row, not just its value. A differently
-	// arranged Designer must keep the count rather than an orphaned label.
+	// Show the physical count for every valid item; clear the whole authored row on close.
 	void SetQuantity(UTextBlock* Widget, const FText& Value, bool bRelevant)
 	{
 		if (!Widget) return;
 		UHorizontalBox* Row = Cast<UHorizontalBox>(Widget->GetParent());
 		const bool bDedicatedRow = Row && Row->GetChildrenCount() == 2 &&
 			Cast<UTextBlock>(Row->GetChildAt(0)) && Cast<UTextBlock>(Row->GetChildAt(1));
-		SetValue(Widget, bRelevant || !bDedicatedRow ? Value : FText::GetEmpty());
+		SetValue(Widget, bRelevant ? Value : FText::GetEmpty());
 		if (bDedicatedRow)
 		{
 			SetShown(Row, bRelevant && !Value.IsEmpty());
@@ -238,11 +239,24 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 		return false;
 	}
 	SetValue(Text_ItemName, View.Item.DisplayName);
-	SetValue(Text_ItemLevel, View.HasLevel() ? GridItemPresentationText::FormatLevel(View.Item.ItemLevel) : FText::GetEmpty());
+	if (Image_ItemIcon)
+	{
+		UTexture2D* Icon = View.Item.ItemIcon.LoadSynchronous();
+		Image_ItemIcon->SetBrushFromTexture(Icon, false);
+		SetShown(Image_ItemIcon, Icon != nullptr);
+	}
+	const EGridItemType ItemType = GridInventoryItemType::Classify(&View.Item);
+	SetValue(Text_ItemType, GridInventoryItemType::DisplayName(ItemType));
+	SetValue(Text_ItemLevel, View.HasLevel() ? FText::FormatNamed(
+		FUILocalizationText::Get(TEXT("Inventory.Tooltip.Fallback.WeaponFact")),
+		TEXT("Label"), FUILocalizationText::Get(TEXT("Talent.Node.State.LockedLevel")),
+		TEXT("Value"), FText::AsNumber(View.Item.ItemLevel)) : FText::GetEmpty());
 	SetShown(Border_LevelBadge, View.HasLevel());
 	SetValue(Text_Description, View.Item.Description);
 	SetValue(Text_Weight, FText::AsNumber(View.Item.WeightKg));
 	SetQuantity(Text_Quantity, FText::AsNumber(View.Quantity), Data.HasRelevantQuantity());
+	SetValue(Text_TotalWeight, Data.HasTotalWeight() ? FText::AsNumber(Data.GetTotalWeightKg()) : FText::GetEmpty());
+	SetShown(HorizontalBox_TotalWeight, Data.HasTotalWeight());
 	for (const FGridWeaponTooltipFact& Fact : Data.Facts)
 	{
 		UGridItemExaminationStatWidget* Row =
@@ -261,7 +275,7 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 	{
 		UGridItemExaminationActionWidget* Row =
 			CreateWidget<UGridItemExaminationActionWidget>(this, ActionRowWidgetClass);
-		if (!Row || !Row->PresentAction(Action))
+		if (!Row || !Row->PresentAction(Action, View.Item))
 		{
 			UE_LOG(LogGridItemExamination, Warning, TEXT("[ItemExamination] Action row failed Class=%s Action=%s"),
 				*GetNameSafe(ActionRowWidgetClass.Get()), *Action.ActionId.ToString());
@@ -270,7 +284,8 @@ bool UGridItemExaminationWidget::PresentItem(const UGridItemSubsystem* Registry,
 		}
 		VerticalBox_Actions->AddChildToVerticalBox(Row);
 	}
-	SetShown(Section_Actions, !Data.Actions.IsEmpty());
+	SetShown(Text_NoActions, Data.Actions.IsEmpty());
+	SetShown(Section_Actions, !Data.Actions.IsEmpty() || Text_NoActions != nullptr);
 
 	if (!Preview.OpenDungeon(GetOwningPlayer(), View))
 	{
@@ -298,6 +313,15 @@ void UGridItemExaminationWidget::ClearExamination()
 	SetShown(Section_Stats, false);
 	SetShown(Section_Actions, false);
 	SetValue(Text_ItemName, FText::GetEmpty());
+	if (Image_ItemIcon)
+	{
+		Image_ItemIcon->SetBrushFromTexture(nullptr, false);
+		SetShown(Image_ItemIcon, false);
+	}
+	SetValue(Text_ItemType, FText::GetEmpty());
+	SetValue(Text_TotalWeight, FText::GetEmpty());
+	SetShown(HorizontalBox_TotalWeight, false);
+	SetShown(Text_NoActions, false);
 	SetValue(Text_ItemLevel, FText::GetEmpty());
 	SetValue(Text_Description, FText::GetEmpty());
 	SetValue(Text_Weight, FText::GetEmpty());
