@@ -60,7 +60,7 @@ struct FGridCombatHudActionReadModel
 		if (InOutAction.Definition.ActionId != FGridDualWieldPolicy::ActionId())
 		{
 			FGridResolvedBoundAction Bound;
-			if (!Registry->ResolveAttackFromEquippedInstance(*EquippedSource,
+			if (!Registry->ProjectEquippedAttack(*EquippedSource, Canonical,
 				InOutAction.Definition.ActionId, InOutAction.SourceEquipmentSlot,
 				EquippedSource->RuntimeObjectId, EquippedSource->OwnerGuid,
 				EquippedSource->OwnerCharacterIndex, Bound))

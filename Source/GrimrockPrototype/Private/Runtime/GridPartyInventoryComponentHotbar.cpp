@@ -221,8 +221,8 @@ bool UGridPartyInventoryComponent::SetCharacterCombatHotbarBindingFromItem(
 			for (const FGridItemActionBinding& Authored : Item.AvailableActions)
 			{
 				FGridResolvedBoundAction Bound;
-				if (Canonical->ResolveAttackFromEquippedInstance(
-					EquippedItem, Authored.ActionId, SourceEquipmentSlot,
+				if (Canonical->ProjectEquippedAttack(
+					EquippedItem, Item, Authored.ActionId, SourceEquipmentSlot,
 					EquippedItem.RuntimeObjectId, PartyInventoryState.ActiveCharacters[CharacterIndex].CharacterId,
 					CharacterIndex, Bound))
 				{
@@ -257,20 +257,17 @@ bool UGridPartyInventoryComponent::SetCharacterCombatHotbarBindingFromItem(
 			return false;
 		}
 		const FGridItemInstance& OwnedItem = OwnedSlot->Item;
+		FGridResolvedItem Physical;
+		if (!OwnedItem.IsValid() || OwnedItem.ItemLevel != SourceItem.ItemLevel ||
+			!Canonical->ResolvePhysicalItem(OwnedItem, Physical) ||
+			!Physical.IsValid() || OwnedItem.Quantity > FMath::Max(1, Physical.MaxStack))
 		{
-			FGridResolvedItem Physical;
-			if (!OwnedItem.IsValid() || OwnedItem.ItemLevel != SourceItem.ItemLevel ||
-				!Canonical->ResolveItem(OwnedItem.ItemDefinitionId, OwnedItem.ItemLevel, Physical) ||
-				!Physical.IsValid() || OwnedItem.Quantity > FMath::Max(1, Physical.MaxStack))
-			{
-				return false;
-			}
+			return false;
 		}
 
+		const FGridQuickItemUseReadView Use = FGridQuickItemUseReadModel::Project(Canonical, &Physical, true);
 		const FGridItemInteractionReadView Capabilities =
-			FGridItemInteractionReadModel::Resolve(Canonical, OwnedItem);
-		const FGridQuickItemUseReadView Use = Capabilities.bRegisteredIdentity
-			? FGridQuickItemUseReadModel::Resolve(Canonical, OwnedItem) : FGridQuickItemUseReadView();
+			FGridItemInteractionReadModel::Project(OwnedItem, &Physical, Use);
 		if (Use.bResolved || Capabilities.bPhysicalThrowHotbar)
 		{
 			// Explicit consumable actions keep their existing shortcut.

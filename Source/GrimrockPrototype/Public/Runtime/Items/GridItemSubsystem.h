@@ -315,6 +315,13 @@ public:
 		int32 ObservedCharacterIndex, FGridResolvedItem& OutItem,
 		FGridResolvedBoundAction& OutAttack) const;
 
+	/** Reuse a canonical item resolved in the current operation. Same source
+	 * checks as ResolveEquippedAttack; a mismatched identity/level is rejected. */
+	bool ProjectEquippedAttack(const FGridItemInstance& Instance, const FGridResolvedItem& Resolved,
+		FName ActionId, EGridEquipmentSlot SourceHand,
+		FGuid ObservedSlotRuntimeObjectId, FGuid ObservedCharacterId,
+		int32 ObservedCharacterIndex, FGridResolvedBoundAction& OutAttack) const;
+
 	UFUNCTION(BlueprintPure, Category = "Item System")
 	bool IsConfigured() const { return RootRegistry != nullptr; }
 
@@ -355,6 +362,12 @@ private:
 	bool ResolveAttackItemForHand(FName ItemId, int32 ItemLevel, FName ActionId,
 		EGridEquipmentSlot SourceHand, FGridResolvedItem& OutItem,
 		FGridResolvedBoundAction& OutAttack) const;
+
+	bool ProjectAttackForHand(const FGridResolvedItem& Item, FName ActionId,
+		EGridEquipmentSlot SourceHand, FGridResolvedBoundAction& OutAttack) const;
+	bool ValidateEquippedAttackSource(const FGridItemInstance& Instance, EGridEquipmentSlot SourceHand,
+		FGuid ObservedSlotRuntimeObjectId, FGuid ObservedCharacterId,
+		int32 ObservedCharacterIndex, FGridResolvedBoundAction& OutAttack) const;
 
 	/** Authored once in DefaultGame.ini once DA_ItemSystem exists (06.2). */
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Item System")

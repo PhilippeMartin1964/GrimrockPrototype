@@ -1151,6 +1151,37 @@ bool FGridClean062AGEquippedInstanceAttack::RunTest(const FString&)
 			LiveItemId, LiveCharacterId, LiveCharacterIndex, Resolved, Shared));
 	TestEqual(TEXT("Unbound error preserved"), Shared.Error, EGridBoundActionError::ActionNotBound);
 	TestFalse(TEXT("Unbound action does not expose stale item"), Resolved.IsValid());
+
+	if (!TestTrue(TEXT("Canonical item resolves for same-operation projection"),
+		Resolver->ResolvePhysicalItem(Instance, Resolved)))
+	{
+		return false;
+	}
+	const auto Project = [&](const FGridResolvedItem& Item, FGuid SlotId, FName ActionId)
+	{
+		return Resolver->ProjectEquippedAttack(Instance, Item, ActionId,
+			EGridEquipmentSlot::MainHand, SlotId, LiveCharacterId, LiveCharacterIndex, Shared);
+	};
+	if (TestTrue(TEXT("Existing canonical snapshot projects equipped attack"),
+		Project(Resolved, LiveItemId, TEXT("BasicStrike"))))
+	{
+		TestTrue(TEXT("Projected attack equals direct attack"),
+			FGridResolvedBoundAction::StaticStruct()->CompareScriptStruct(&Out, &Shared, 0));
+	}
+	FGridResolvedItem Wrong = Resolved;
+	Wrong.ItemLevel = 19;
+	TestFalse(TEXT("Snapshot at a different level is refused"), Project(Wrong, LiveItemId, TEXT("BasicStrike")));
+	TestEqual(TEXT("Mismatched snapshot error"), Shared.Error, EGridBoundActionError::ItemResolutionFailed);
+	Wrong = Resolved;
+	Wrong.ItemId = TEXT("TestShield");
+	TestFalse(TEXT("Snapshot for another definition is refused"), Project(Wrong, LiveItemId, TEXT("BasicStrike")));
+	TestFalse(TEXT("Mismatched snapshot clears action"), Shared.IsValid());
+	TestFalse(TEXT("Snapshot cannot bypass physical GUID gate"),
+		Project(Resolved, FGuid(2026, 11, 13, 99), TEXT("BasicStrike")));
+	TestEqual(TEXT("Projection retains physical source error"), Shared.Error, EGridBoundActionError::EquipmentSourceMismatch);
+	TestFalse(TEXT("Snapshot cannot invent action"), Project(Resolved, LiveItemId, TEXT("UnknownAttack")));
+	TestEqual(TEXT("Projection retains unbound error"), Shared.Error, EGridBoundActionError::ActionNotBound);
+	TestTrue(TEXT("Valid snapshot recovers"), Project(Resolved, LiveItemId, TEXT("BasicStrike")));
 	return true;
 }
 

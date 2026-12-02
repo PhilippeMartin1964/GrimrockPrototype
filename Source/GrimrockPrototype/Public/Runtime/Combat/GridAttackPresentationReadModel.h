@@ -29,7 +29,7 @@ struct FGridAttackPresentationReadModel
 		FGridResolvedBoundAction Bound;
 		if (!bBorrowWeaponAttack)
 		{
-			if (!Registry->ResolveAttackFromEquippedInstance(Item, AttackId, Hand,
+			if (!Registry->ProjectEquippedAttack(Item, Resolved, AttackId, Hand,
 				Item.RuntimeObjectId, CharacterId, CharacterIndex, Bound)) return Out;
 		}
 		else
@@ -41,7 +41,7 @@ struct FGridAttackPresentationReadModel
 			for (const auto& Binding : Resolved.AvailableActions)
 			{
 				FGridResolvedBoundAction Candidate;
-				if (Registry->ResolveAttackFromEquippedInstance(Item, Binding.ActionId, Hand,
+				if (Registry->ProjectEquippedAttack(Item, Resolved, Binding.ActionId, Hand,
 					Item.RuntimeObjectId, CharacterId, CharacterIndex, Candidate))
 				{
 					Bound = MoveTemp(Candidate);

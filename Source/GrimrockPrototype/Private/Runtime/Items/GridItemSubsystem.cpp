@@ -623,6 +623,18 @@ bool UGridItemSubsystem::ResolveAttackItemForHand(
 		OutAttack.ItemError = Item.Error;
 		return false;
 	}
+	if (!ProjectAttackForHand(Item, ActionId, SourceHand, OutAttack))
+	{
+		return false;
+	}
+	OutItem = MoveTemp(Item);
+	return true;
+}
+
+bool UGridItemSubsystem::ProjectAttackForHand(
+	const FGridResolvedItem& Item, FName ActionId, EGridEquipmentSlot SourceHand,
+	FGridResolvedBoundAction& OutAttack) const
+{
 	if (!Item.bIsArmament || !Item.Weapon.HasAttackSourceInHand(SourceHand))
 	{
 		OutAttack.Error = EGridBoundActionError::AttackSourceNotAuthorized;
@@ -638,7 +650,6 @@ bool UGridItemSubsystem::ResolveAttackItemForHand(
 		OutAttack.Error = EGridBoundActionError::ActionIsNotAttack;
 		return false;
 	}
-	OutItem = MoveTemp(Item);
 	return true;
 }
 
@@ -660,6 +671,40 @@ bool UGridItemSubsystem::ResolveEquippedAttack(
 	FGridResolvedItem& OutItem, FGridResolvedBoundAction& OutAttack) const
 {
 	OutItem = FGridResolvedItem();
+	if (!ValidateEquippedAttackSource(Instance, SourceHand, ObservedSlotRuntimeObjectId,
+		ObservedCharacterId, ObservedCharacterIndex, OutAttack))
+	{
+		return false;
+	}
+	return ResolveAttackItemForHand(Instance.ItemDefinitionId, Instance.ItemLevel,
+		ActionId, SourceHand, OutItem, OutAttack);
+}
+
+bool UGridItemSubsystem::ProjectEquippedAttack(
+	const FGridItemInstance& Instance, const FGridResolvedItem& Resolved,
+	FName ActionId, EGridEquipmentSlot SourceHand, FGuid ObservedSlotRuntimeObjectId,
+	FGuid ObservedCharacterId, int32 ObservedCharacterIndex, FGridResolvedBoundAction& OutAttack) const
+{
+	if (!ValidateEquippedAttackSource(Instance, SourceHand, ObservedSlotRuntimeObjectId,
+		ObservedCharacterId, ObservedCharacterIndex, OutAttack))
+	{
+		return false;
+	}
+	if (!Resolved.IsValid() || Resolved.ItemId != Instance.ItemDefinitionId ||
+		Resolved.ItemLevel != Instance.ItemLevel)
+	{
+		OutAttack.Error = EGridBoundActionError::ItemResolutionFailed;
+		OutAttack.ItemError = Resolved.Error;
+		return false;
+	}
+	return ProjectAttackForHand(Resolved, ActionId, SourceHand, OutAttack);
+}
+
+bool UGridItemSubsystem::ValidateEquippedAttackSource(
+	const FGridItemInstance& Instance, EGridEquipmentSlot SourceHand,
+	FGuid ObservedSlotRuntimeObjectId, FGuid ObservedCharacterId,
+	int32 ObservedCharacterIndex, FGridResolvedBoundAction& OutAttack) const
+{
 	OutAttack = FGridResolvedBoundAction();
 	if (!RootRegistry)
 	{
@@ -694,7 +739,5 @@ bool UGridItemSubsystem::ResolveEquippedAttack(
 		return false;
 	}
 
-	return ResolveAttackItemForHand(
-		Instance.ItemDefinitionId, Instance.ItemLevel,
-		ActionId, SourceHand, OutItem, OutAttack);
+	return true;
 }
