@@ -6,6 +6,7 @@
 #include "Runtime/Items/GridItemCatalogues.h"
 #include "Runtime/Items/GridItemDefinitionAsset.h"
 #include "Runtime/Items/GridItemSubsystem.h"
+#include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClean064VEquippedNonArm,
@@ -42,6 +43,79 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
     {
         return false;
     }
+    // Read-only proof on a transient catalogue: preserve every reflected field
+    // of the actual detailed profiles, including all ordered soft references.
+    TStrongObjectPtr<UGridActionPresentationCatalogueAsset> Candidate(
+        NewObject<UGridActionPresentationCatalogueAsset>());
+    Candidate->Presentations = Root->ActionPresentationCatalogue->Presentations;
+    Candidate->EquipmentDefensePresentations = Root->ActionPresentationCatalogue->EquipmentDefensePresentations;
+    for (const FGridRuntimePresentation& Record : Root->ActionPresentationCatalogue->DetailedPresentations)
+    {
+        const FGridPlayerAttackPresentationProfile& P = Record.Profile;
+        FGridActionPresentation Converted;
+        Converted.PresentationId = Record.PresentationId;
+        Converted.MotionStyle = P.MotionStyle;
+        Converted.bAnimateHeldItem = P.bAnimateHeldItem;
+        Converted.MotionDurationSeconds = P.MotionDurationSeconds;
+        Converted.ImpactDelaySeconds = P.ImpactDelaySeconds;
+        Converted.RecoveryDelaySeconds = P.RecoveryDelaySeconds;
+        Converted.PeakLocationOffset = P.PeakLocationOffset;
+        Converted.PeakRotationOffset = P.PeakRotationOffset;
+        Converted.FeedbackDurationSeconds = P.FeedbackDurationSeconds;
+        Converted.CriticalAudioSurface = P.CriticalAudioSurface;
+        const auto CopyAudio = [](const FGridPlayerAttackAudioDefinition& From, FGridAudioVariants& To)
+        {
+            To.Sounds = From.Sounds;
+            To.VolumeMultiplier = From.VolumeMultiplier;
+            To.PitchMin = From.PitchMin;
+            To.PitchMax = From.PitchMax;
+        };
+        const auto CopyVFX = [](const FGridPlayerAttackVFXDefinition& From, FGridVFXVariants& To)
+        {
+            To.Systems = From.Systems;
+            To.bAttachToHeldItem = From.bAttachToHeldItem;
+            To.SocketName = From.SocketName;
+            To.LocationOffset = From.LocationOffset;
+            To.RotationOffset = From.RotationOffset;
+            To.Scale = From.Scale;
+        };
+        CopyAudio(P.AttackAudio, Converted.AttackAudio);
+        CopyAudio(P.ImpactHitAudio, Converted.ImpactHitAudio);
+        CopyAudio(P.ImpactMissAudio, Converted.ImpactMissAudio);
+        CopyAudio(P.ImpactFleshAudio, Converted.ImpactFleshAudio);
+        CopyAudio(P.ImpactMetalAudio, Converted.ImpactMetalAudio);
+        CopyAudio(P.ImpactWoodAudio, Converted.ImpactWoodAudio);
+        CopyAudio(P.CriticalAudio, Converted.CriticalAudio);
+        CopyVFX(P.AttackVFX, Converted.AttackVFX);
+        CopyVFX(P.ImpactHitVFX, Converted.ImpactHitVFX);
+        CopyVFX(P.ImpactMissVFX, Converted.ImpactMissVFX);
+        FGridPlayerAttackPresentationProfile RoundTrip;
+        if (!TestTrue(TEXT("Converted native presentation validates"), Converted.IsValid()) ||
+            !TestTrue(TEXT("Actual runtime projection accepts converted profile"),
+                FGridAttackPresentationReadModel::ProjectProfile(Converted, RoundTrip)) ||
+            !TestTrue(TEXT("Native presentation round trip preserves every reflected field"),
+                FGridPlayerAttackPresentationProfile::StaticStruct()->CompareScriptStruct(&P, &RoundTrip, 0)))
+        {
+            return false;
+        }
+        Candidate->Presentations.Add(MoveTemp(Converted));
+    }
+    Errors.Reset();
+    if (!TestTrue(TEXT("Single presentation collection validates in memory"), Candidate->Validate(Errors)) ||
+        !TestEqual(TEXT("All presentation IDs retained"),
+            Candidate->Presentations.Num(),
+            Root->ActionPresentationCatalogue->Presentations.Num() + ExpectedEquipped))
+    {
+        for (const FString& Error : Errors) { AddError(Error); }
+        return false;
+    }
+    for (const FGridRuntimePresentation& Record : Root->ActionPresentationCatalogue->DetailedPresentations)
+    {
+        if (!TestNotNull(TEXT("Original detailed ID resolves in the single collection"),
+            Candidate->Find(Record.PresentationId))) return false;
+    }
+    Errors.Reset();
+
     TStrongObjectPtr<UGameInstance> GameInstance(NewObject<UGameInstance>());
     TStrongObjectPtr<UGridItemSubsystem> Registry(
         NewObject<UGridItemSubsystem>(GameInstance.Get()));

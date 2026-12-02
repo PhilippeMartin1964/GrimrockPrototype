@@ -78,7 +78,14 @@ struct FGridAttackPresentationReadModel
 			!Registry->ResolveBoundAttackForHand(Request.OffensiveItemDefinitionId,
 				Request.PresentationSource.ItemLevel, Request.PresentationSource.ActionId,
 				Request.OffensiveEquipmentSlot, Bound)) return false;
-		const auto& P = Bound.Presentation;
+		return ProjectProfile(Bound.Presentation, Out);
+	}
+
+	/** Same projection used for ARM presentation and native migration parity. */
+	static bool ProjectProfile(const FGridActionPresentation& P,
+		FGridPlayerAttackPresentationProfile& Out)
+	{
+		Out = FGridPlayerAttackPresentationProfile();
 		FGridPlayerAttackPresentationProfile Profile;
 		Profile.MotionStyle = P.MotionStyle;
 		Profile.bAnimateHeldItem = P.bAnimateHeldItem;
