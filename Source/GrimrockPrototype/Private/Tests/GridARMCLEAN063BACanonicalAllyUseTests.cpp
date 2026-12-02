@@ -12,7 +12,7 @@
 #include "Runtime/GridPartyInventoryComponent.h"
 #include "Runtime/GrimrockPartyPawn.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
 
 namespace ARMCLEAN063BA
@@ -199,10 +199,8 @@ namespace ARMCLEAN063BA
             }
         }
 
-        const FGridItemInteractionReadView Capabilities =
-            FGridItemInteractionReadModel::Resolve(F.Registry, F.Make());
-        Test.TestFalse(TEXT("No context Consume shortcut for Ally"), Capabilities.bCanConsumeItem);
-        Test.TestTrue(TEXT("Combat hotbar binding is authorized"), Capabilities.bCanAddToHotbar);
+        Test.TestFalse(TEXT("No context Consume shortcut for Ally"), GridItemInteraction::CanConsume(View));
+        Test.TestTrue(TEXT("Combat hotbar binding is authorized"), GridItemInteraction::CanBindHotbar(F.Make(), Item, View));
 
         FGridCombatActionDefinition Other;
         FGridResolvedBoundAction Invalid = Bound;

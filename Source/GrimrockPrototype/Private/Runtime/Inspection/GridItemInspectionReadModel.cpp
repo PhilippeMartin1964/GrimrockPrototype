@@ -1,6 +1,6 @@
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 
-#include "../GridItemInteractionReadModel.h"
+#include "../GridItemInteraction.h"
 
 bool FGridItemInspectionReadModel::ResolveDefault(const UGridItemSubsystem* Registry, FName ItemId, FGridItemInspectionView& Out)
 {
@@ -45,7 +45,7 @@ bool FGridItemInspectionReadModel::ResolvePhysical(const UGridItemSubsystem* Reg
 	Out.bItemLightsEnabled = Instance.bLightsEnabled;
 	// Reuse the resolved snapshot. Inspection needs reading capability only,
 	// not the quick-item/hotbar/throw interaction projection.
-	Out.bCanRead = FGridItemInteractionReadModel::CanRead(Instance, Out.Item);
+	Out.bCanRead = GridItemInteraction::CanRead(Instance, Out.Item);
 	if (Out.HasProtection())
 	{
 		Out.bHasPhysicalReserve = UGridItemSubsystem::ProjectArmorReserve(Instance, Out.Item, Out.PhysicalReserve);

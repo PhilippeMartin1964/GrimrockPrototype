@@ -21,7 +21,7 @@
 #include "../Runtime/GridInventoryItemPresentation.h"
 #include "GridInventoryItemType.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Runtime/GridItemTransferService.h"
@@ -1662,10 +1662,10 @@ bool UGridInventoryWidget::ExecuteResolvedInventoryContextAction(
 
 		case EGridItemActionType::Read:
 		{
-			const FGridItemInteractionReadView Read =
-				FGridItemInteractionReadModel::Resolve(
-					ResolveInventoryCanonicalRegistry(this), LastContextItem);
-			if (!Read.bCanRead)
+			const UGridItemSubsystem* Registry = ResolveInventoryCanonicalRegistry(this);
+			FGridResolvedItem Read;
+			if (!Registry || !Registry->ResolvePhysicalItem(LastContextItem, Read) ||
+				!GridItemInteraction::CanRead(LastContextItem, Read))
 			{
 				break; // The menu may be stale; never revive old readable flags.
 			}
@@ -1695,10 +1695,10 @@ bool UGridInventoryWidget::ExecuteResolvedInventoryContextAction(
 					ResolvedContentId = LastContextItem.ReadableContentAsset->ReadableContentId;
 				}
 			}
-			if (ReadText.IsEmpty() && !Read.DefaultReadText.IsEmpty())
+			if (ReadText.IsEmpty() && !Read.ReadText.IsEmpty())
 			{
-				ReadText = Read.DefaultReadText;
-				ReadSource = Read.bRegisteredIdentity ? TEXT("CanonicalDefinition") : TEXT("DefinitionFallback");
+				ReadText = Read.ReadText;
+				ReadSource = TEXT("CanonicalDefinition");
 			}
 			if (ReadText.IsEmpty())
 			{
@@ -1731,13 +1731,10 @@ bool UGridInventoryWidget::ExecuteResolvedInventoryContextAction(
             }
 
             const UGridItemSubsystem* Registry = ResolveInventoryCanonicalRegistry(this);
-            const FGridItemInteractionReadView Capabilities =
-                FGridItemInteractionReadModel::Resolve(
-                    Registry, LastContextItem);
             const FGridQuickItemUseReadView CanonicalUse =
                 FGridQuickItemUseReadModel::Resolve(Registry, LastContextItem);
             FGridCombatActionDefinition QuickItemAction;
-            bool bHaveAction = Capabilities.bCanConsumeItem && CanonicalUse.bResolved;
+            const bool bHaveAction = GridItemInteraction::CanConsume(CanonicalUse);
             if (bHaveAction)
             {
                 QuickItemAction = CanonicalUse.Action;
@@ -2030,11 +2027,13 @@ bool UGridInventoryWidget::ExecuteResolvedInventoryContextAction(
 
 		case EGridItemActionType::AddToHotbar:
 		{
-			const FGridItemInteractionReadView Capabilities =
-				FGridItemInteractionReadModel::Resolve(
-					ResolveInventoryCanonicalRegistry(this), LastContextItem);
+			const UGridItemSubsystem* Registry = ResolveInventoryCanonicalRegistry(this);
+			FGridResolvedItem Resolved;
+			const bool bResolved = Registry && Registry->ResolvePhysicalItem(LastContextItem, Resolved);
+			const FGridQuickItemUseReadView Use = FGridQuickItemUseReadModel::Project(
+				Registry, bResolved ? &Resolved : nullptr, bResolved);
 			if (SourceSlotType != EGridInventoryUiSlotType::Inventory ||
-				!InventoryComponent || !Capabilities.bCanAddToHotbar)
+				!InventoryComponent || !bResolved || !GridItemInteraction::CanBindHotbar(LastContextItem, Resolved, Use))
 			{
 				UE_LOG(LogGridInventoryUI, Warning, TEXT("GridItemActions Execute AddToHotbar Failed Item=%s Reason=InvalidSource"),
 					*LastContextItem.ItemDefinitionId.ToString());

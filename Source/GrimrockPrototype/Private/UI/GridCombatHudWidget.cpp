@@ -25,7 +25,6 @@
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "../Runtime/Combat/GridActionIconReadModel.h"
 #include "GridCombatHudActionReadModel.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
 #include "../Runtime/GridExplorationItemReadModel.h"
 #include "../Runtime/GridPhysicalThrowPreflightReadModel.h"
@@ -149,19 +148,19 @@ namespace
 			Action.DisabledReason = FUILocalizationText::Get(TEXT("Combat.Action.Unavailable.NoInventoryCopies"));
 			return Action;
 		}
-		const FGridItemInteractionReadView Capabilities =
-			FGridItemInteractionReadModel::Resolve(Registry, Source->Item);
-		if (!Capabilities.bPhysicalThrowHotbar)
+		FGridResolvedItem Resolved;
+		if (!Registry || !Registry->ResolvePhysicalItem(Source->Item, Resolved) ||
+			!FGridPhysicalThrowPreflightReadModel::CanBind(Resolved, Source->Item))
 		{
 			Action.DisabledReason = FUILocalizationText::Get(TEXT("Combat.Action.Unavailable.ItemDefinition"));
 			return Action;
 		}
-		const FText ItemName = Capabilities.DisplayName;
+		const FText ItemName = Resolved.DisplayName;
 		Action.Definition.DisplayName = FText::FormatNamed(
 			FUILocalizationText::Get(TEXT("Combat.Action.ThrowName")),
 			TEXT("ItemName"), ItemName);
-		Action.Definition.Description = Capabilities.Description;
-		Action.Definition.Icon = Capabilities.ItemIcon;
+		Action.Definition.Description = Resolved.Description;
+		Action.Definition.Icon = Resolved.ItemIcon;
 
 		FGridInventoryCharacterSummary Summary;
 		if (!InventoryComponent->GetCharacterSummary(CharacterIndex, Summary))
@@ -171,7 +170,7 @@ namespace
 			return Action;
 		}
 		const FGridPhysicalThrowPreflightReadView Gate =
-			FGridPhysicalThrowPreflightReadModel::Resolve(Registry, Source->Item, Summary.Attributes.Strength);
+			FGridPhysicalThrowPreflightReadModel::Project(Source->Item, &Resolved, true, Summary.Attributes.Strength);
 		if (!Gate.bCanThrow)
 		{
 			Action.AvailabilityReason = EGridCombatActionAvailabilityReason::MissingRequirement;

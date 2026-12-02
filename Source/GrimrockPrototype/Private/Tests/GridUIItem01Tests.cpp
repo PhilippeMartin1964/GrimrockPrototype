@@ -3,7 +3,7 @@
 #include "Misc/AutomationTest.h"
 #include "GridCanonicalWeightTestWorld.h"
 
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 #include "Runtime/Items/GridInventoryCategoryTags.h"
 #include "Runtime/GridPartyInventoryComponent.h"
 #include "UI/GridInventorySlotWidget.h"
@@ -135,9 +135,10 @@ bool FGridUIItem01TooltipProjectionTest::RunTest(const FString& Parameters)
 	Book.Quantity = 1;
 	Book.OwnerType = EGridItemOwnerType::CharacterInventory;
 	Book.OwnerCharacterIndex = 0;
-	const FGridItemInteractionReadView BookInteraction = FGridItemInteractionReadModel::Resolve(BookWorld.Scope.Registry, Book);
-	TestTrue(TEXT("Shared readable capability recognizes the registered book"), BookInteraction.bCanRead);
-	TestEqual(TEXT("The book keeps its authored readable text"), BookInteraction.DefaultReadText.ToString(), FString(TEXT("Texte du livre")));
+	FGridResolvedItem BookResolved;
+	TestTrue(TEXT("Registered book resolves"), BookWorld.Scope.Registry->ResolvePhysicalItem(Book, BookResolved));
+	TestTrue(TEXT("Shared readable capability recognizes the registered book"), GridItemInteraction::CanRead(Book, BookResolved));
+	TestEqual(TEXT("The book keeps its authored readable text"), BookResolved.ReadText.ToString(), FString(TEXT("Texte du livre")));
 
 	SlotWidget->SetItem(Book);
 	const FGridItemTooltipView BookView = SlotWidget->GetTooltipView();

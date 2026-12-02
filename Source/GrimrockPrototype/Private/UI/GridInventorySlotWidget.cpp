@@ -12,7 +12,7 @@
 #include "GridInventoryItemType.h"
 #include "../Runtime/GridEquipmentPreviewItemReadModel.h"
 #include "../Runtime/GridEquipmentSlots.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "CoreGlobals.h"
 #include "Engine/GameInstance.h"
@@ -321,8 +321,7 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 
 	// INDUS04.1: use the real instance ItemLevel, never the authored N1 action.
 	FGridWeaponTooltipProjection::Project(CachedItem, Canonical, View.WeaponProfile);
-	const auto Capabilities = FGridItemInteractionReadModel::Project(CachedItem, Definition, Use);
-	View.bReadable = Capabilities.bCanRead;
+	View.bReadable = GridItemInteraction::CanRead(CachedItem, Canonical);
 	View.bProvidesLight = Canonical.LightEmitter.HasEmitter();
 	View.bLightEnabled = View.bProvidesLight && CachedItem.bLightsEnabled;
 	if (View.bProvidesLight)
@@ -333,7 +332,7 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 	}
 
 	View.bCanAssignToHotbar =
-		SlotType == EGridInventoryUiSlotType::Inventory && Capabilities.bCanAddToHotbar;
+		SlotType == EGridInventoryUiSlotType::Inventory && GridItemInteraction::CanBindHotbar(CachedItem, Canonical, Use);
 
 
 	const FGridEquipmentPreviewItemReadView CandidateStats =

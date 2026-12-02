@@ -3,7 +3,7 @@
 #include "Misc/AutomationTest.h"
 #include "GridCanonicalWeightTestWorld.h"
 #include "../Runtime/GridPhysicalThrowPreflightReadModel.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 
 #include "Core/GridLevelAsset.h"
 #include "EngineUtils.h"
@@ -334,7 +334,9 @@ bool FGridHotbarContext01CanonicalStoneDivergence::RunTest(const FString&)
 		Item.ItemDefinitionId = ItemId;
 		Item.ItemLevel = Level;
 		Item.Quantity = Quantity;
-		return FGridItemInteractionReadModel::Resolve(Registry, Item).bPhysicalThrowHotbar;
+		FGridResolvedItem Resolved;
+		return Registry && Registry->ResolvePhysicalItem(Item, Resolved) &&
+			FGridPhysicalThrowPreflightReadModel::CanBind(Resolved, Item);
 	};
 	TestTrue(TEXT("An existing specialized ARM remains assignable"), Capabilities(TEXT("Weapon_ThrowingKnife_01"), 1, 1));
 	TestTrue(TEXT("A generic one-handed ARM is assignable"), Capabilities(TEXT("Weapon_StraightSword_01"), 1, 1));
@@ -344,7 +346,7 @@ bool FGridHotbarContext01CanonicalStoneDivergence::RunTest(const FString&)
 	TestFalse(TEXT("A stack above its authored capacity is invalid"), Capabilities(StoneId, 0, 11));
 	TestFalse(TEXT("An empty stack is invalid"), Capabilities(StoneId, 0, 0));
 	TestFalse(TEXT("An absent registry cannot authorize a stone"),
-		FGridItemInteractionReadModel::Resolve(nullptr, Stone).bPhysicalThrowHotbar);
+		FGridPhysicalThrowPreflightReadModel::CanBind(FGridResolvedItem(), Stone));
 	return !HasAnyErrors();
 }
 

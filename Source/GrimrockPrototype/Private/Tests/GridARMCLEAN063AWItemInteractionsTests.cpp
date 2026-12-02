@@ -9,7 +9,7 @@
 #include "Runtime/GridReadableContentAsset.h"
 #include "Runtime/GrimrockPartyPawn.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 
 namespace ARMCLEAN063AW
 {
@@ -109,13 +109,15 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
     for (int32 Level : {1, 20})
     {
         const FGridItemInstance Knife = F.Make(KnifeId, Level);
-        const auto Canonical =
-            FGridItemInteractionReadModel::Resolve(F.Registry, Knife);
+        FGridResolvedItem Canonical;
+        const bool bResolved = F.Registry->ResolvePhysicalItem(Knife, Canonical);
+        const auto Use = FGridQuickItemUseReadModel::Project(F.Registry, bResolved ? &Canonical : nullptr, F.Registry->ContainsItem(KnifeId));
         TestTrue(TEXT("Actual N1/N20 armament has canonical identity"),
-            Canonical.bRegisteredIdentity && Canonical.bResolved);
+            F.Registry->ContainsItem(KnifeId) && bResolved);
         TestTrue(TEXT("Specialized throwing ARM supports physical utility hotbar"),
-            Canonical.bCanAddToHotbar && Canonical.bPhysicalThrowHotbar);
-        TestFalse(TEXT("Registered armament has no default read capability"), Canonical.bCanRead);
+            GridItemInteraction::CanBindHotbar(Knife, Canonical, Use) &&
+            FGridPhysicalThrowPreflightReadModel::CanBind(Canonical, Knife));
+        TestFalse(TEXT("Registered armament has no default read capability"), GridItemInteraction::CanRead(Knife, Canonical));
         TestFalse(TEXT("Context menu never adds Consume for registered ARM"),
             F.HasAction(Knife, EGridItemActionType::Consume));
         TestFalse(TEXT("Context menu never reads old registered ARM ReadText"),
@@ -127,48 +129,58 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
 
     for (int32 InvalidLevel : {0, 21})
     {
-        const auto Bad = FGridItemInteractionReadModel::Resolve(
-            F.Registry, F.Make(KnifeId, InvalidLevel));
-        TestTrue(TEXT("Known N0/N21 is classified before instance validation"), Bad.bRegisteredIdentity);
-        TestFalse(TEXT("Invalid registered level refuses legacy capabilities"), Bad.bResolved ||
-            Bad.bCanRead || Bad.bCanAddToHotbar);
+        const FGridItemInstance BadItem = F.Make(KnifeId, InvalidLevel);
+        FGridResolvedItem Bad;
+        const bool bResolved = F.Registry->ResolvePhysicalItem(BadItem, Bad);
+        const auto Use = FGridQuickItemUseReadModel::Project(F.Registry, bResolved ? &Bad : nullptr, true);
+        TestTrue(TEXT("Known N0/N21 is classified before instance validation"), F.Registry->ContainsItem(KnifeId));
+        TestFalse(TEXT("Invalid registered level refuses legacy capabilities"), bResolved ||
+            GridItemInteraction::CanRead(BadItem, Bad) || GridItemInteraction::CanBindHotbar(BadItem, Bad, Use));
     }
 
     FGridItemInstance Arrow = F.Make(TEXT("Item_Arrows_01"), 0);
-    const auto Ammo = FGridItemInteractionReadModel::Resolve(F.Registry, Arrow);
-    TestTrue(TEXT("Canonical N0 ammo resolves"), Ammo.bRegisteredIdentity && Ammo.bResolved);
-    TestFalse(TEXT("Ammo receives no fabricated physical throw shortcut"), Ammo.bCanAddToHotbar);
+    FGridResolvedItem Ammo;
+    const bool bAmmoResolved = F.Registry->ResolvePhysicalItem(Arrow, Ammo);
+    const auto AmmoUse = FGridQuickItemUseReadModel::Project(F.Registry, bAmmoResolved ? &Ammo : nullptr, F.Registry->ContainsItem(Arrow.ItemDefinitionId));
+    TestTrue(TEXT("Canonical N0 ammo resolves"), F.Registry->ContainsItem(Arrow.ItemDefinitionId) && bAmmoResolved);
+    TestFalse(TEXT("Ammo receives no fabricated physical throw shortcut"), GridItemInteraction::CanBindHotbar(Arrow, Ammo, AmmoUse));
 
     FGridItemInstance WithText = F.Make(KnifeId, 1);
     WithText.ReadTextOverride = FText::FromString(TEXT("Genuine instance text"));
-    const auto GenuineRead = FGridItemInteractionReadModel::Resolve(
-        F.Registry, WithText);
-    TestTrue(TEXT("Canonical item retains truly authored instance text"), GenuineRead.bCanRead);
+    FGridResolvedItem GenuineRead;
+    TestTrue(TEXT("Canonical readable instance resolves"), F.Registry->ResolvePhysicalItem(WithText, GenuineRead));
+    TestTrue(TEXT("Canonical item retains truly authored instance text"), GridItemInteraction::CanRead(WithText, GenuineRead));
     TestTrue(TEXT("Context offers Read only for genuine canonical instance content"),
         F.HasAction(WithText, EGridItemActionType::Read));
 
     const FName UnknownBook(TEXT("ARM063AW_UnregisteredBook"));
-    const auto Legacy = FGridItemInteractionReadModel::Resolve(
-        F.Registry, F.Make(UnknownBook, 0));
-    TestFalse(TEXT("Unregistered reading is not canonical"), Legacy.bRegisteredIdentity);
+    const FGridItemInstance Unknown = F.Make(UnknownBook, 0);
+    FGridResolvedItem Legacy;
+    const bool bLegacyResolved = F.Registry->ResolvePhysicalItem(Unknown, Legacy);
+    const auto LegacyUse = FGridQuickItemUseReadModel::Project(F.Registry, bLegacyResolved ? &Legacy : nullptr, F.Registry->ContainsItem(UnknownBook));
+    TestFalse(TEXT("Unregistered reading is not canonical"), F.Registry->ContainsItem(UnknownBook));
     TestFalse(TEXT("Configured registry refuses unknown readable source"),
-        Legacy.bResolved || Legacy.bCanRead || Legacy.bCanConsumeItem || Legacy.bCanAddToHotbar || Legacy.bPhysicalThrowHotbar);
+        bLegacyResolved || GridItemInteraction::CanRead(Unknown, Legacy) ||
+        GridItemInteraction::CanConsume(LegacyUse) || GridItemInteraction::CanBindHotbar(Unknown, Legacy, LegacyUse) ||
+        FGridPhysicalThrowPreflightReadModel::CanBind(Legacy, Unknown));
     TestTrue(TEXT("Unknown reader exposes no historical presentation"),
-        Legacy.DisplayName.IsEmpty() && Legacy.DefaultReadText.IsEmpty());
+        Legacy.DisplayName.IsEmpty() && Legacy.ReadText.IsEmpty());
     FGridItemInstance UnknownWithText = F.Make(UnknownBook, 0);
     UnknownWithText.ReadTextOverride = FText::FromString(TEXT("Unknown source text"));
+    FGridResolvedItem UnknownResolved;
+    TestFalse(TEXT("Unknown instance with text does not resolve"), F.Registry->ResolvePhysicalItem(UnknownWithText, UnknownResolved));
     TestFalse(TEXT("Instance text cannot authorize an unknown identity"),
-        FGridItemInteractionReadModel::Resolve(F.Registry, UnknownWithText).bCanRead);
+        GridItemInteraction::CanRead(UnknownWithText, UnknownResolved));
     TestFalse(TEXT("Real menu refuses unknown Read"),
         F.HasAction(UnknownWithText, EGridItemActionType::Read));
     TestFalse(TEXT("Historical potion cannot grant unknown Consume"),
-        FGridItemInteractionReadModel::Resolve(F.Registry, UnknownWithText).bCanConsumeItem);
+        GridItemInteraction::CanConsume(FGridQuickItemUseReadModel::Resolve(F.Registry, UnknownWithText)));
     TestFalse(TEXT("Real menu refuses unknown Consume"),
         F.HasAction(UnknownWithText, EGridItemActionType::Consume));
-    const auto FixtureRead = FGridItemInteractionReadModel::Resolve(
-        nullptr, F.Make(UnknownBook, 0));
-    TestTrue(TEXT("Registry-less item cannot authorize Read"),
-        !FixtureRead.bResolved && !FixtureRead.bCanRead);
+    TestFalse(TEXT("Registry-less item cannot authorize Read"),
+        GridItemInteraction::CanRead(UnknownWithText, FGridResolvedItem()));
+    TestFalse(TEXT("Resolved snapshot for another identity cannot authorize Read"),
+        GridItemInteraction::CanRead(UnknownWithText, GenuineRead));
 
     const FGridItemInstance Incoming = F.Make(KnifeId, 20);
     if (!TestTrue(TEXT("Real canonical knife enters inventory without old DA"),

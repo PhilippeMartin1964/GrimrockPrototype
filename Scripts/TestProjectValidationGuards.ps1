@@ -26,7 +26,7 @@ $HistoricalSources = '\b(?:LegacyDefinition|OldDefinition|GridLegacyItemLookup|F
 $ReaderBypass = $HistoricalSources + '|\b(?:UGridItemDefinitionAsset|GIsAutomationTesting|WITH_DEV_AUTOMATION_TESTS)\b'
 $Readers = @(
     'Private/Runtime/Combat/GridEquippedGuardItemReadModel.h',
-    'Private/Runtime/GridItemInteractionReadModel.h',
+    'Private/Runtime/GridItemInteraction.h',
     'Private/RPG/GridStartingKitEquipmentPolicyReadModel.h',
     'Private/Runtime/GridReceptacleItemMetadataReadModel.h'
 )

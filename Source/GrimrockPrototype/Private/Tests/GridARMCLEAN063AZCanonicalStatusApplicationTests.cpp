@@ -11,7 +11,7 @@
 #include "Runtime/GridPartyInventoryComponent.h"
 #include "Runtime/GrimrockPartyPawn.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
 
 namespace ARMCLEAN063AZ
@@ -163,10 +163,9 @@ bool FGridClean063AZStatusProjection::RunTest(const FString&)
         TestEqual(TEXT("No inferred armor gate"), Application.ArmorGate, EGridCombatStatusArmorGate::None);
     }
 
-    const auto Capabilities = FGridItemInteractionReadModel::Resolve(F.Registry, F.Make());
-    TestTrue(TEXT("Combat quick-item hotbar accepts registered ApplyStatus"), Capabilities.bCanAddToHotbar);
-    TestFalse(TEXT("Combat-only status does not masquerade as inline Consume"), Capabilities.bCanConsumeItem);
-    TestFalse(TEXT("Status item is not a throwing weapon"), Capabilities.bPhysicalThrowHotbar);
+    TestTrue(TEXT("Combat quick-item hotbar accepts registered ApplyStatus"), GridItemInteraction::CanBindHotbar(F.Make(), Item, View));
+    TestFalse(TEXT("Combat-only status does not masquerade as inline Consume"), GridItemInteraction::CanConsume(View));
+    TestFalse(TEXT("Status item is not a throwing weapon"), FGridPhysicalThrowPreflightReadModel::CanBind(Item, F.Make()));
 
     const auto Try = [&Item](const FGridResolvedBoundAction& Source)
     {

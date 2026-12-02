@@ -2,7 +2,7 @@
 
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "CoreGlobals.h"
-#include "GridItemInteractionReadModel.h"
+#include "GridItemInteraction.h"
 #include "GridQuickItemUseReadModel.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -266,9 +266,7 @@ bool UGridPartyInventoryComponent::SetCharacterCombatHotbarBindingFromItem(
 		}
 
 		const FGridQuickItemUseReadView Use = FGridQuickItemUseReadModel::Project(Canonical, &Physical, true);
-		const FGridItemInteractionReadView Capabilities =
-			FGridItemInteractionReadModel::Project(OwnedItem, &Physical, Use);
-		if (Use.bResolved || Capabilities.bPhysicalThrowHotbar)
+		if (GridItemInteraction::CanBindHotbar(OwnedItem, Physical, Use))
 		{
 			// Explicit consumable actions keep their existing shortcut.
 			Binding.ActionId = Use.bResolved ? Use.Action.ActionId :

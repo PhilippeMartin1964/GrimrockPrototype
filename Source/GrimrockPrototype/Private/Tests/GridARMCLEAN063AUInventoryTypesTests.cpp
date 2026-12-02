@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Runtime/Items/GridInventoryCategoryTags.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 #include "../Runtime/GridEquipmentSlots.h"
 #include "../Runtime/GridInventoryStackReadModel.h"
 #include "Tests/GridCanonicalLootRegistryTestUtils.h"
@@ -313,11 +313,13 @@ bool FGridClean064X61LootPresentationCategory::RunTest(const FString&)
             ResolveGridInventoryFilterCategory(Types[I]));
         const auto Slots = FGridEquipmentSlots::Resolve(Registry.Get(), Item);
         TestTrue(TEXT("Category never grants a physical hand"), Slots.bResolved && Slots.AllowedSlots.IsEmpty());
-        const auto Interaction = FGridItemInteractionReadModel::Resolve(Registry.Get(), Item);
+        FGridResolvedItem Interaction;
+        const bool bResolved = Registry->ResolvePhysicalItem(Item, Interaction);
+        const auto Use = FGridQuickItemUseReadModel::Project(Registry.Get(), bResolved ? &Interaction : nullptr, Registry->ContainsItem(Item.ItemDefinitionId));
         TestTrue(TEXT("No read/consume/hotbar/throw capability invented"),
-            Interaction.bRegisteredIdentity && Interaction.bResolved && !Interaction.bCanRead &&
-            !Interaction.bCanConsumeItem &&
-            !Interaction.bCanAddToHotbar && !Interaction.bPhysicalThrowHotbar);
+            Registry->ContainsItem(Item.ItemDefinitionId) && bResolved && !GridItemInteraction::CanRead(Item, Interaction) &&
+            !GridItemInteraction::CanConsume(Use) && !GridItemInteraction::CanBindHotbar(Item, Interaction, Use) &&
+            !FGridPhysicalThrowPreflightReadModel::CanBind(Interaction, Item));
         const auto Stack = FGridInventoryStackReadModel::Resolve(Registry.Get(), Item);
         TestEqual(TEXT("Exact capacity wins over stale source"), Stack.MaxStackSize, Capacities[I]);
     }
@@ -359,10 +361,12 @@ bool FGridClean064X63PotionPresentationOnly::RunTest(const FString&)
     TestEqual(TEXT("Explicit Potion category"), View, EGridItemType::Potion);
     TestEqual(TEXT("Existing Consumables filter"), ResolveGridInventoryFilterCategory(View),
         EGridInventoryFilterCategory::Consumables);
-    const auto Interaction = FGridItemInteractionReadModel::Resolve(Registry.Get(), Item);
-    TestTrue(TEXT("A category grants no unbound action"), Interaction.bResolved &&
-        !Interaction.bCanConsumeItem && !Interaction.bCanAddToHotbar &&
-        !Interaction.bPhysicalThrowHotbar);
+    FGridResolvedItem Interaction;
+    const bool bResolved = Registry->ResolvePhysicalItem(Item, Interaction);
+    const auto Use = FGridQuickItemUseReadModel::Project(Registry.Get(), bResolved ? &Interaction : nullptr, Registry->ContainsItem(Item.ItemDefinitionId));
+    TestTrue(TEXT("A category grants no unbound action"), bResolved &&
+        !GridItemInteraction::CanConsume(Use) && !GridItemInteraction::CanBindHotbar(Item, Interaction, Use) &&
+        !FGridPhysicalThrowPreflightReadModel::CanBind(Interaction, Item));
     const auto Slots = FGridEquipmentSlots::Resolve(Registry.Get(), Item);
     TestTrue(TEXT("Potion category grants no slot"), Slots.bResolved && Slots.AllowedSlots.IsEmpty());
     Definition->Tags.Add(Tags::Weapon());

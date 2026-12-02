@@ -11,7 +11,7 @@
 #include "Runtime/GridPartyInventoryComponent.h"
 #include "Runtime/GrimrockPartyPawn.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "../Runtime/GridItemInteractionReadModel.h"
+#include "../Runtime/GridItemInteraction.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
 
 namespace ARMCLEAN063AY
@@ -166,13 +166,11 @@ bool FGridClean063AYStatusProjection::RunTest(const FString&)
         TestEqual(TEXT("One removal only"), Removal.MaximumRemovals, 1);
     }
 
-    const auto Capability =
-        FGridItemInteractionReadModel::Resolve(F.Registry, F.Make());
     TestTrue(TEXT("Status cleanse may be assigned to combat hotbar"),
-        Capability.bCanAddToHotbar);
+        GridItemInteraction::CanBindHotbar(F.Make(), Item, View));
     TestFalse(TEXT("No inline Consume action for combat-only status removal"),
-        Capability.bCanConsumeItem);
-    TestFalse(TEXT("No physical throw shortcut"), Capability.bPhysicalThrowHotbar);
+        GridItemInteraction::CanConsume(View));
+    TestFalse(TEXT("No physical throw shortcut"), FGridPhysicalThrowPreflightReadModel::CanBind(Item, F.Make()));
 
     auto TryProject = [&Item](FGridResolvedBoundAction Modified)
     {

@@ -11,7 +11,7 @@
 #include "GridEquipmentSlots.h"
 #include "GridItemActionDiagnostics.h"
 #include "GridInventoryStackReadModel.h"
-#include "GridItemInteractionReadModel.h"
+#include "GridItemInteraction.h"
 #include "GridQuickItemUseReadModel.h"
 #include "GridExplorationItemReadModel.h"
 #include "Engine/GameInstance.h"
@@ -199,7 +199,7 @@ bool UGridItemContextActionLibrary::BuildItemContextActions(
 	const FGridResolvedItem* Definition = bResolved ? &Resolved : nullptr;
 	const bool bRegistered = bResolved || (ItemRegistry && ItemRegistry->ContainsItem(ItemContext.Item.ItemDefinitionId));
 	const FGridQuickItemUseReadView CanonicalUse = FGridQuickItemUseReadModel::Project(ItemRegistry, Definition, bRegistered);
-	const FGridItemInteractionReadView Capabilities = FGridItemInteractionReadModel::Project(ItemContext.Item, Definition, CanonicalUse);
+	const bool bCanConsumeItem = bResolved && GridItemInteraction::CanConsume(CanonicalUse);
 	const bool bDisarmTool = FGridExplorationItemReadModel::IsDisarmTool(ItemContext.Item, Definition, TEXT("Tool.Disarm"));
 
 	ResolveFacingTargetForItem(ItemContext.PartyPawn, ItemContext.Item, bDisarmTool, OutFacingTarget, 300.f);
@@ -239,7 +239,7 @@ bool UGridItemContextActionLibrary::BuildItemContextActions(
 		}
 	}
 
-	if (Capabilities.bCanConsumeItem)
+	if (bCanConsumeItem)
 	{
 		const FGridCombatActionDefinition& QuickItemAction = CanonicalUse.Action;
 		const bool bActionResolved = CanonicalUse.bResolved;
@@ -249,7 +249,7 @@ bool UGridItemContextActionLibrary::BuildItemContextActions(
 			QuickItemAction.ResolutionProfile == EGridCombatActionResolutionProfile::Effect &&
 			QuickItemAction.EffectProfile.IsValid();
 		bool bUsefulEffect = bSelfRestoration;
-		if (Capabilities.bCanConsumeItem && !CanonicalUse.bExplorationCompatible)
+		if (bCanConsumeItem && !CanonicalUse.bExplorationCompatible)
 		{
 			const UGridTurnManagerComponent* Turns = ItemContext.PartyPawn->LevelRuntimeActor
 				? ItemContext.PartyPawn->LevelRuntimeActor->FindComponentByClass<UGridTurnManagerComponent>()
@@ -284,7 +284,7 @@ bool UGridItemContextActionLibrary::BuildItemContextActions(
 			bUsefulEffect ? FText::GetEmpty() : DisabledReason);
 	}
 
-	if (Capabilities.bCanRead)
+	if (bResolved && GridItemInteraction::CanRead(ItemContext.Item, Resolved))
 	{
 		AddAction(OutActions, EGridItemActionType::Read, NSLOCTEXT("GridItemActions", "Read", "Lire"));
 	}
@@ -313,7 +313,7 @@ bool UGridItemContextActionLibrary::BuildItemContextActions(
 	const EGridEquipmentSlot EffectiveEquipmentSlot =
 		ItemContext.EquipmentSlot != EGridEquipmentSlot::None ? ItemContext.EquipmentSlot : ItemContext.Item.EquipmentSlot;
 
-	if (bIsInventorySlotSource && Capabilities.bCanAddToHotbar && ItemContext.PartyPawn->PartyInventoryComponent)
+	if (bIsInventorySlotSource && bResolved && GridItemInteraction::CanBindHotbar(ItemContext.Item, Resolved, CanonicalUse) && ItemContext.PartyPawn->PartyInventoryComponent)
 	{
 		UGridPartyInventoryComponent* InventoryComponent = ItemContext.PartyPawn->PartyInventoryComponent;
 			bool bAlreadyBound = false;
