@@ -7774,7 +7774,7 @@
     <marker id="comp" markerWidth="20" markerHeight="14" refX="0" refY="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 7 L9 0 L18 7 L9 14 Z" fill="#70b68d" stroke="#0d1016" stroke-width="1"/></marker>
     <marker id="ref" markerWidth="16" markerHeight="14" refX="15" refY="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L15 7 L1 13" fill="none" stroke="#a3b3c9" stroke-width="2.5"/></marker>
     <marker id="project" markerWidth="16" markerHeight="14" refX="15" refY="7" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 1 L15 7 L1 13" fill="none" stroke="#e0ac6c" stroke-width="2.5"/></marker>
-    <marker id="inherit" markerWidth="18" markerHeight="17" refX="1" refY="8.5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M1 8.5 L16 1 L16 16 Z" fill="#0d1016" stroke="#689fdf" stroke-width="2.3"/></marker>
+    <marker id="inherit" markerWidth="18" markerHeight="17" refX="1" refY="8.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M1 8.5 L16 1 L16 16 Z" fill="#0d1016" stroke="#689fdf" stroke-width="2.3"/></marker>
   </defs>
   <rect width="8870" height="10222" fill="#0d1016"/>
   <text x="65" y="65" class="h1">GrimrockPrototype — Modèle global entité-relation</text>
