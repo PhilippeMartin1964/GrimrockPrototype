@@ -1119,6 +1119,38 @@ bool FGridClean062AGEquippedInstanceAttack::RunTest(const FString&)
 			LiveItemId, LiveCharacterId, LiveCharacterIndex));
 	TestEqual(TEXT("Restored action preserved"), Out.ActionId,
 		FName(TEXT("BasicStrike")));
+
+	FGridResolvedItem Resolved;
+	FGridResolvedBoundAction Shared;
+	if (TestTrue(TEXT("Single lookup returns both equipped projections"),
+		Resolver->ResolveEquippedAttack(Instance, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand,
+			LiveItemId, LiveCharacterId, LiveCharacterIndex, Resolved, Shared)))
+	{
+		TestTrue(TEXT("Resolved item matches physical identity and level"),
+			Resolved.IsValid() && Resolved.ItemId == Instance.ItemDefinitionId && Resolved.ItemLevel == 20);
+		TestTrue(TEXT("Action projection equals existing public API"),
+			FGridResolvedBoundAction::StaticStruct()->CompareScriptStruct(&Out, &Shared, 0));
+		FGridResolvedItem Expected;
+		if (TestTrue(TEXT("Canonical physical read succeeds"), Resolver->ResolvePhysicalItem(Instance, Expected)))
+		{
+			TestTrue(TEXT("Item projection equals canonical physical read"),
+				FGridResolvedItem::StaticStruct()->CompareScriptStruct(&Expected, &Resolved, 0));
+		}
+	}
+	TestFalse(TEXT("Both-output API rejects stale equipped GUID"),
+		Resolver->ResolveEquippedAttack(Instance, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand,
+			FGuid(2026, 11, 13, 99), LiveCharacterId, LiveCharacterIndex, Resolved, Shared));
+	TestEqual(TEXT("Both-output API retains exact rejection"), Shared.Error, EGridBoundActionError::EquipmentSourceMismatch);
+	TestFalse(TEXT("Rejected source clears resolved item"), Resolved.IsValid());
+	TestFalse(TEXT("Rejected source clears bound action"), Shared.IsValid());
+	TestTrue(TEXT("Both-output API recovers"),
+		Resolver->ResolveEquippedAttack(Instance, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand,
+			LiveItemId, LiveCharacterId, LiveCharacterIndex, Resolved, Shared));
+	TestFalse(TEXT("Unbound action clears both outputs"),
+		Resolver->ResolveEquippedAttack(Instance, TEXT("UnknownAttack"), EGridEquipmentSlot::MainHand,
+			LiveItemId, LiveCharacterId, LiveCharacterIndex, Resolved, Shared));
+	TestEqual(TEXT("Unbound error preserved"), Shared.Error, EGridBoundActionError::ActionNotBound);
+	TestFalse(TEXT("Unbound action does not expose stale item"), Resolved.IsValid());
 	return true;
 }
 

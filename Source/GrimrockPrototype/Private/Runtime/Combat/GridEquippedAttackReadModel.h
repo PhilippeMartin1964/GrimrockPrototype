@@ -13,13 +13,11 @@ struct FGridEquippedAttackReadModel
 		FName ActionId, FGridCombatActionDefinition& OutAction)
 	{
 		OutAction = FGridCombatActionDefinition();
-		if (!IsValid(Registry) || !Registry->ContainsItem(Item.ItemDefinitionId)) return false;
+		if (!IsValid(Registry)) return false;
 		FGridResolvedItem Resolved;
-		if (!Registry->ResolveItem(Item.ItemDefinitionId, Item.ItemLevel, Resolved) ||
-			!Resolved.bIsArmament || !Resolved.Weapon.HasAttackSourceInHand(Hand)) return false;
 		FGridResolvedBoundAction Bound;
-		if (!Registry->ResolveAttackFromEquippedInstance(Item, ActionId, Hand,
-			Item.RuntimeObjectId, Item.OwnerGuid, Item.OwnerCharacterIndex, Bound)) return false;
+		if (!Registry->ResolveEquippedAttack(Item, ActionId, Hand,
+			Item.RuntimeObjectId, Item.OwnerGuid, Item.OwnerCharacterIndex, Resolved, Bound)) return false;
 		return ProjectBoundAction(Registry, Resolved, Bound, OutAction);
 	}
 

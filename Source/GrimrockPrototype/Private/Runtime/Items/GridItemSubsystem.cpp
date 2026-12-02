@@ -601,6 +601,15 @@ bool UGridItemSubsystem::ResolveBoundAttackForHand(
 	FName ItemId, int32 ItemLevel, FName ActionId, EGridEquipmentSlot SourceHand,
 	FGridResolvedBoundAction& OutAttack) const
 {
+	FGridResolvedItem Item;
+	return ResolveAttackItemForHand(ItemId, ItemLevel, ActionId, SourceHand, Item, OutAttack);
+}
+
+bool UGridItemSubsystem::ResolveAttackItemForHand(
+	FName ItemId, int32 ItemLevel, FName ActionId, EGridEquipmentSlot SourceHand,
+	FGridResolvedItem& OutItem, FGridResolvedBoundAction& OutAttack) const
+{
+	OutItem = FGridResolvedItem();
 	OutAttack = FGridResolvedBoundAction();
 	if (!RootRegistry)
 	{
@@ -619,7 +628,7 @@ bool UGridItemSubsystem::ResolveBoundAttackForHand(
 		OutAttack.Error = EGridBoundActionError::AttackSourceNotAuthorized;
 		return false;
 	}
-	if (!ResolveBoundAction(ItemId, ItemLevel, ActionId, OutAttack))
+	if (!ResolveBoundAction(Item, ActionId, OutAttack))
 	{
 		return false; // Preserve exact action/presentation resolution failure.
 	}
@@ -629,6 +638,7 @@ bool UGridItemSubsystem::ResolveBoundAttackForHand(
 		OutAttack.Error = EGridBoundActionError::ActionIsNotAttack;
 		return false;
 	}
+	OutItem = MoveTemp(Item);
 	return true;
 }
 
@@ -638,6 +648,18 @@ bool UGridItemSubsystem::ResolveAttackFromEquippedInstance(
 	FGuid ObservedCharacterId, int32 ObservedCharacterIndex,
 	FGridResolvedBoundAction& OutAttack) const
 {
+	FGridResolvedItem Item;
+	return ResolveEquippedAttack(Instance, ActionId, SourceHand, ObservedSlotRuntimeObjectId,
+		ObservedCharacterId, ObservedCharacterIndex, Item, OutAttack);
+}
+
+bool UGridItemSubsystem::ResolveEquippedAttack(
+	const FGridItemInstance& Instance, FName ActionId,
+	EGridEquipmentSlot SourceHand, FGuid ObservedSlotRuntimeObjectId,
+	FGuid ObservedCharacterId, int32 ObservedCharacterIndex,
+	FGridResolvedItem& OutItem, FGridResolvedBoundAction& OutAttack) const
+{
+	OutItem = FGridResolvedItem();
 	OutAttack = FGridResolvedBoundAction();
 	if (!RootRegistry)
 	{
@@ -672,7 +694,7 @@ bool UGridItemSubsystem::ResolveAttackFromEquippedInstance(
 		return false;
 	}
 
-	return ResolveBoundAttackForHand(
+	return ResolveAttackItemForHand(
 		Instance.ItemDefinitionId, Instance.ItemLevel,
-		ActionId, SourceHand, OutAttack);
+		ActionId, SourceHand, OutItem, OutAttack);
 }

@@ -306,6 +306,15 @@ public:
 		FGuid ObservedSlotRuntimeObjectId, FGuid ObservedCharacterId,
 		int32 ObservedCharacterIndex, FGridResolvedBoundAction& OutAttack) const;
 
+	/** Same physical-source checks as ResolveAttackFromEquippedInstance.
+	 * Returns both projections from one lookup; OutItem is invalid on failure.
+	 * Observed identities must come from the caller's current slot. */
+	bool ResolveEquippedAttack(const FGridItemInstance& Instance,
+		FName ActionId, EGridEquipmentSlot SourceHand,
+		FGuid ObservedSlotRuntimeObjectId, FGuid ObservedCharacterId,
+		int32 ObservedCharacterIndex, FGridResolvedItem& OutItem,
+		FGridResolvedBoundAction& OutAttack) const;
+
 	UFUNCTION(BlueprintPure, Category = "Item System")
 	bool IsConfigured() const { return RootRegistry != nullptr; }
 
@@ -343,6 +352,10 @@ public:
 		EGridEquippedWeaponActionIconKind Kind) const;
 
 private:
+	bool ResolveAttackItemForHand(FName ItemId, int32 ItemLevel, FName ActionId,
+		EGridEquipmentSlot SourceHand, FGridResolvedItem& OutItem,
+		FGridResolvedBoundAction& OutAttack) const;
+
 	/** Authored once in DefaultGame.ini once DA_ItemSystem exists (06.2). */
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Item System")
 	TSoftObjectPtr<UGridItemSystemAsset> ConfiguredItemSystem;
