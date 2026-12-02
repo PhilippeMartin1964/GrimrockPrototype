@@ -169,6 +169,26 @@ int32 UUILocalizationEnglishSmokeCommandlet::Main(const FString& Params)
 	CheckText(TEXT("en"), TEXT("Progression.LevelUp.CharacterFallback"), TEXT("Character {Index}"));
 
 	// ARMEMENT-INSPECTION02.5B.9A: exercise compiled resources, not just the PO.
+	CheckText(TEXT("fr"), TEXT("Item.Examination.GeneralInformation"), TEXT("Informations générales"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.GeneralInformation"), TEXT("General information"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.TypeLabel"), TEXT("Type\u00a0:"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.TypeLabel"), TEXT("Type:"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.WeightLabel"), TEXT("Poids unitaire (kg)\u00a0:"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.WeightLabel"), TEXT("Unit weight (kg):"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.QuantityLabel"), TEXT("Quantité\u00a0:"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.QuantityLabel"), TEXT("Quantity:"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.TotalWeightLabel"), TEXT("Poids total (kg)\u00a0:"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.TotalWeightLabel"), TEXT("Total weight (kg):"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.NoActions"), TEXT("Aucune action associée."));
+	CheckText(TEXT("en"), TEXT("Item.Examination.NoActions"), TEXT("No bound actions."));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Action.Name.Melee"), TEXT("Attaque de mêlée"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Action.Name.Melee"), TEXT("Melee attack"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Action.Name.Ranged"), TEXT("Attaque à distance"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Action.Name.Ranged"), TEXT("Ranged attack"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Action.Name.Use"), TEXT("Utiliser"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Action.Name.Use"), TEXT("Use"));
+	CheckText(TEXT("fr"), TEXT("Item.Examination.Action.Name.Generic"), TEXT("Action"));
+	CheckText(TEXT("en"), TEXT("Item.Examination.Action.Name.Generic"), TEXT("Action"));
 	CheckText(TEXT("fr"), TEXT("Item.Examination.Title"), TEXT("Examiner"));
 	CheckText(TEXT("en"), TEXT("Item.Examination.Title"), TEXT("Examine"));
 	CheckText(TEXT("en"), TEXT("Item.Examination.Action.RemoveStatus"), TEXT("Removes up to {Count} status effect(s) from: {Names}"));

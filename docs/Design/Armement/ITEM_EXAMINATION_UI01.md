@@ -38,7 +38,15 @@ Confirmer code 0 et les dix clés dans `/Game/Localization/StringTables/ST_UI`. 
 | `Item.Examination.Action.Name.Use` | Utiliser | Use |
 | `Item.Examination.Action.Name.Generic` | Action | Action |
 
-## UI01.2 — disposition UMG après la porte
+## UI01.2 — matérialisation native
+
+Le propriétaire a exécuté le commandlet avec `Changed=true`, code de sortie 0, aucun avertissement ni erreur, et publié uniquement `ST_UI.uasset` au commit [f4f9b2d8](https://github.com/PhilippeMartin1964/GrimrockPrototype/commit/f4f9b2d8a35e7c7f4aa061e60ea89a78489d8f4e). Les modifications locales du WBP et de L_Dungeon sont exclues de ce commit.
+
+## UI01.3 — intitulés fonctionnels
+
+Le présent lot remplace les titres génériques provisoires par les quatre clés ST_UI matérialisées. Un nom d'action authoré distinct du nom d'objet demeure prioritaire. En l'absence de titre distinct, le type mécanique résolu choisit Attaque de mêlée ou Attaque à distance ; un QuickItem avec profil Effect choisit Utiliser ; les autres cas restent Action. Aucune action, icône, condition, ni définition de gameplay n'est ajoutée ou modifiée. Les tests couvrent les quatre cas et la conservation du texte spécialisé. Le smoke de localisation vérifie les dix nouvelles clés dans les deux cultures.
+
+## UI01.4 — disposition UMG après la porte
 
 Modifier les WBP existants dans `/Game/GrimrockPrototype/Blueprints/UI/Inventory/`. Aucun nouveau WBP ni Event Graph. `WBP_ItemExamination` (parent `UGridItemExaminationWidget`) : conserver les bindings existants. Déplacer le nom et le badge niveau dans l'identité à droite, sans copie. L'en-tête Examiner et Fermer restent. Le panneau droit défilant contient :
 
@@ -83,6 +91,6 @@ Conserver zone 3D, contrôles de navigation et styles du Designer. Stat rows inc
 
 ## Recette finale ouverte
 
-UI01.1 : statuts Windows exacts et PIE agent. UI01.2 : ST_UI matérialisée, titres fonctionnels, authoring natif WBP, traduction FR/EN, PIE et Shipping. Tester épée N1/N5, bouclier passif, orbe, torche, potion, huile, pierre, munitions, clé et livre (si examinables avec mesh authoré). Vérifier ordre, quantité 1/pile, icônes exactes, absence de doublons et de fausses actions, restauration modale et navigation 3D. Aucune modification binaire hors UE.
+UI01.1 : statuts Windows exacts et PIE agent validés au SHA 6a22cb18. UI01.2 : ST_UI matérialisée et publiée. UI01.3 : validation Windows du lot de titres. UI01.4 : authoring natif WBP. UI01.5 : traduction FR/EN, PIE et Shipping. La compilation des ressources de localisation et leur publication restent requises ; le smoke renforcé vérifie les dix nouvelles clés. Utiliser `Scripts/Localization/RunLocalizationSmoke.ps1 -EngineRoot D:/UE_5.5 -KeepGeneratedOutputs` après recompilation de l'éditeur, puis contrôler les fichiers générés avant indexation sélective. Tester épée N1/N5, bouclier passif, orbe, torche, potion, huile, pierre, munitions, clé et livre (si examinables avec mesh authoré). Vérifier ordre, quantité 1/pile, icônes exactes, absence de doublons et de fausses actions, restauration modale et navigation 3D. Aucune modification binaire hors UE.
 
 Références : [contrat WBP](../../UI_UMG_PRESENTATION_CONTRACT.md), [workflow localisation](../../UI_WBP_LOCALIZATION_WORKFLOW.md), [authoring Examiner](ARMEMENT_INSPECTION02_5_WBP_AUTHORING.md).

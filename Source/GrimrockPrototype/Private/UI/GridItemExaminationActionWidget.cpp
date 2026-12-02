@@ -229,12 +229,21 @@ FText FGridItemExaminationActionText::BuildName(const FGridCombatActionDefinitio
 	}
 	// Compact projections intentionally carry the source item's name. Examiner
 	// alone presents a functional title, without changing the shared action.
-	if (Action.ActionType == EGridCombatActionType::MeleeAttack ||
-		Action.ActionType == EGridCombatActionType::RangedAttack)
+	switch (Action.ActionType)
 	{
-		return FUILocalizationText::Get(TEXT("Combat.Tooltip.Section.Attack"));
+		case EGridCombatActionType::MeleeAttack:
+			return FUILocalizationText::Get(TEXT("Item.Examination.Action.Name.Melee"));
+		case EGridCombatActionType::RangedAttack:
+			return FUILocalizationText::Get(TEXT("Item.Examination.Action.Name.Ranged"));
+		default:
+			break;
 	}
-	return FUILocalizationText::Get(TEXT("Talent.Detail.Action"));
+	if (Action.SourcePolicy == EGridCombatActionSourcePolicy::QuickItem &&
+		Action.ResolutionProfile == EGridCombatActionResolutionProfile::Effect)
+	{
+		return FUILocalizationText::Get(TEXT("Item.Examination.Action.Name.Use"));
+	}
+	return FUILocalizationText::Get(TEXT("Item.Examination.Action.Name.Generic"));
 }
 
 FText FGridItemExaminationActionText::BuildDescription(const FGridCombatActionDefinition& Action,
