@@ -21,7 +21,7 @@ Les engagements sont les suivants :
 ## Fonctionnement automatique
 
 1. Le Planificateur de tâches déclenche `Scripts/UEValidationBootstrap.ps1` environ toutes les trois minutes, tant que l'ordinateur est allumé et que votre session est ouverte.
-2. Le bootstrap vérifie le dépôt d'origine, exécute `git fetch --no-tags origin master`, extrait `UEValidationAgent.ps1` depuis **le SHA exact de `master`**, puis contrôle sa syntaxe avant de l'exécuter. Si `origin/master` avance entre les deux lectures, le cycle suivant charge le nouvel agent.
+2. Le bootstrap vérifie le dépôt d'origine, exécute `git fetch --no-tags --no-write-fetch-head origin master`, extrait `UEValidationAgent.ps1` depuis **le SHA exact de `master`**, puis contrôle sa syntaxe avant de l'exécuter. Si `origin/master` avance entre les deux lectures, le cycle suivant charge le nouvel agent. Le bootstrap et l’agent relisent la référence `origin/master`. L’option `--no-write-fetch-head` réserve `FETCH_HEAD` aux opérations Git interactives du checkout utilisateur.
 3. L'agent protège le worktree, récupère le commit demandé et initialise `ThirdParty/Lua54` par `git submodule update --init`.
 4. Il vérifie la présence des sources Lua `onelua.c`, `lua.h`, `lauxlib.h` et `lualib.h`, puis récupère les assets Git LFS.
 5. Il lance `Scripts/ValidateUE.ps1` dans un processus PowerShell distinct, **sans fenêtre persistante**, pour compiler Development Editor et Shipping, puis exécuter les tests `Grimrock`. Avant `success`, il vérifie le code retour, la phase `SUCCESS`, la propreté du worktree et la révision effectivement testée.

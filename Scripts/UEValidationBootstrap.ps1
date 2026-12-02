@@ -26,8 +26,8 @@ try {
         $Origin[0] -notmatch '(?i)(github\.com[:/])PhilippeMartin1964/GrimrockPrototype(\.git)?$') {
         throw 'Remote origin inattendu.'
     }
-    # Uniquement git fetch ; aucun pull, checkout ou ecriture dans le dossier de travail.
-    & git -C $RepositoryRoot fetch --no-tags origin master | Out-Null
+    # Actualiser origin/master sans modifier FETCH_HEAD, utilise par les pulls interactifs.
+    & git -C $RepositoryRoot fetch --no-tags --no-write-fetch-head origin master | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'git fetch impossible.' }
     $Commits = @(& git -C $RepositoryRoot rev-parse refs/remotes/origin/master)
     if ($LASTEXITCODE -ne 0 -or $Commits.Count -ne 1) { throw 'Lecture SHA impossible.' }

@@ -560,8 +560,8 @@ try {
     $Previous = $null
     if (Test-Path -LiteralPath $StatePath) { $Previous = Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json }
 
-    # FETCH ne change jamais les fichiers suivis / non suivis du checkout utilisateur.
-    Invoke-Checked -Executable 'git' -Arguments @('-C', $RepositoryRoot, 'fetch', '--no-tags', 'origin', 'master') | Out-Null
+    # Actualiser origin/master sans modifier FETCH_HEAD, utilise par les pulls interactifs.
+    Invoke-Checked -Executable 'git' -Arguments @('-C', $RepositoryRoot, 'fetch', '--no-tags', '--no-write-fetch-head', 'origin', 'master') | Out-Null
     $Sha = (Invoke-Checked -Executable 'git' -Arguments @('-C', $RepositoryRoot, 'rev-parse', 'refs/remotes/origin/master') | Select-Object -First 1).ToString().Trim()
     if ($Sha -notmatch '^[0-9a-f]{40}$') { throw "SHA Git invalide : $Sha" }
     $AgentFile = [IO.Path]::GetFileName($PSCommandPath)
