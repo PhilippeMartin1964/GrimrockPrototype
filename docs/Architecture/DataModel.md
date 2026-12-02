@@ -1,6 +1,42 @@
-# Modèle relationnel des objets — architecture active
+# Modèle de données global — GrimrockPrototype
 
-Référence des déclarations C++ au commit `26308853f77a817512d06ae391512c562021baee`. L’audit natif CLEANUP06 a confirmé 48 définitions, 82 archétypes et 1 640 profils, dont 260 passifs. La [consolidation](../Technical/Consolidation.md) conserve les preuves historiques de Shipping et de persistance. Consulter le [diagramme UML de référence](InventoryItemsUML.svg), unique diagramme actif des objets inventoriables. La présente description textuelle complète l’UML avec les cardinalités, la persistance, les placements et les extensions envisagées.
+## DATA-MODEL-GLOBAL01 — référence entité-relation
+
+[**DataModel.svg — modèle global entité-relation**](DataModel.svg) constitue la référence graphique transversale de l’application. Il couvre neuf domaines et contient 119 entités ou types logiques et 150 relations annotées. Le diagramme est vectoriel, en thème sombre, avec texte sélectionnable, XML indenté et métadonnées JSON de disposition. Référence des sources : [`8de316131e64`](https://github.com/PhilippeMartin1964/GrimrockPrototype/commit/8de316131e6420d5f474f30b895ba8c0febdb5ab), 02.12.2026.
+
+Il décrit les structures existantes, et non un schéma SQL à implémenter. Les attributs sont sélectionnés : les agrégats, champs de présentation secondaires et variantes complexes ne sont pas tous développés. Les identités logiques `PK` et jointures `FK` n’impliquent pas de nouvelles propriétés ni une contrainte SQL ; les identifiants de map ou d’index sont signalés comme tels. `REF` désigne une référence d’asset. Les cardinalités portent sur les relations valides ; les valeurs C++ embarquées existent parfois même quand elles ne contiennent aucun objet logique valide (slots, curseur, état de placement de monstre).
+
+### Domaines et sources vérifiées
+
+| Panneau | Domaine | Entités / types | Relations | Sources C++ principales (sous `Source/GrimrockPrototype/Public/`) |
+| --- | --- | ---: | ---: | --- |
+| A | Donjon, niveaux et géométrie | 9 | 13 | `Core/GridDungeonAsset.h`, `Core/GridLevelAsset.h`, `Core/GridTypes.h`, `Core/GridBoundary.h`, `Core/GridLevelPlacementTypes.h` |
+| B | Objets du décor, énigmes et scripts | 14 | 14 | `Core/GridWorldObjectDefinitionAsset.h`, `Core/GridObjectBehavior.h`, `Core/GridLevelPlacementTypes.h`, `Core/GridDungeonTrapTypes.h`, `Core/GridObjectPaletteAsset.h`, `Core/GridLogicTypes.h`, `Core/GridLevelVariableTypes.h`, `Core/GridTypes.h` |
+| C | Personnages, classes et progression RPG | 12 | 14 | `Runtime/GridInventoryTypes.h`, `RPG/RPGCharacterTypes.h`, `RPG/RPGRaceAsset.h`, `RPG/RPGClassAsset.h`, `RPG/RPGSkillAsset.h`, `RPG/RPGSkillTypes.h`, `RPG/RPGStoryCompanionAsset.h` |
+| D | Registre des objets, armement et actions | 18 | 26 | `Runtime/Items/GridItemDefinitionAsset.h`, `Runtime/Items/GridItemCatalogues.h`, `Runtime/Items/GridItemSubsystem.h` |
+| E | Groupe, inventaire et possession physique | 9 | 13 | `Runtime/GridInventoryTypes.h`, `Runtime/GridPartyInventoryComponent.h`, `Runtime/GridReadableContentAsset.h` |
+| F | Monstres, initiative et combat | 13 | 14 | `Runtime/Monsters/GridMonsterDefinitionAsset.h`, `Runtime/Monsters/GridMonsterCategoryAsset.h`, `Runtime/Monsters/GridMonsterTypes.h`, `Runtime/Combat/GridCombatTypes.h`, `Runtime/Combat/GridTurnManagerComponent.h` |
+| G | Magie, statuts et alchimie | 11 | 13 | `Magic/GridSpellDefinitionAsset.h`, `Magic/GridSpellTypes.h`, `Magic/GridSpellbookTypes.h`, `Magic/GridPartySpellbookComponent.h`, `RPG/RPGRecipeCatalogAsset.h`, `RPG/StatusEffects/GridStatusEffectDefinitionAsset.h`, `RPG/StatusEffects/GridStatusEffectTypes.h` |
+| H | Session, sauvegarde et états durables du donjon | 18 | 28 | `Runtime/GrimrockGameInstance.h`, `Save/GrimrockPartySaveGame.h`, `Runtime/GridDungeonRuntimeState.h`, `Runtime/Combat/GridCombatTypes.h` |
+| I | Quêtes, cartographie et projections de lecture | 15 | 15 | `Quests/GridQuestDefinitionAsset.h`, `Quests/GridQuestTypes.h`, `Quests/GridQuestSubsystem.h`, `Runtime/Map/GridMapExplorationState.h`, `Runtime/Map/GridMapReadModel.h`, `Runtime/GridEventFeedTypes.h`, `Runtime/GridEventFeedSubsystem.h`, `Runtime/Items/GridItemSubsystem.h`, `Runtime/Inspection/GridItemInspectionTypes.h` |
+
+### Lecture du diagramme
+
+Les couleurs distinguent les données statiques, états/snapshots, projections, services/runtime et types associés. Chaque panneau associe des fiches d’entités et un registre graphique des relations avec les deux extrémités, leurs cardinalités et la propriété ou le rôle. Cette disposition évite les croisements de traits sur une planche globale ; les identités qualifiées A à I permettent de suivre les relations inter-domaines. C = composition, R = référence/jointure, P = projection/dépendance, H = héritage (sans cardinalité). L’héritage détaillé des objets et les méthodes restent dans [InventoryItemsUML.svg](InventoryItemsUML.svg).
+
+Les autorités statiques ne sont pas des copies durables : `DA_ItemSystem` et les catalogues, les définitions RPG, niveaux, monstres, sorts et quêtes fournissent leurs données ; les états de possession et de niveau portent les mutations. Le combat en cours (ordre, points d’action, actions en file) n’est pas un agrégat SaveGame v27. Le grimoire projette `FGridCharacterInventoryState::KnownSpellIds`, sans stockage parallèle. Les états du monde, la carte explorée, les objets et les monstres sont représentés par leurs snapshots réels. Le champ durable de quête et les APIs de snapshot existent, mais le raccordement au Pawn et l’enregistrement à l’échelle du donjon restent suspendus : voir [feuille de route](../Design/PROJECT_COMPLETION_ROADMAP.md#fonctionnalités-partielles-et-travaux-déjà-définis). Le journal HUD n’est pas présenté comme une sauvegarde de journal de quêtes. Le catalogue de recettes constaté ne prouve pas une mécanique de fabrication complète.
+
+La planche ne prétend pas inventorier tous les champs de chaque classe, toutes les structures de rendu ni chaque fonction de service. Les données purement graphiques d’UMG, Niagara, audio, géométrie de rendu et animation restent référencées par les types métier. L’architecture de modules, les services d’exécution et leurs responsabilités sont détaillés dans la [carte du projet](Maps/GRIMROCK_PROJECT_MAP.md).
+
+### Maintenance
+
+À chaque évolution de schéma significative, mettre à jour le panneau concerné, ses jointures et le SHA de référence. Les métadonnées `editable-global-er` contiennent les fiches, champs, relations et coordonnées ; elles documentent la disposition, sans devenir une autorité runtime. Ne pas réintroduire les deux anciens SVG centrés sur les objets. Le présent DataModel.svg est une nouvelle planche globale, distincte de l’ancien fichier homonyme archivé dans Git. Le modèle détaillé des objets ci-dessous conserve son périmètre et sa propre référence de déclarations C++.
+
+---
+
+## Modèle relationnel détaillé des objets — architecture active
+
+Référence des déclarations C++ au commit `26308853f77a817512d06ae391512c562021baee`. L’audit natif CLEANUP06 a confirmé 48 définitions, 82 archétypes et 1 640 profils, dont 260 passifs. La [consolidation](../Technical/Consolidation.md) conserve les preuves historiques de Shipping et de persistance. Consulter le [diagramme UML de référence](InventoryItemsUML.svg), diagramme spécialisé de référence des objets inventoriables. La présente description textuelle complète l’UML avec les cardinalités, la persistance, les placements et les extensions envisagées.
 
 ## Lecture du modèle
 
@@ -171,7 +207,7 @@ Les noms relationnels de l’ancien SVG sont conservés comme repères historiqu
 
 ## Complément UML — objets inventoriables (02.12.2026)
 
-[InventoryItemsUML.svg](InventoryItemsUML.svg) est le seul diagramme actif des objets inventoriables et complète le présent modèle relationnel textuel. Référence des déclarations C++ : `26308853f77a817512d06ae391512c562021baee`. Quatre panneaux : A héritage des définitions, B possession et états physiques, C catalogues partagés, D résolution et lectures transitoires. Les membres présentés sont sélectionnés (notamment pour les structures secondaires et les états de personnage) ; les regroupements de champs de même type sont graphiques. Les triangles représentent l'héritage, les losanges pleins la composition de valeurs C++, les traits simples les références et les pointillés les dépendances de lecture. Les jointures entre panneaux sont nommées sans inventer de pointeurs persistants.
+[InventoryItemsUML.svg](InventoryItemsUML.svg) est le diagramme spécialisé de référence des objets inventoriables et complète le présent modèle relationnel textuel. Référence des déclarations C++ : `26308853f77a817512d06ae391512c562021baee`. Quatre panneaux : A héritage des définitions, B possession et états physiques, C catalogues partagés, D résolution et lectures transitoires. Les membres présentés sont sélectionnés (notamment pour les structures secondaires et les états de personnage) ; les regroupements de champs de même type sont graphiques. Les triangles représentent l'héritage, les losanges pleins la composition de valeurs C++, les traits simples les références et les pointillés les dépendances de lecture. Les jointures entre panneaux sont nommées sans inventer de pointeurs persistants.
 
 `FGridResolvedItem` est une structure de lecture transitoire obtenue via `UGridItemSubsystem::ResolveItem` ou `ResolvePhysicalItem`, non une classe de loot ni une donnée stockée dans `FGridInventorySlot`. `FGridItemInstance` porte le GUID, la quantité, le niveau physique, le propriétaire et les réserves consommées. La définition et les catalogues portent l'autorité statique. `FGridItemInspectionView` et `FGridItemExaminationData` complètent le chemin jusqu'à Examiner ; le tooltip conserve sa projection distincte. Les systèmes de donjon, les acteurs monde, les monstres, les capacités RPG sans objet et les familles futures sont hors du périmètre du diagramme. Les résolutions déjà obtenues sont réutilisées dans les chemins d’inspection, d’attaque équipée et d’inventaire optimisés ; les projections ayant une responsabilité distincte restent utiles. Aucun cache global supplémentaire n’a été créé. Les détails et preuves figurent dans le bilan OPT01.
 
@@ -181,7 +217,7 @@ Le [bilan d’optimisation](ITEM_ARCHITECTURE_OPT01.md) documente la migration a
 
 ## Références historiques — ITEM-ARCHITECTURE-DOC01
 
-Les deux anciens SVG ne sont plus présents dans la documentation active. Leurs dernières versions sont conservées dans Git, sans modification :
+Les versions historiques des deux anciens SVG ne constituent plus des références actives. Le nouveau DataModel.svg global ne reprend pas l’ancien schéma centré sur les objets. Leurs dernières versions sont conservées dans Git, sans modification :
 
 - [Modèle relationnel historique CLEANUP02](https://github.com/PhilippeMartin1964/GrimrockPrototype/blob/7757e60b92da29f7302419597ae00b52ee4b8f7a/docs/Architecture/DataModel.svg) : photographie du 22.11.2026, avec propositions d’équipement et sources Graphviz ; contient des types et collections retirés.
 - [UML cible initial OPT01](https://github.com/PhilippeMartin1964/GrimrockPrototype/blob/7757e60b92da29f7302419597ae00b52ee4b8f7a/docs/Architecture/InventoryItemsUML_Target.svg) : proposition conditionnelle du 02.12.2026, antérieure à la décision de conserver deux formes mécaniques d’action.

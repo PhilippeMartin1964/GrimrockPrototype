@@ -1,5 +1,7 @@
 # Carte textuelle des domaines
 
+Le [modèle de données global entité-relation](../DataModel.svg) décrit les entités, attributs et cardinalités ; sa [description](../DataModel.md) précise les sources et limites.
+
 La [synthèse du projet](../PROJECT_SYNTHESIS.md) fixe l’état des systèmes. La [carte Mermaid](GRIMROCK_PROJECT_MAP_MERMAID.md) montre leurs relations.
 
 | Domaine | Autorité et frontière |
