@@ -4,6 +4,22 @@
 
 **STOP impératif : ne jamais demander de construire un WBP référençant une nouvelle clé ST_UI tant que cette clé n'a pas été matérialisée dans le vrai asset Unreal ST_UI.uasset ET vérifiée dans le Content Browser.** Une ligne ajoutée au CSV Git n'est PAS automatiquement disponible dans le WBP.
 
+## Commande de référence — modifier un texte UI existant ou traduire une nouvelle clé
+
+Après modification de `Localization/Source/UI.csv` (français) et de la valeur anglaise correspondante dans `Scripts/Localization/ApplyEnglishSmokeTranslations.ps1`, fermer Unreal et lancer **une seule commande** depuis la racine :
+
+~~~powershell
+.\Scripts\Localization\ApplyEnglishSmokeTranslations.ps1 -EngineRoot D:\UE_5.5
+~~~
+
+Sans chemin PO/CSV explicite, ce script lance le pipeline natif complet et conserve les ressources produites : compilation Editor (sauf `-SkipBuild`), matérialisation ST_UI, Gather, Export PO, application des traductions connues, Import, Compile et smoke FR/EN. Sans `-EngineRoot`, il utilise `UE_ROOT` si renseigné, sinon `D:\UE_5.5`. Lancer le script directement ne suppose plus que Game.po est à jour. L'autre forme équivalente est `RunLocalizationSmoke.ps1 -EngineRoot D:\UE_5.5 -KeepGeneratedOutputs`.
+
+Ne pas passer `-SkipBuild` si le code des commandlets a changé. Le script vérifie l'absence d'Unreal en cours d'exécution. En cas d'échec remonté par le pipeline, les fichiers de localisation générés et ST_UI sont restaurés à leur état initial ; UI.csv, les sources de traduction, les WBP et les cartes ne sont pas restaurés ni modifiés directement. Les logs restent sous Saved/Localization. Après succès, vérifier le diff et versionner sélectivement les ressources.
+
+Le helper avec `-PoPath` **et** `-CsvPath` est réservé au pipeline après Export PO ou aux tests sur copies. Il refuse toute entrée manquante, périmée ou ambiguë et n'écrit pas le PO en cas d'échec ; il ne fabrique pas de contexte natif et ne saute aucune clé obligatoire. Les traductions non couvertes par la table anglaise ne sont pas automatiquement traduites.
+
+Pour une nouvelle clé destinée à un WBP, garder la vérification dans le vrai ST_UI avant authoring ; exécuter de nouveau le pipeline après modification du WBP si nécessaire. Pour un texte existant, aucun changement UMG n'est requis.
+
 Références de conception : [UI-LOCALIZATION01.3](Design/UI_LOCALIZATION01_3_UI_STRING_TABLE_CSV_AUTHORING_CONTRACT.md), [UI-LOCALIZATION01.4A](Design/UI_LOCALIZATION01_4A_STRING_TABLE_CSV_IMPORTER.md), [UI-TEXT-DIRECT01](Design/UI_TEXT_DIRECT01_DIRECT_ST_UI_BINDINGS.md), [UI-LOCALIZATION01.6A](Design/UI_LOCALIZATION01_6A_UNREAL_LOCALIZATION_TARGET.md).
 
 ## 1. Les cinq étapes qu'il ne faut plus confondre
@@ -96,13 +112,13 @@ Les clés nouvelles doivent être uniques, stables et respecter l'interdiction d
 4. **Import** PO, **Compile** les `Game.locres`, tester les deux cultures dans Unreal.
 5. Ne pas présumer que le target historiquement configuré pour la String Table collecte tous les nouveaux `LOCTEXT` C++ : vérifier cette couverture séparément avant tout statut « EN complet ».
 
-Le smoke technique existant est :
+Le smoke technique **sans livraison des ressources générées** est :
 
 ~~~powershell
 .\Scripts\Localization\RunLocalizationSmoke.ps1 -EngineRoot D:\UE_5.5
 ~~~
 
-Ce script synchronise ST_UI et teste gather, export, un **échantillon** de traductions anglaises, import, compile et exécution. **Il ne traduit PAS toutes les nouvelles chaînes en anglais.** Il restaure par défaut les sorties transitoires suivies dans Git mais peut mettre à jour `ST_UI.uasset` ; ne pas confondre smoke réussi et localisation livrée.
+Ce script synchronise ST_UI et teste gather, export, un **échantillon** de traductions anglaises, import, compile et exécution. **Il ne traduit PAS toutes les nouvelles chaînes en anglais.** Il restaure par défaut les sorties transitoires suivies dans Git mais peut mettre à jour `ST_UI.uasset` en cas de succès ; ne pas confondre smoke réussi et localisation livrée. Pour livrer les ressources, utiliser la commande de référence en tête du document (ou ajouter `-KeepGeneratedOutputs`). Les erreurs du pipeline déclenchent une restauration ciblée des sorties initiales, même en mode livraison. Les interruptions brutales du processus ou du système ne sont pas couvertes par cette restauration.
 
 ### E. Valider puis versionner les bons fichiers
 
@@ -136,3 +152,7 @@ Respecter **un seul commit atomique par étape sur master** (`AGENTS.md`). Si Ch
 ## 5. Incident de référence ARMEMENT01.10.3.3
 
 Les 14 clés `Combat.Tooltip.*`, notamment `Combat.Tooltip.Title`, ont été publiées dans `UI.csv` au commit `47f4d077`. Le binaire `ST_UI.uasset` n'avait pas encore été régénéré : la clé était donc **absente du Designer**, malgré sa présence dans Git. Ce workflow rend obligatoire la matérialisation/inspection de `ST_UI` **avant** de recommencer la construction de `WBP_GridCombatTooltip`. Ce document **ne matérialise pas lui-même** le binaire.
+
+## 6. Incident du 2 décembre 2026 — PO périmé après Examiner
+
+Le lancement direct de l'ancien `ApplyEnglishSmokeTranslations.ps1` recherchait `ST_UI,Item.Examination.GeneralInformation` dans un PO exporté avant l'ajout de cette clé. La matérialisation ST_UI seule ne renouvelle pas le PO. Le même problème survient si le `msgid` français change sans Gather/Export. Le contrôle strict reste nécessaire, mais le lancement direct passe désormais par la chaîne native complète. `TestLocalizationScripts.ps1` vérifie sur des PO isolés l'export frais, la répétabilité, la conservation d'une entrée étrangère, ainsi que le rejet sans écriture d'une clé absente, d'un texte périmé et d'un contexte dupliqué.

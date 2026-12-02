@@ -156,19 +156,16 @@ function Restore-FileSnapshot {
     }
 }
 
-$GameCsvSnapshot = New-FileSnapshot -Path $GameCsv
-$EnglishPoSnapshot = New-FileSnapshot -Path $EnglishPo
-$FrenchPoSnapshot = New-FileSnapshot -Path $FrenchPo
-
-# Gather/Import/Compile also rewrite tracked localization artifacts. Snapshot them
-# so the default smoke run is observational and leaves the working tree clean.
-$ManifestSnapshot = New-FileSnapshot -Path $Manifest
-$ConflictReportSnapshot = New-FileSnapshot -Path $ConflictReport
-$LocMetaSnapshot = New-FileSnapshot -Path $LocMeta
-$EnglishArchiveSnapshot = New-FileSnapshot -Path $EnglishArchive
-$FrenchArchiveSnapshot = New-FileSnapshot -Path $FrenchArchive
-$EnglishLocResSnapshot = New-FileSnapshot -Path $EnglishLocRes
-$FrenchLocResSnapshot = New-FileSnapshot -Path $FrenchLocRes
+# Snapshot only localization outputs, including the real string table. Never
+# restore project maps, WBP assets, UI.csv or user-authored translation sources.
+$GeneratedPaths = @(
+    $GameCsv, $EnglishPo, $FrenchPo, $Manifest, $ConflictReport, $LocMeta,
+    $EnglishArchive, $FrenchArchive, $EnglishLocRes, $FrenchLocRes
+)
+$OutputSnapshots = @{}
+foreach ($OutputPath in ($GeneratedPaths + @($StringTableAsset))) {
+    $OutputSnapshots[$OutputPath] = New-FileSnapshot -Path $OutputPath
+}
 
 function Invoke-NativeStep {
     param(
@@ -301,20 +298,14 @@ else {
     Write-Host "[SKIP] Editor build requested by -SkipBuild."
 }
 
-Invoke-UnrealStep -Label "Sync_ST_UI" -Arguments @("-run=UIStringTableAuthoring")
-Assert-FileExists -Path $StringTableAsset -Label "materialized ST_UI String Table asset"
-
+$Succeeded = $false
 try {
+    Invoke-UnrealStep -Label "Sync_ST_UI" -Arguments @("-run=UIStringTableAuthoring")
+    Assert-FileExists -Path $StringTableAsset -Label "materialized ST_UI String Table asset"
+
     Invoke-UnrealStep -Label "Gather" -Arguments @("-run=GatherText", ("-config={0}" -f $GatherConfig))
-}
-finally {
-    if (-not $KeepGeneratedOutputs) {
-        Restore-FileSnapshot -Path $GameCsv -Snapshot $GameCsvSnapshot
-    }
-}
-Assert-GatherIntegrity -ManifestPath $Manifest -ConflictReportPath $ConflictReport
+    Assert-GatherIntegrity -ManifestPath $Manifest -ConflictReportPath $ConflictReport
 
-try {
     Invoke-UnrealStep -Label "Export_PO" -Arguments @("-run=GatherText", ("-config={0}" -f $ExportConfig))
     Assert-FileExists -Path $EnglishPo -Label "English PO"
     Assert-FileExists -Path $FrenchPo -Label "French PO"
@@ -324,36 +315,35 @@ try {
     & $ApplyTranslationsScript -PoPath $EnglishPo -CsvPath (Join-Path $ProjectRoot "Localization\Source\UI.csv")
 
     Invoke-UnrealStep -Label "Import_PO" -Arguments @("-run=GatherText", ("-config={0}" -f $ImportConfig))
+    Invoke-UnrealStep -Label "Compile_LocRes" -Arguments @("-run=GatherText", ("-config={0}" -f $CompileConfig))
+    Assert-FileExists -Path $EnglishLocRes -Label "English locres"
+    Assert-FileExists -Path $FrenchLocRes -Label "French locres"
+    Assert-FileExists -Path $LocMeta -Label "localization target metadata"
+
+    Invoke-UnrealStep -Label "Runtime_Culture_Smoke" -Arguments @("-run=UILocalizationEnglishSmoke")
+
+    foreach ($SourceConfigPath in $SourceConfigPaths) {
+        $CurrentHash = (Get-FileHash -LiteralPath $SourceConfigPath -Algorithm SHA256).Hash
+        if ($CurrentHash -ne $SourceConfigHashes[$SourceConfigPath]) {
+            throw ("Source-controlled localization config was modified during smoke execution: {0}" -f $SourceConfigPath)
+        }
+    }
+    Write-Host "[OK] Source-controlled localization configs remained unchanged."
+    $Succeeded = $true
 }
 finally {
-    if (-not $KeepGeneratedOutputs) {
-        Restore-FileSnapshot -Path $EnglishPo -Snapshot $EnglishPoSnapshot
-        Restore-FileSnapshot -Path $FrenchPo -Snapshot $FrenchPoSnapshot
+    if (-not $Succeeded -or -not $KeepGeneratedOutputs) {
+        foreach ($OutputPath in $GeneratedPaths) {
+            Restore-FileSnapshot -Path $OutputPath -Snapshot $OutputSnapshots[$OutputPath]
+        }
+        if (-not $Succeeded) {
+            Restore-FileSnapshot -Path $StringTableAsset -Snapshot $OutputSnapshots[$StringTableAsset]
+            Write-Host "[INFO] Failed localization run: original localization outputs restored. UI.csv and WBP changes preserved."
+        }
+        else {
+            Write-Host "[OK] Volatile generated localization outputs restored after smoke validation."
+        }
     }
-}
-Invoke-UnrealStep -Label "Compile_LocRes" -Arguments @("-run=GatherText", ("-config={0}" -f $CompileConfig))
-Assert-FileExists -Path $EnglishLocRes -Label "English locres"
-Assert-FileExists -Path $FrenchLocRes -Label "French locres"
-Assert-FileExists -Path $LocMeta -Label "localization target metadata"
-
-Invoke-UnrealStep -Label "Runtime_Culture_Smoke" -Arguments @("-run=UILocalizationEnglishSmoke")
-
-foreach ($SourceConfigPath in $SourceConfigPaths) {
-    $CurrentHash = (Get-FileHash -LiteralPath $SourceConfigPath -Algorithm SHA256).Hash
-    if ($CurrentHash -ne $SourceConfigHashes[$SourceConfigPath]) {
-        throw ("Source-controlled localization config was modified during smoke execution: {0}" -f $SourceConfigPath)
-    }
-}
-Write-Host "[OK] Source-controlled localization configs remained unchanged."
-if (-not $KeepGeneratedOutputs) {
-    Restore-FileSnapshot -Path $Manifest -Snapshot $ManifestSnapshot
-    Restore-FileSnapshot -Path $ConflictReport -Snapshot $ConflictReportSnapshot
-    Restore-FileSnapshot -Path $LocMeta -Snapshot $LocMetaSnapshot
-    Restore-FileSnapshot -Path $EnglishArchive -Snapshot $EnglishArchiveSnapshot
-    Restore-FileSnapshot -Path $FrenchArchive -Snapshot $FrenchArchiveSnapshot
-    Restore-FileSnapshot -Path $EnglishLocRes -Snapshot $EnglishLocResSnapshot
-    Restore-FileSnapshot -Path $FrenchLocRes -Snapshot $FrenchLocResSnapshot
-    Write-Host "[OK] Volatile generated localization outputs restored after smoke validation."
 }
 
 Write-Host ""

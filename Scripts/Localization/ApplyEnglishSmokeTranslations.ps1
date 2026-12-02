@@ -1,7 +1,11 @@
 [CmdletBinding()]
 param(
     [string]$PoPath,
-    [string]$CsvPath
+    [string]$CsvPath,
+
+    [string]$EngineRoot,
+
+    [switch]$SkipBuild
 )
 
 Set-StrictMode -Version Latest
@@ -9,13 +13,28 @@ $ErrorActionPreference = "Stop"
 
 $ProjectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\..")).Path
 
-if ([string]::IsNullOrWhiteSpace($PoPath)) {
-    $PoPath = Join-Path $ProjectRoot "Content\Localization\Game\en\Game.po"
+# Public entry point: never translate a stale Game.po after a UI.csv edit.
+# The pipeline calls this helper with BOTH explicit paths after native Export_PO.
+$HasPoPath = -not [string]::IsNullOrWhiteSpace($PoPath)
+$HasCsvPath = -not [string]::IsNullOrWhiteSpace($CsvPath)
+if (-not $HasPoPath -and -not $HasCsvPath) {
+    if ([string]::IsNullOrWhiteSpace($EngineRoot)) {
+        $EngineRoot = $env:UE_ROOT
+    }
+    if ([string]::IsNullOrWhiteSpace($EngineRoot)) {
+        $EngineRoot = 'D:\UE_5.5'
+    }
+    Write-Host "[INFO] Running complete localization pipeline; generated resources will be kept."
+    & (Join-Path $PSScriptRoot "RunLocalizationSmoke.ps1") -EngineRoot $EngineRoot -KeepGeneratedOutputs -SkipBuild:$SkipBuild
+    return
 }
-
-if ([string]::IsNullOrWhiteSpace($CsvPath)) {
-    $CsvPath = Join-Path $ProjectRoot "Localization\Source\UI.csv"
+if (-not $HasPoPath -or -not $HasCsvPath) {
+    throw "Specify both -PoPath and -CsvPath for an already exported PO, or neither to run the complete localization pipeline."
 }
+if ($SkipBuild -or -not [string]::IsNullOrWhiteSpace($EngineRoot)) {
+    throw "-EngineRoot and -SkipBuild apply only to the complete localization pipeline."
+}
+# Source for the complete pipeline: Localization\Source\UI.csv.
 
 if (-not (Test-Path -LiteralPath $PoPath -PathType Leaf)) {
     throw ("English PO file not found: {0}" -f $PoPath)
@@ -237,15 +256,20 @@ foreach ($Pair in $TranslationsByKey.GetEnumerator()) {
     # localization identities. Target the stable ST_UI context + key rather
     # than matching msgid alone.
     $Pattern = '(?ms)(^msgctxt "' + [regex]::Escape($PoContext) + '"\r?\n^msgid "' + [regex]::Escape($Source) + '"\r?\n(?:(?!\r?\n\r?\n).)*?^msgstr )"(?:\\.|[^"\\])*"'
-    $Matches = [regex]::Matches($PoContent, $Pattern)
+    $ContextPattern = '(?m)^msgctxt "' + [regex]::Escape($PoContext) + '"\r?$'
+    $ContextCount = [regex]::Matches($PoContent, $ContextPattern).Count
+    $EntryRegex = [regex]::new($Pattern)
+    $EntryCount = $EntryRegex.Matches($PoContent).Count
 
-    if ($Matches.Count -ne 1) {
-        throw ("Expected exactly one PO entry for key '{0}' (source length {1}); found {2}. File: {3}" -f $Key, $SourceText.Length, $Matches.Count, $PoPath)
+    if ($ContextCount -ne 1 -or $EntryCount -ne 1) {
+        $Reason = if ($ContextCount -eq 0) { "missing context (PO not exported after adding the key)" }
+            elseif ($ContextCount -gt 1) { "duplicate context" }
+            else { "source text differs from UI.csv or the PO entry format is unsupported" }
+        throw ("PO entry '{0}': {1}. Contexts={2}; matching entries={3}. No PO file written. File: {4}. Run ApplyEnglishSmokeTranslations.ps1 without -PoPath/-CsvPath to regenerate ST_UI, Gather and Export first." -f $Key, $Reason, $ContextCount, $EntryCount, $PoPath)
     }
 
-    $PoContent = [regex]::Replace(
+    $PoContent = $EntryRegex.Replace(
         $PoContent,
-        $Pattern,
         [System.Text.RegularExpressions.MatchEvaluator]{
             param($Match)
             return $Match.Groups[1].Value + '"' + $Translation + '"'
