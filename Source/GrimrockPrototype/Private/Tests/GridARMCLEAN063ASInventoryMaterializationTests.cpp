@@ -8,7 +8,7 @@
 #include "Runtime/GridPartyInventoryComponent.h"
 #include "Runtime/GrimrockPartyPawn.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "../Runtime/GridInventoryStackReadModel.h"
+#include "../Runtime/GridInventoryStack.h"
 #include "../Runtime/GridItemInstanceMaterializationReadModel.h"
 #include "../Runtime/GridInventoryItemPresentation.h"
 
@@ -139,9 +139,16 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     TestEqual(TEXT("Armor magic debt preserved"), Materialized.AbsorbedEquipmentMagicalArmor, 2);
     TestTrue(TEXT("Live light state preserved"), Materialized.bLightsEnabled);
 
-    const auto Policy = FGridInventoryStackReadModel::Resolve(Fixture.Registry, Materialized);
-    TestTrue(TEXT("Stack reads canonical identity without old DA"), Policy.bRegisteredIdentity && Policy.bResolved);
-    TestEqual(TEXT("Stack capacity from real root"), Policy.MaxStackSize, Ammo.MaxStack);
+    const int32 Capacity = GridInventoryStack::ResolveCapacity(Fixture.Registry, Materialized);
+    TestTrue(TEXT("Stack reads canonical identity without old DA"), Fixture.Registry->ContainsItem(Materialized.ItemDefinitionId) && Capacity > 0);
+    TestEqual(TEXT("Stack capacity from real root"), Capacity, Ammo.MaxStack);
+    TestEqual(TEXT("Existing canonical snapshot gives the same capacity"), GridInventoryStack::Capacity(&Ammo), Capacity);
+    TestEqual(TEXT("No snapshot cannot supply capacity"), GridInventoryStack::Capacity(nullptr), 0);
+    FGridItemInstance Unnormalized = Materialized;
+    Unnormalized.Quantity = 0;
+    Unnormalized.RuntimeObjectId.Invalidate();
+    TestEqual(TEXT("Definition capacity is independent of incoming quantity and GUID"),
+        GridInventoryStack::ResolveCapacity(Fixture.Registry, Unnormalized), Capacity);
     TestTrue(TEXT("Inventory can accept full canonical ammo quantity"),
         Fixture.Inventory->CanAddItemToCharacterInventory(0, Incoming));
     TestTrue(TEXT("Inventory accepts canonical ammo without RegisterItemDefinition"),
@@ -193,13 +200,13 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     TestTrue(TEXT("Contradictory old metadata does not affect canonical mass"), ConflictMeta.IsValid() &&
         FMath::IsNearlyEqual(ConflictMeta.WeightKg, Ammo.WeightKg));
     TestEqual(TEXT("Old max stack is ignored for registered ID"),
-        FGridInventoryStackReadModel::Resolve(Fixture.Registry, Conflict).MaxStackSize,
+        GridInventoryStack::ResolveCapacity(Fixture.Registry, Conflict),
         Ammo.MaxStack);
 
     FGridItemInstance InvalidAmmo = ARMCLEAN063AS::MakeItem(AmmoId, 1, 1);
-    const auto InvalidPolicy = FGridInventoryStackReadModel::Resolve(Fixture.Registry, InvalidAmmo);
-    TestTrue(TEXT("Invalid ammo still recognized canonical"), InvalidPolicy.bRegisteredIdentity);
-    TestFalse(TEXT("Physical ammo N1 stack policy rejected"), InvalidPolicy.bResolved);
+    const int32 InvalidCapacity = GridInventoryStack::ResolveCapacity(Fixture.Registry, InvalidAmmo);
+    TestTrue(TEXT("Invalid ammo still recognized canonical"), Fixture.Registry->ContainsItem(InvalidAmmo.ItemDefinitionId));
+    TestEqual(TEXT("Physical ammo N1 stack policy rejected"), InvalidCapacity, 0);
     TestFalse(TEXT("Physical ammo N1 cannot materialize"), Fixture.Inventory->ApplyItemDefinitionToInstance(InvalidAmmo));
     TestFalse(TEXT("Physical ammo N1 cannot enter inventory"), Fixture.Inventory->CanAddItemToCharacterInventory(0, InvalidAmmo));
     TestEqual(TEXT("Invalid ammo level unchanged"), InvalidAmmo.ItemLevel, 1);
@@ -292,9 +299,8 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     FName UnknownId;
     UnknownId = TEXT("ARM063AS_Unregistered_Stack");
     FGridItemInstance OldStack = ARMCLEAN063AS::MakeItem(UnknownId, 0, 13);
-    const auto RefusedPolicy =
-        FGridInventoryStackReadModel::Resolve(Fixture.Registry, OldStack);
-    TestFalse(TEXT("Configured registry refuses unknown legacy stack capacity"), RefusedPolicy.bResolved);
+    TestEqual(TEXT("Configured registry refuses unknown legacy stack capacity"),
+        GridInventoryStack::ResolveCapacity(Fixture.Registry, OldStack), 0);
     TestFalse(TEXT("Unknown stack cannot enter canonical inventory"),
         Fixture.Inventory->CanAddItemToCharacterInventory(0, OldStack));
     TestFalse(TEXT("Unknown stack cannot be granted"),
@@ -307,10 +313,9 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     TestTrue(TEXT("Rejected inventory leaves all slots empty"),
         Character.InventorySlots[0].IsEmpty() && Character.InventorySlots[1].IsEmpty());
     OldStack.Quantity = 13;
-    const auto IsolatedPolicy =
-        FGridInventoryStackReadModel::Resolve(nullptr, OldStack);
-    TestFalse(TEXT("An absent ItemSystem cannot supply a capacity"), IsolatedPolicy.bResolved);
-    TestFalse(TEXT("The stack cannot be split without a registered definition"), IsolatedPolicy.IsStackable());
+    const int32 IsolatedCapacity = GridInventoryStack::ResolveCapacity(nullptr, OldStack);
+    TestEqual(TEXT("An absent ItemSystem cannot supply a capacity"), IsolatedCapacity, 0);
+    TestFalse(TEXT("The stack cannot be split without a registered definition"), IsolatedCapacity > 1);
     return true;
 }
 #endif

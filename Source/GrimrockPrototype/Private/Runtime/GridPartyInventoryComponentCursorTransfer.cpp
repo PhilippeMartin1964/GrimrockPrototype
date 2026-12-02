@@ -1,7 +1,7 @@
 #include "Runtime/GridPartyInventoryComponent.h"
 
 #include "GridEquipmentSlotUtils.h"
-#include "GridInventoryStackReadModel.h"
+#include "GridInventoryStack.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "CoreGlobals.h"
 #include "Engine/GameInstance.h"
@@ -173,10 +173,8 @@ bool UGridPartyInventoryComponent::TryTakeInventorySlotQuantityToCursor(int32 Ch
 
 	FGridInventorySlot& InventorySlot = CharacterState.InventorySlots[InventorySlotIndex];
 	const UGridItemSubsystem* Registry = ResolveCursorStackRegistry(this);
-	const FGridInventoryStackReadView StackPolicy =
-		FGridInventoryStackReadModel::Resolve(
-			Registry, InventorySlot.Item);
-	const bool bCanSplitStack = StackPolicy.IsStackable() &&
+	const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(Registry, InventorySlot.Item);
+	const bool bCanSplitStack = MaxStackSize > 1 &&
 		InventorySlot.Item.Quantity > 1 && Quantity < InventorySlot.Item.Quantity;
 
 	FGridItemInstance ItemToCursor = InventorySlot.Item;
@@ -255,12 +253,9 @@ bool UGridPartyInventoryComponent::TryPlaceCursorItemInCharacterInventorySlot(in
 	}
 
 	const UGridItemSubsystem* Registry = ResolveCursorStackRegistry(this);
-	const FGridInventoryStackReadView StackPolicy =
-		FGridInventoryStackReadModel::Resolve(
-			Registry, CursorItem);
-	if (StackPolicy.IsStackable() && TargetSlot.Item.ItemDefinitionId == CursorItem.ItemDefinitionId)
+	const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(Registry, CursorItem);
+	if (MaxStackSize > 1 && TargetSlot.Item.ItemDefinitionId == CursorItem.ItemDefinitionId)
 	{
-		const int32 MaxStackSize = StackPolicy.MaxStackSize;
 		const int32 AvailableSpace = FMath::Max(0, MaxStackSize - TargetSlot.Item.Quantity);
 		if (AvailableSpace <= 0)
 		{
@@ -363,12 +358,9 @@ bool UGridPartyInventoryComponent::TryMoveCharacterInventorySlot(int32 Character
 	}
 
 	const UGridItemSubsystem* Registry = ResolveCursorStackRegistry(this);
-	const FGridInventoryStackReadView StackPolicy =
-		FGridInventoryStackReadModel::Resolve(
-			Registry, SourceItem);
-	if (StackPolicy.IsStackable() && TargetSlot.Item.ItemDefinitionId == SourceItem.ItemDefinitionId)
+	const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(Registry, SourceItem);
+	if (MaxStackSize > 1 && TargetSlot.Item.ItemDefinitionId == SourceItem.ItemDefinitionId)
 	{
-		const int32 MaxStackSize = StackPolicy.MaxStackSize;
 		const int32 AvailableSpace = FMath::Max(0, MaxStackSize - TargetSlot.Item.Quantity);
 		if (AvailableSpace <= 0)
 		{

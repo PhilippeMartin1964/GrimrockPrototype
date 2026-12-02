@@ -10,7 +10,7 @@
 #include "GridPhysicalThrowPreflightReadModel.h"
 #include "GridEquipmentSlots.h"
 #include "GridItemActionDiagnostics.h"
-#include "GridInventoryStackReadModel.h"
+#include "GridInventoryStack.h"
 #include "GridItemInteraction.h"
 #include "GridQuickItemUseReadModel.h"
 #include "GridExplorationItemReadModel.h"
@@ -369,8 +369,7 @@ bool UGridItemContextActionLibrary::BuildItemContextActions(
 
 	if (bIsInventorySlotSource && ItemContext.Item.Quantity >= 2)
 	{
-		const FGridInventoryStackReadView StackPolicy = FGridInventoryStackReadModel::Project(Definition, bRegistered);
-		if (StackPolicy.IsStackable())
+		if (GridInventoryStack::Capacity(Definition) > 1)
 		{
 			AddAction(OutActions, EGridItemActionType::SplitStack,
 				NSLOCTEXT("GridItemActions", "SplitStack", "Scinder"));

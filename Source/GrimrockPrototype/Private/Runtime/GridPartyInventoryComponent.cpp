@@ -5,7 +5,7 @@
 #include "GridEquipmentSlotUtils.h"
 #include "GridItemWeightReadModel.h"
 #include "GridItemInstanceMaterializationReadModel.h"
-#include "GridInventoryStackReadModel.h"
+#include "GridInventoryStack.h"
 #include "GridQuickItemUseReadModel.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -1051,11 +1051,9 @@ bool UGridPartyInventoryComponent::CanAddItemToCharacterInventory(int32 Characte
 		return false;
 	}
 
-	const FGridInventoryStackReadView StackPolicy =
-		FGridInventoryStackReadModel::Resolve(
-			ResolvePartyWeightRegistry(this), ItemToAdd);
-	const bool bStackable = StackPolicy.IsStackable();
-	const int32 MaxStackSize = StackPolicy.MaxStackSize;
+	const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(ResolvePartyWeightRegistry(this), ItemToAdd);
+	if (MaxStackSize == 0) return false;
+	const bool bStackable = MaxStackSize > 1;
 
 	int64 AvailableCapacity = 0;
 	const FGridCharacterInventoryState& CharacterState = PartyInventoryState.ActiveCharacters[CharacterIndex];
@@ -1116,11 +1114,9 @@ bool UGridPartyInventoryComponent::AddItemToCharacterInventoryInternal(int32 Cha
 		return false;
 	}
 
-	const FGridInventoryStackReadView StackPolicy =
-		FGridInventoryStackReadModel::Resolve(
-			ResolvePartyWeightRegistry(this), ItemToAdd);
-	const bool bStackable = StackPolicy.IsStackable();
-	const int32 MaxStackSize = StackPolicy.MaxStackSize;
+	const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(ResolvePartyWeightRegistry(this), ItemToAdd);
+	if (MaxStackSize == 0) return false;
+	const bool bStackable = MaxStackSize > 1;
 
 	FGridCharacterInventoryState& CharacterState = PartyInventoryState.ActiveCharacters[CharacterIndex];
 	ItemToAdd.OwnerType = EGridItemOwnerType::CharacterInventory;
@@ -1208,10 +1204,8 @@ bool UGridPartyInventoryComponent::TrySplitInventoryStackToFirstFreeSlot(int32 C
 	}
 
 	FGridInventorySlot& SourceSlot = CharacterState.InventorySlots[SourceSlotIndex];
-	const FGridInventoryStackReadView StackPolicy =
-		FGridInventoryStackReadModel::Resolve(
-			ResolvePartyWeightRegistry(this), SourceSlot.Item);
-	if (!StackPolicy.IsStackable() || SourceSlot.Item.Quantity < 2)
+	const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(ResolvePartyWeightRegistry(this), SourceSlot.Item);
+	if (MaxStackSize <= 1 || SourceSlot.Item.Quantity < 2)
 	{
 		UE_LOG(LogGridInventory, Warning, TEXT("GridInventory SplitStack Failed Character=%d SourceSlot=%d Item=%s Quantity=%d Reason=NotSplittable"),
 			CharacterIndex, SourceSlotIndex, *SourceSlot.Item.ItemDefinitionId.ToString(), SourceSlot.Item.Quantity);
@@ -1609,16 +1603,15 @@ bool UGridPartyInventoryComponent::ApplyItemDefinitionToInstance(FGridItemInstan
     {
         return false;
     }
-    const FGridInventoryStackReadView StackPolicy =
-        FGridInventoryStackReadModel::Resolve(Registry, Candidate);
-    if (!StackPolicy.bResolved)
+    const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(Registry, Candidate);
+    if (MaxStackSize == 0)
     {
         return false;
     }
 
     // Mutable light and armor debt belong to the instance, never to its
     // definition. Quantity is bounded by the resolved stack policy.
-    Candidate.Quantity = FMath::Clamp(Candidate.Quantity, 1, StackPolicy.MaxStackSize);
+    Candidate.Quantity = FMath::Clamp(Candidate.Quantity, 1, MaxStackSize);
     ItemInstance = MoveTemp(Candidate);
     float UnitWeight = 0.0f;
     FGridItemWeightReadModel::TryResolveUnitWeight(Registry, ItemInstance, UnitWeight);

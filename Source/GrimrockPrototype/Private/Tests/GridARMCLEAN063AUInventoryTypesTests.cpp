@@ -4,7 +4,7 @@
 #include "Runtime/Items/GridInventoryCategoryTags.h"
 #include "../Runtime/GridItemInteraction.h"
 #include "../Runtime/GridEquipmentSlots.h"
-#include "../Runtime/GridInventoryStackReadModel.h"
+#include "../Runtime/GridInventoryStack.h"
 #include "Tests/GridCanonicalLootRegistryTestUtils.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Blueprint/UserWidget.h"
@@ -320,8 +320,8 @@ bool FGridClean064X61LootPresentationCategory::RunTest(const FString&)
             Registry->ContainsItem(Item.ItemDefinitionId) && bResolved && !GridItemInteraction::CanRead(Item, Interaction) &&
             !GridItemInteraction::CanConsume(Use) && !GridItemInteraction::CanBindHotbar(Item, Interaction, Use) &&
             !FGridPhysicalThrowPreflightReadModel::CanBind(Interaction, Item));
-        const auto Stack = FGridInventoryStackReadModel::Resolve(Registry.Get(), Item);
-        TestEqual(TEXT("Exact capacity wins over stale source"), Stack.MaxStackSize, Capacities[I]);
+        TestEqual(TEXT("Exact capacity wins over stale source"),
+            GridInventoryStack::Capacity(bResolved ? &Interaction : nullptr), Capacities[I]);
     }
     return !HasAnyErrors();
 }
