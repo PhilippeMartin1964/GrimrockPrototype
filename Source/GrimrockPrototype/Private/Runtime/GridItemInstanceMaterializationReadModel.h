@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Runtime/Items/GridItemSubsystem.h"
+#include "GridItemWeight.h"
 
 /**
  * ARM-CLEAN06.5G.94: validate physical identity against ItemSystem.
@@ -8,12 +8,19 @@
  */
 struct FGridItemInstanceMaterializationReadModel
 {
-    static bool TryApply(const UGridItemSubsystem* Registry, const FGridItemInstance& Instance)
+    static bool TryApply(const UGridItemSubsystem* Registry, const FGridItemInstance& Instance,
+        FGridResolvedItem* OutItem = nullptr)
     {
+        if (OutItem) *OutItem = FGridResolvedItem();
         FGridResolvedItem Resolved;
-        return Registry && !Instance.ItemDefinitionId.IsNone() &&
-            Registry->ResolveItem(Instance.ItemDefinitionId, Instance.ItemLevel, Resolved) &&
-            (Resolved.bIsArmament || Instance.ItemLevel == 0) &&
-            FMath::IsFinite(Resolved.WeightKg) && Resolved.WeightKg >= 0.0f;
+        if (!Registry || Instance.ItemDefinitionId.IsNone() ||
+            !Registry->ResolveItem(Instance.ItemDefinitionId, Instance.ItemLevel, Resolved) ||
+            (!Resolved.bIsArmament && Instance.ItemLevel != 0) ||
+            !GridItemWeight::IsValidUnitWeight(Resolved.WeightKg))
+        {
+            return false;
+        }
+        if (OutItem) *OutItem = MoveTemp(Resolved);
+        return true;
     }
 };

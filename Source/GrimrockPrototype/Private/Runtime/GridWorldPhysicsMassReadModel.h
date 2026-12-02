@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GridItemWeightReadModel.h"
+#include "GridItemWeight.h"
 
 /** Opt-in Chaos world mass is a unit mass, never the total stack weight. */
 struct FGridWorldPhysicsMassReadModel
@@ -8,17 +8,14 @@ struct FGridWorldPhysicsMassReadModel
 	static bool TryResolve(const UGridItemSubsystem* Registry,
 		const FGridItemInstance& Instance, FGridResolvedItem& OutItem)
 	{
-		return Registry && Instance.IsValid() &&
-			Registry->ResolveItem(Instance.ItemDefinitionId, Instance.ItemLevel, OutItem) &&
-			OutItem.IsValid() && OutItem.ItemId == Instance.ItemDefinitionId &&
-			OutItem.ItemLevel == Instance.ItemLevel;
+		return Registry && Registry->ResolvePhysicalItem(Instance, OutItem);
 	}
 
 	static bool TryResolveProjected(const FGridResolvedItem& Item, float& OutMassKg)
 	{
 		OutMassKg = 0.0f;
 		if (!Item.IsValid() || !Item.bUseItemWeightAsWorldPhysicsMass ||
-			!FMath::IsFinite(Item.WeightKg) || Item.WeightKg <= KINDA_SMALL_NUMBER)
+			!GridItemWeight::IsValidUnitWeight(Item.WeightKg) || Item.WeightKg <= KINDA_SMALL_NUMBER)
 		{
 			return false;
 		}

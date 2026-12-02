@@ -3,7 +3,7 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 
 #include "GridEquipmentSlotUtils.h"
-#include "GridItemWeightReadModel.h"
+#include "GridItemWeight.h"
 #include "GridItemInstanceMaterializationReadModel.h"
 #include "GridInventoryStack.h"
 #include "GridQuickItemUseReadModel.h"
@@ -1599,11 +1599,12 @@ bool UGridPartyInventoryComponent::ApplyItemDefinitionToInstance(FGridItemInstan
     // Stage mutations until both the canonical metadata AND stack policy
     // resolve. Known fixed-level instances no longer require any old asset.
     FGridItemInstance Candidate = ItemInstance;
-    if (!FGridItemInstanceMaterializationReadModel::TryApply(Registry, Candidate))
+    FGridResolvedItem Resolved;
+    if (!FGridItemInstanceMaterializationReadModel::TryApply(Registry, Candidate, &Resolved))
     {
         return false;
     }
-    const int32 MaxStackSize = GridInventoryStack::ResolveCapacity(Registry, Candidate);
+    const int32 MaxStackSize = GridInventoryStack::Capacity(&Resolved);
     if (MaxStackSize == 0)
     {
         return false;
@@ -1614,7 +1615,7 @@ bool UGridPartyInventoryComponent::ApplyItemDefinitionToInstance(FGridItemInstan
     Candidate.Quantity = FMath::Clamp(Candidate.Quantity, 1, MaxStackSize);
     ItemInstance = MoveTemp(Candidate);
     float UnitWeight = 0.0f;
-    FGridItemWeightReadModel::TryResolveUnitWeight(Registry, ItemInstance, UnitWeight);
+    GridItemWeight::TryProjectUnitWeight(ItemInstance, &Resolved, UnitWeight);
     UE_LOG(LogGridInventory, Verbose,
         TEXT("GridInventory ItemDefinition Applied Item=%s Weight=%.2f Canonical=true"),
         *ItemInstance.ItemDefinitionId.ToString(), UnitWeight);
@@ -1636,7 +1637,7 @@ float UGridPartyInventoryComponent::CalculateCharacterCurrentWeight(int32 Charac
 	{
 		if (!Slot.IsEmpty())
 		{
-			TotalWeight += FGridItemWeightReadModel::GetTotalWeight(Registry, Slot.Item);
+			TotalWeight += GridItemWeight::GetTotalWeight(Registry, Slot.Item);
 		}
 	}
 
@@ -1929,7 +1930,7 @@ float UGridPartyInventoryComponent::CalculateEquipmentWeight(const FGridCharacte
 	GridEquipmentSlotUtils::ForEachEquipmentItem(EquipmentState,
 		[Registry, &TotalWeight](EGridEquipmentSlot, const FGridItemInstance& Item)
 		{
-			TotalWeight += FGridItemWeightReadModel::GetTotalWeight(Registry, Item);
+			TotalWeight += GridItemWeight::GetTotalWeight(Registry, Item);
 		});
 	return TotalWeight;
 }

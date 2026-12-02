@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Engine/GameInstance.h"
-#include "../Runtime/GridItemWeightReadModel.h"
+#include "../Runtime/GridItemWeight.h"
 #include "../Runtime/GridItemMeshResolver.h"
 #include "../Runtime/GridInventoryItemPresentation.h"
 #include "Runtime/Items/GridItemSubsystem.h"
@@ -51,11 +51,11 @@ bool FGridClean063VUnlevelledAmmo::RunTest(const FString&)
 	Stack.Quantity = 12;
 	float UnitMass = 0.0f;
 	TestTrue(TEXT("Unlevelled arrow stack resolves weight"),
-		FGridItemWeightReadModel::TryResolveUnitWeight(Registry.Get(), Stack, UnitMass));
+		GridItemWeight::TryResolveUnitWeight(Registry.Get(), Stack, UnitMass));
 	TestTrue(TEXT("Arrow unit mass comes from the N0 canonical profile"),
 		FMath::IsNearlyEqual(UnitMass, N0.WeightKg));
 	TestTrue(TEXT("Stack quantity still multiplies canonical unit mass"),
-		FMath::IsNearlyEqual(FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Stack),
+		FMath::IsNearlyEqual(GridItemWeight::GetTotalWeight(Registry.Get(), Stack),
 			12.0f * N0.WeightKg));
 	const FGridResolvedItem Meta =
 		GridInventoryItemPresentation::Resolve(Registry.Get(), Stack);

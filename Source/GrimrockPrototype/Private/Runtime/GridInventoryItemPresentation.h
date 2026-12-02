@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Runtime/Items/GridItemSubsystem.h"
+#include "GridItemWeight.h"
 
 namespace GridInventoryItemPresentation
 {
@@ -9,8 +9,8 @@ namespace GridInventoryItemPresentation
 	inline const FGridResolvedItem* MetadataSource(const FGridItemInstance& Instance,
 		const FGridResolvedItem* Item)
 	{
-		return Instance.IsValid() && Item && Item->IsValid() &&
-			FMath::IsFinite(Item->WeightKg) && Item->WeightKg >= 0.0f ? Item : nullptr;
+		float UnitWeight = 0.0f;
+		return GridItemWeight::TryProjectUnitWeight(Instance, Item, UnitWeight) ? Item : nullptr;
 	}
 
 	inline FText GetDisplayName(const FGridItemInstance& Instance, const FGridResolvedItem* Item)
@@ -22,6 +22,18 @@ namespace GridInventoryItemPresentation
 		const FGridResolvedItem* Source = MetadataSource(Instance, Item);
 		return Source && !Source->DisplayName.IsEmpty()
 			? Source->DisplayName : FText::FromName(Instance.ItemDefinitionId);
+	}
+
+	/** Populate the actual sort entry once, without an intermediate DTO. */
+	inline void GetSortKeys(const FGridItemInstance& Instance, const FGridResolvedItem* Item,
+		FString& OutName, float& OutTotalWeight)
+	{
+		OutName.Reset();
+		OutTotalWeight = 0.0f;
+		if (!Instance.IsValid()) return;
+		OutName = GetDisplayName(Instance, Item).ToString();
+		if (OutName.IsEmpty()) OutName = Instance.ItemDefinitionId.ToString();
+		OutTotalWeight = GridItemWeight::GetProjectedTotalWeight(Instance, Item);
 	}
 
 	/** Convenience for readers without a resolved snapshot. The returned

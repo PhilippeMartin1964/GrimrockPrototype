@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "GridItemWeightReadModel.h"
+#include "GridItemWeight.h"
 
 /**
  * Diagnostics-only formatting; never supplies gameplay state.
@@ -14,7 +14,7 @@ struct FGridInventoryDiagnosticWeightReadModel
 		const UGridItemSubsystem* Registry, const FGridItemInstance& Instance)
 	{
 		float UnitWeight = 0.0f;
-		if (!FGridItemWeightReadModel::TryResolveUnitWeight(Registry, Instance, UnitWeight))
+		if (!GridItemWeight::TryResolveUnitWeight(Registry, Instance, UnitWeight))
 		{
 			return TEXT("INVALID"); // Known invalid N0 cannot reuse an old snapshot.
 		}

@@ -4,7 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "../Runtime/GridItemInstanceMaterializationReadModel.h"
-#include "../Runtime/GridItemWeightReadModel.h"
+#include "../Runtime/GridItemWeight.h"
 #include "../Runtime/GridInventoryItemPresentation.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -52,8 +52,13 @@ bool FGridClean063AGMaterialization::RunTest(const FString&)
             Item.AbsorbedEquipmentMagicalArmor = 1;
             Item.bLightsEnabled = true;
             const FGridItemInstance Before = Item;
+            FGridResolvedItem MaterializedDefinition;
             TestTrue(TEXT("Canonical materialization succeeds without old profile"),
-                FGridItemInstanceMaterializationReadModel::TryApply(Registry.Get(), Item));
+                FGridItemInstanceMaterializationReadModel::TryApply(Registry.Get(), Item, &MaterializedDefinition));
+            TestTrue(TEXT("Materialization returns the same canonical definition"),
+                MaterializedDefinition.IsValid() && MaterializedDefinition.ItemId == Item.ItemDefinitionId &&
+                MaterializedDefinition.ItemLevel == Item.ItemLevel &&
+                FMath::IsNearlyEqual(MaterializedDefinition.WeightKg, Canonical.WeightKg));
             TestEqual(TEXT("Keeps actual fixed N-level"), Item.ItemLevel, Level);
             TestTrue(TEXT("All durable fields remain unchanged"),
                 FGridItemInstance::StaticStruct()->CompareScriptStruct(&Item, &Before, 0));
@@ -71,7 +76,7 @@ bool FGridClean063AGMaterialization::RunTest(const FString&)
             TestEqual(TEXT("Lights unaffected"), Item.bLightsEnabled, Before.bLightsEnabled);
             float UnitWeight = 0.0f;
             TestTrue(TEXT("Existing inventory weight reader resolves"),
-                FGridItemWeightReadModel::TryResolveUnitWeight(Registry.Get(), Item, UnitWeight));
+                GridItemWeight::TryResolveUnitWeight(Registry.Get(), Item, UnitWeight));
             TestTrue(TEXT("Computed unit weight matches canonical source"),
                 FMath::IsNearlyEqual(Canonical.WeightKg, UnitWeight));
 

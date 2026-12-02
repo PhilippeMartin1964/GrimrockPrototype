@@ -15,7 +15,7 @@
 #include "Runtime/GridDoorActor.h"
 #include "Runtime/GridItemActor.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "GridItemWeightReadModel.h"
+#include "GridItemWeight.h"
 #include "GridWorldPickupIdentityReadModel.h"
 #include "Engine/GameInstance.h"
 #include "Runtime/GridThrownItemActor.h"
@@ -1257,7 +1257,7 @@ float AGridLevelRuntimeActor::GetWorldItemWeightAtCell(int32 CellX, int32 CellY,
 		if (!TryBuildPhysicalWorldInstance(Entry, Instance)) continue;
 		const FName ItemId = Instance.ItemDefinitionId;
 		float UnitWeight = 0.0f;
-		if (!FGridItemWeightReadModel::TryResolveUnitWeight(Registry, Instance, UnitWeight))
+		if (!GridItemWeight::TryResolveUnitWeight(Registry, Instance, UnitWeight))
 		{
 			continue; // Invalid canonical levels never use copied definition mass.
 		}

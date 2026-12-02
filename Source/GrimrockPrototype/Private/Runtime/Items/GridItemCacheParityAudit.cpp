@@ -1,11 +1,10 @@
 #include "Runtime/Items/GridItemCacheParityAudit.h"
 
 #if WITH_EDITOR
-#include "../GridItemWeightReadModel.h"
+#include "../GridItemWeight.h"
 #include "../GridWorldPhysicsMassReadModel.h"
 #include "../GridPhysicalThrowPreflightReadModel.h"
 #include "../GridInventoryDiagnosticWeightReadModel.h"
-#include "../../UI/GridInventorySortReadModel.h"
 #include "../GridInventoryItemPresentation.h"
 
 bool GridItemCacheParityAudit::HasCanonicalProjection(
@@ -23,9 +22,9 @@ bool GridItemCacheParityAudit::HasCanonicalProjection(
     const float Total = Canonical.WeightKg * static_cast<float>(Instance.Quantity);
     float UnitWeight = 0.f;
     if (!FMath::IsFinite(Total) ||
-        !FGridItemWeightReadModel::TryResolveUnitWeight(&Registry, Instance, UnitWeight) ||
+        !GridItemWeight::TryResolveUnitWeight(&Registry, Instance, UnitWeight) ||
         UnitWeight != Canonical.WeightKg ||
-        FGridItemWeightReadModel::GetTotalWeight(&Registry, Instance) != Total ||
+        GridItemWeight::GetTotalWeight(&Registry, Instance) != Total ||
         FGridInventoryDiagnosticWeightReadModel::FormatInstanceUnitWeight(&Registry, Instance) !=
             FString::Printf(TEXT("%.1f"), Canonical.WeightKg)) return false;
 
@@ -35,8 +34,10 @@ bool GridItemCacheParityAudit::HasCanonicalProjection(
     if (!Meta.IsValid() || !Registry.ContainsItem(Instance.ItemDefinitionId) || Meta.WeightKg != Canonical.WeightKg ||
         !GridInventoryItemPresentation::GetDisplayName(Instance, &Meta).EqualTo(Name) ||
         !Meta.Description.EqualTo(Canonical.Description)) return false;
-    const auto Sort = FGridInventorySortReadModel::Resolve(&Registry, Instance);
-    if (Sort.TotalWeight != Total || Sort.DisplayName != Name.ToString()) return false;
+    FString SortName;
+    float SortWeight = 0.0f;
+    GridInventoryItemPresentation::GetSortKeys(Instance, &Meta, SortName, SortWeight);
+    if (SortWeight != Total || SortName != Name.ToString()) return false;
 
     float Mass = 0.f;
     const bool bExpectedMass = Canonical.bUseItemWeightAsWorldPhysicsMass &&

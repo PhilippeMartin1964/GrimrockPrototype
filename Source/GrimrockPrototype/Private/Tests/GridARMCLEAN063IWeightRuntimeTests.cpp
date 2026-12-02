@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Engine/GameInstance.h"
-#include "../Runtime/GridItemWeightReadModel.h"
+#include "../Runtime/GridItemWeight.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -47,19 +47,29 @@ bool FGridClean063IWeightRuntime::RunTest(const FString&)
 			Item.Quantity = 3;
 			float UnitMass = 0.0f;
 			TestTrue(TEXT("Canonical physical item mass resolves"),
-				FGridItemWeightReadModel::TryResolveUnitWeight(Registry.Get(), Item, UnitMass));
+				GridItemWeight::TryResolveUnitWeight(Registry.Get(), Item, UnitMass));
 			TestTrue(TEXT("Unit mass belongs to the canonical definition"),
 				FMath::IsNearlyEqual(UnitMass, Source.WeightKg));
 			TestTrue(TEXT("Stack multiplies canonical unit mass"),
-				FMath::IsNearlyEqual(FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Item),
+				FMath::IsNearlyEqual(GridItemWeight::GetTotalWeight(Registry.Get(), Item),
 				3.0f * Source.WeightKg));
+			TestEqual(TEXT("Projected weight equals direct weight"),
+				GridItemWeight::GetProjectedTotalWeight(Item, &Source), GridItemWeight::GetTotalWeight(Registry.Get(), Item));
+			FGridResolvedItem InvalidMass = Source;
+			InvalidMass.WeightKg = -1.0f;
+			TestFalse(TEXT("Negative projected weight refused"), GridItemWeight::TryProjectUnitWeight(Item, &InvalidMass, UnitMass));
+			TestEqual(TEXT("Failed projection clears weight"), UnitMass, 0.0f);
+			InvalidMass = Source;
+			InvalidMass.ItemLevel = 0;
+			TestFalse(TEXT("Wrong level snapshot refused"), GridItemWeight::TryProjectUnitWeight(Item, &InvalidMass, UnitMass));
+			TestEqual(TEXT("Missing snapshot weighs zero"), GridItemWeight::GetProjectedTotalWeight(Item, nullptr), 0.0f);
 			Item.ItemLevel = 0;
 			UnitMass = 42.0f;
 			TestFalse(TEXT("Canonical N0 fails closed without legacy weight fallback"),
-				FGridItemWeightReadModel::TryResolveUnitWeight(Registry.Get(), Item, UnitMass));
+				GridItemWeight::TryResolveUnitWeight(Registry.Get(), Item, UnitMass));
 			TestEqual(TEXT("Failed mass read resets its output"), UnitMass, 0.0f);
 			TestEqual(TEXT("Invalid canonical item contributes no mass from copied snapshot"),
-				FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Item), 0.0f);
+				GridItemWeight::GetTotalWeight(Registry.Get(), Item), 0.0f);
 		}
 	}
 
@@ -69,15 +79,15 @@ bool FGridClean063IWeightRuntime::RunTest(const FString&)
 	Legacy.Quantity = 4;
 	float UnitMass = 0.0f;
 	TestFalse(TEXT("Configured registry rejects the copied mass of unknown identity"),
-		FGridItemWeightReadModel::TryResolveUnitWeight(Registry.Get(), Legacy, UnitMass));
-	TestEqual(TEXT("Unknown identity contributes no mass"), FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Legacy), 0.0f);
+		GridItemWeight::TryResolveUnitWeight(Registry.Get(), Legacy, UnitMass));
+	TestEqual(TEXT("Unknown identity contributes no mass"), GridItemWeight::GetTotalWeight(Registry.Get(), Legacy), 0.0f);
 	TestFalse(TEXT("Registry-less fixture cannot invent physical mass"),
-		FGridItemWeightReadModel::TryResolveUnitWeight(nullptr, Legacy, UnitMass));
+		GridItemWeight::TryResolveUnitWeight(nullptr, Legacy, UnitMass));
 	TestEqual(TEXT("Unknown fixture unit mass resets to zero"), UnitMass, 0.0f);
 	TestEqual(TEXT("Registry-less fixture contributes zero mass"),
-		FGridItemWeightReadModel::GetTotalWeight(nullptr, Legacy), 0.0f);
+		GridItemWeight::GetTotalWeight(nullptr, Legacy), 0.0f);
 	TestFalse(TEXT("Invalid empty instance cannot contribute weight"),
-		FGridItemWeightReadModel::TryResolveUnitWeight(Registry.Get(), FGridItemInstance(), UnitMass));
+		GridItemWeight::TryResolveUnitWeight(Registry.Get(), FGridItemInstance(), UnitMass));
 	TestEqual(TEXT("Failed invalid instance resets unit weight"), UnitMass, 0.0f);
 	return true;
 }

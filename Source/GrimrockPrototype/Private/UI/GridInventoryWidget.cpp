@@ -17,7 +17,6 @@
 #include "Runtime/GridItemCategory.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "CoreGlobals.h"
-#include "GridInventorySortReadModel.h"
 #include "../Runtime/GridInventoryItemPresentation.h"
 #include "GridInventoryItemType.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
@@ -925,13 +924,10 @@ void UGridInventoryWidget::BuildInventoryProjectionSourceSlotIndices(TArray<int3
 					continue;
 				}
 
-				const FGridInventorySortReadView SortSource = FGridInventorySortReadModel::Project(
-					Item, Definition);
 				FGridInventoryProjectionEntry& Entry = Entries.AddDefaulted_GetRef();
 				Entry.SourceSlotIndex = SlotIndex;
-				Entry.DisplayName = SortSource.DisplayName;
 				Entry.ItemType = ItemType;
-				Entry.TotalWeight = SortSource.TotalWeight;
+				GridInventoryItemPresentation::GetSortKeys(Item, Definition, Entry.DisplayName, Entry.TotalWeight);
 			}
 		}
 	}

@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Engine/GameInstance.h"
-#include "../UI/GridInventorySortReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -38,17 +38,20 @@ bool FGridClean063OSortProjection::RunTest(const FString&)
 			Item.ItemDefinitionId = Id;
 			Item.ItemLevel = Level;
 			Item.Quantity = 2;
-			FGridInventorySortReadView View =
-				FGridInventorySortReadModel::Resolve(Registry.Get(), Item);
+			FString SortName;
+			float SortWeight = 0.0f;
+			FGridResolvedItem Resolved = GridInventoryItemPresentation::Resolve(Registry.Get(), Item);
+			GridInventoryItemPresentation::GetSortKeys(Item, &Resolved, SortName, SortWeight);
 			TestEqual(TEXT("Canonical display name drives alphabetical sorting"),
-				View.DisplayName, Definition.DisplayName.IsEmpty()
+				SortName, Definition.DisplayName.IsEmpty()
 					? Id.ToString() : Definition.DisplayName.ToString());
 			TestTrue(TEXT("Canonical 2x unit weight drives weight sorting"),
-				FMath::IsNearlyEqual(View.TotalWeight, Definition.WeightKg * 2.0f));
+				FMath::IsNearlyEqual(SortWeight, Definition.WeightKg * 2.0f));
 			Item.ItemLevel = 0;
-			View = FGridInventorySortReadModel::Resolve(Registry.Get(), Item);
-			TestEqual(TEXT("Known invalid canonical has no legacy mass"), View.TotalWeight, 0.0f);
-			TestEqual(TEXT("Known invalid canonical does not leak old name"), View.DisplayName, Id.ToString());
+			Resolved = GridInventoryItemPresentation::Resolve(Registry.Get(), Item);
+			GridInventoryItemPresentation::GetSortKeys(Item, &Resolved, SortName, SortWeight);
+			TestEqual(TEXT("Known invalid canonical has no legacy mass"), SortWeight, 0.0f);
+			TestEqual(TEXT("Known invalid canonical does not leak old name"), SortName, Id.ToString());
 		}
 	}
 	FGridItemInstance Legacy;
@@ -56,15 +59,18 @@ bool FGridClean063OSortProjection::RunTest(const FString&)
 	Legacy.ItemDefinitionId = TEXT("LegacySort_063O");
 	Legacy.Quantity = 3;
 	Legacy.ItemLevel = 0;
-	const FGridInventorySortReadView Old =
-		FGridInventorySortReadModel::Resolve(Registry.Get(), Legacy);
-	TestEqual(TEXT("Unregistered sort name is technical identity"), Old.DisplayName, Legacy.ItemDefinitionId.ToString());
-	TestEqual(TEXT("Unregistered sort cannot borrow old mass"), Old.TotalWeight, 0.0f);
-	const auto NoDefinition = FGridInventorySortReadModel::Resolve(nullptr, Legacy);
-	TestEqual(TEXT("No source definition sorts by technical identity"),
-		NoDefinition.DisplayName, Legacy.ItemDefinitionId.ToString());
-	TestEqual(TEXT("No source definition contributes no artificial weight"),
-		NoDefinition.TotalWeight, 0.0f);
+	FString SortName;
+	float SortWeight = 0.0f;
+	FGridResolvedItem Old = GridInventoryItemPresentation::Resolve(Registry.Get(), Legacy);
+	GridInventoryItemPresentation::GetSortKeys(Legacy, &Old, SortName, SortWeight);
+	TestEqual(TEXT("Unregistered sort name is technical identity"), SortName, Legacy.ItemDefinitionId.ToString());
+	TestEqual(TEXT("Unregistered sort cannot borrow old mass"), SortWeight, 0.0f);
+	GridInventoryItemPresentation::GetSortKeys(Legacy, nullptr, SortName, SortWeight);
+	TestEqual(TEXT("No source definition sorts by technical identity"), SortName, Legacy.ItemDefinitionId.ToString());
+	TestEqual(TEXT("No source definition contributes no artificial weight"), SortWeight, 0.0f);
+	GridInventoryItemPresentation::GetSortKeys(FGridItemInstance(), nullptr, SortName, SortWeight);
+	TestTrue(TEXT("Empty slot has no sort name"), SortName.IsEmpty());
+	TestEqual(TEXT("Empty slot has no sort mass"), SortWeight, 0.0f);
 	return true;
 }
 

@@ -304,7 +304,7 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 			QuantityArguments);
 	}
 	View.UnitWeight = Metadata ? Metadata->WeightKg : 0.0f;
-	View.TotalWeight = View.UnitWeight * static_cast<float>(View.Quantity);
+	View.TotalWeight = GridItemWeight::GetProjectedTotalWeight(CachedItem, Metadata);
 	View.WeightText = View.Quantity > 1
 		? FText::FromString(FString::Printf(TEXT("%.1f × %d = %.1f"), View.UnitWeight, View.Quantity, View.TotalWeight))
 		: FText::FromString(FString::Printf(TEXT("%.1f"), View.UnitWeight));

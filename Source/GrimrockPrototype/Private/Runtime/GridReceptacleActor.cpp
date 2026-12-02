@@ -8,7 +8,7 @@
 #include "Runtime/GridItemCategory.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "Runtime/Items/GridPuzzleCategoryTags.h"
-#include "GridItemWeightReadModel.h"
+#include "GridItemWeight.h"
 #include "GridReceptacleItemMetadataReadModel.h"
 #include "GridReceptacleInitialReadModel.h"
 #include "GridReceptacleAcceptedReadModel.h"
@@ -332,7 +332,7 @@ float AGridReceptacleActor::GetContainedTotalWeight() const
 		if (Registry && Registry->ResolveItem(Instance.ItemDefinitionId, Instance.ItemLevel, Resolved) &&
 			Resolved.IsValid() && Resolved.ItemLevel == Instance.ItemLevel &&
 			Instance.IsValid() && Instance.Quantity <= FMath::Max(1, Resolved.MaxStack))
-			TotalWeight += FGridItemWeightReadModel::GetTotalWeight(Registry, Instance);
+			TotalWeight += GridItemWeight::GetProjectedTotalWeight(Instance, &Resolved);
 	}
 	return TotalWeight;
 }

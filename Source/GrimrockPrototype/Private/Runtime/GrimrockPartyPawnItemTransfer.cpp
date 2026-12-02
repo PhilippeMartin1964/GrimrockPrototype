@@ -5,7 +5,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "GridPhysicalThrowPreflightReadModel.h"
-#include "GridItemWeightReadModel.h"
+#include "GridItemWeight.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Runtime/GridLevelRuntimeActor.h"
@@ -55,7 +55,7 @@ namespace
 		UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
 		const UGridItemSubsystem* Registry = GI ? GI->GetSubsystem<UGridItemSubsystem>() : nullptr;
 		float UnitWeight = 0.0f;
-		return FGridItemWeightReadModel::TryResolveUnitWeight(Registry, Item, UnitWeight)
+		return GridItemWeight::TryResolveUnitWeight(Registry, Item, UnitWeight)
 			? UnitWeight : 0.0f;
 	}
 }

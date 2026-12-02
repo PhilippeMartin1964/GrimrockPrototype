@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Engine/GameInstance.h"
-#include "../Runtime/GridItemWeightReadModel.h"
+#include "../Runtime/GridItemWeight.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -48,14 +48,14 @@ bool FGridClean063NWorldWeight::RunTest(const FString&)
 			Contained.OwnerType = EGridItemOwnerType::Receptacle;
 			TestTrue(TEXT("Placed pickup and contained item must read identical canonical mass"),
 				FMath::IsNearlyEqual(
-					FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Placed),
-					FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Contained)));
+					GridItemWeight::GetTotalWeight(Registry.Get(), Placed),
+					GridItemWeight::GetTotalWeight(Registry.Get(), Contained)));
 			TestTrue(TEXT("Pressure plates now use same quantity-weight contract as carried inventory"),
-				FMath::IsNearlyEqual(FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Placed),
+				FMath::IsNearlyEqual(GridItemWeight::GetTotalWeight(Registry.Get(), Placed),
 					3.0f * Resolved.WeightKg));
 			Placed.ItemLevel = 0;
 			TestEqual(TEXT("Known invalid level never adds legacy mass to a pressure plate"),
-				FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Placed), 0.0f);
+				GridItemWeight::GetTotalWeight(Registry.Get(), Placed), 0.0f);
 		}
 	}
 	FGridItemInstance Legacy;
@@ -64,9 +64,9 @@ bool FGridClean063NWorldWeight::RunTest(const FString&)
 	Legacy.ItemLevel = 0;
 	Legacy.Quantity = 4;
 	TestEqual(TEXT("Configured registry rejects unregistered world mass"),
-		FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Legacy), 0.0f);
+		GridItemWeight::GetTotalWeight(Registry.Get(), Legacy), 0.0f);
 	TestEqual(TEXT("Registry-less fixture cannot claim world weight"),
-		FGridItemWeightReadModel::GetTotalWeight(nullptr, Legacy), 0.0f);
+		GridItemWeight::GetTotalWeight(nullptr, Legacy), 0.0f);
 	return true;
 }
 
