@@ -1,5 +1,4 @@
 #include "Runtime/Items/GridItemCatalogues.h"
-#include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "Runtime/Items/GridInventoryCategoryTags.h"
 #include "Runtime/Items/GridPuzzleCategoryTags.h"
 
@@ -36,51 +35,6 @@ namespace
 			}
 		}
 		return bValid;
-	}
-
-	bool ConvertDetailedPresentation(FName PresentationId, const FGridPlayerAttackPresentationProfile& P,
-		FGridActionPresentation& Converted)
-	{
-		Converted = FGridActionPresentation();
-		Converted.PresentationId = PresentationId;
-		Converted.MotionStyle = P.MotionStyle;
-		Converted.bAnimateHeldItem = P.bAnimateHeldItem;
-		Converted.MotionDurationSeconds = P.MotionDurationSeconds;
-		Converted.ImpactDelaySeconds = P.ImpactDelaySeconds;
-		Converted.RecoveryDelaySeconds = P.RecoveryDelaySeconds;
-		Converted.PeakLocationOffset = P.PeakLocationOffset;
-		Converted.PeakRotationOffset = P.PeakRotationOffset;
-		Converted.FeedbackDurationSeconds = P.FeedbackDurationSeconds;
-		Converted.CriticalAudioSurface = P.CriticalAudioSurface;
-		const auto CopyAudio = [](const FGridPlayerAttackAudioDefinition& From, FGridAudioVariants& To)
-		{
-			To.Sounds = From.Sounds;
-			To.VolumeMultiplier = From.VolumeMultiplier;
-			To.PitchMin = From.PitchMin;
-			To.PitchMax = From.PitchMax;
-		};
-		const auto CopyVFX = [](const FGridPlayerAttackVFXDefinition& From, FGridVFXVariants& To)
-		{
-			To.Systems = From.Systems;
-			To.bAttachToHeldItem = From.bAttachToHeldItem;
-			To.SocketName = From.SocketName;
-			To.LocationOffset = From.LocationOffset;
-			To.RotationOffset = From.RotationOffset;
-			To.Scale = From.Scale;
-		};
-		CopyAudio(P.AttackAudio, Converted.AttackAudio);
-		CopyAudio(P.ImpactHitAudio, Converted.ImpactHitAudio);
-		CopyAudio(P.ImpactMissAudio, Converted.ImpactMissAudio);
-		CopyAudio(P.ImpactFleshAudio, Converted.ImpactFleshAudio);
-		CopyAudio(P.ImpactMetalAudio, Converted.ImpactMetalAudio);
-		CopyAudio(P.ImpactWoodAudio, Converted.ImpactWoodAudio);
-		CopyAudio(P.CriticalAudio, Converted.CriticalAudio);
-		CopyVFX(P.AttackVFX, Converted.AttackVFX);
-		CopyVFX(P.ImpactHitVFX, Converted.ImpactHitVFX);
-		CopyVFX(P.ImpactMissVFX, Converted.ImpactMissVFX);
-		FGridPlayerAttackPresentationProfile RoundTrip;
-		return Converted.IsValid() && FGridAttackPresentationReadModel::ProjectProfile(Converted, RoundTrip) &&
-			FGridPlayerAttackPresentationProfile::StaticStruct()->CompareScriptStruct(&P, &RoundTrip, 0);
 	}
 }
 
@@ -224,30 +178,6 @@ const FGridActionPresentation* UGridActionPresentationCatalogueAsset::Find(
 	});
 }
 
-void UGridActionPresentationCatalogueAsset::PostLoad()
-{
-	Super::PostLoad();
-	if (DetailedPresentations.IsEmpty())
-	{
-		return;
-	}
-
-	TArray<FGridActionPresentation> Converted;
-	Converted.Reserve(DetailedPresentations.Num());
-	for (const FGridRuntimePresentation& Entry : DetailedPresentations)
-	{
-		FGridActionPresentation Presentation;
-		if (Find(Entry.PresentationId) ||
-			!ConvertDetailedPresentation(Entry.PresentationId, Entry.Profile, Presentation))
-		{
-			return;
-		}
-		Converted.Add(MoveTemp(Presentation));
-	}
-	Presentations.Append(MoveTemp(Converted));
-	DetailedPresentations.Reset();
-}
-
 bool UGridActionPresentationCatalogueAsset::Validate(TArray<FString>& Errors) const
 {
 	bool bValid = true;
@@ -260,10 +190,6 @@ bool UGridActionPresentationCatalogueAsset::Validate(TArray<FString>& Errors) co
 			bValid = AddError(Errors, TEXT("Presentation catalogue: invalid settings, or missing/duplicate PresentationId"));
 		}
 		Seen.Add(Entry.PresentationId);
-	}
-	if (!DetailedPresentations.IsEmpty())
-	{
-		bValid = AddError(Errors, TEXT("Presentation catalogue: detailed profile could not be imported without loss"));
 	}
 	for (const auto& Binding : EquipmentDefensePresentations)
 	{

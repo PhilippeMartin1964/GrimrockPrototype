@@ -327,19 +327,6 @@ struct GRIMROCKPROTOTYPE_API FGridActionPresentation
 	bool IsValid() const;
 };
 
-/** Serialized input for the OPT01 native catalogue resave. */
-USTRUCT(BlueprintType)
-struct GRIMROCKPROTOTYPE_API FGridRuntimePresentation
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
-	FName PresentationId = NAME_None;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
-	FGridPlayerAttackPresentationProfile Profile;
-};
-
 UCLASS(BlueprintType)
 class GRIMROCKPROTOTYPE_API UGridActionPresentationCatalogueAsset : public UPrimaryDataAsset
 {
@@ -355,12 +342,6 @@ public:
 
 	const FGridActionPresentation* Find(FName PresentationId) const;
 	bool Validate(TArray<FString>& Errors) const;
-	virtual void PostLoad() override;
-
-private:
-	// Retain the serialized input until the native packages are verified and resaved.
-	UPROPERTY()
-	TArray<FGridRuntimePresentation> DetailedPresentations;
 };
 
 USTRUCT(BlueprintType)

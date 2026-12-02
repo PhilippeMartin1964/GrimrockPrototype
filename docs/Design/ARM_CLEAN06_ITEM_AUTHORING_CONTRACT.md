@@ -22,12 +22,11 @@ DA_Weapon_StraightSword_01 : UGridArmamentDefinitionAsset
 
 | Type | Champs de la base | Extensions autorisées |
 |---|---|---|
-| `UGridConsumableDefinitionAsset` | ItemId, DisplayName, Description, WeightKg, Tags | MaxStack ; liaisons de vrais effets/ActionId/PresentationId |
-| `UGridAmmoDefinitionAsset` | idem | AmmoKindId, MaxStack |
-| `UGridOtherEquipmentDefinitionAsset` | idem | slot(s), bonus intrinsèques ne recouvrant aucun archétype |
-| Autres objets (torches, livres, clés, composants) | idem | attributs spécialisés et icône/mesh non-armement ; lumière, lecture, interaction selon besoin |
+| `UGridNonArmamentDefinitionAsset` | ItemId, DisplayName, Description, WeightKg, Tags | MaxStack, ActionBindings, icône, mesh, lumière, lecture et comportement physique selon l'objet |
+| `UGridAmmoDefinitionAsset` | Tous les champs non-armement | AmmoKindId |
+| `UGridOtherEquipmentDefinitionAsset` | Tous les champs non-armement | Emplacements, tenue en main, bonus, résistances et mesh équipé |
 
-Le champ d'équipement et la taxonomie `ItemType` ne sont **pas** à saisir deux fois : la sous-classe fournit la famille de gameplay.
+Les liaisons `ActionBindings` indiquent les actions et présentations accessibles à l'objet. Les catégories déclarées servent au tri et au filtre d'inventaire. Les effets et règles de l'action sont définis dans `DA_ActionCatalogue`. Leurs sons et visuels sont définis dans la collection `Presentations` de `DA_ActionPresentationCatalogue`.
 
 ## 2. Où changer chaque propriété ?
 
