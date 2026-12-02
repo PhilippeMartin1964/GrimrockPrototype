@@ -6,7 +6,7 @@
 #include "Runtime/Items/GridItemCatalogues.h"
 #include "Runtime/Items/GridItemDefinitionAsset.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "Runtime/Combat/GridAttackPresentationReadModel.h"
+#include "../ARMEMENT/GridEditorItemArchitectureSnapshot.h"
 #include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClean064VEquippedNonArm,
@@ -53,48 +53,8 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
     {
         const FGridPlayerAttackPresentationProfile& P = Record.Profile;
         FGridActionPresentation Converted;
-        Converted.PresentationId = Record.PresentationId;
-        Converted.MotionStyle = P.MotionStyle;
-        Converted.bAnimateHeldItem = P.bAnimateHeldItem;
-        Converted.MotionDurationSeconds = P.MotionDurationSeconds;
-        Converted.ImpactDelaySeconds = P.ImpactDelaySeconds;
-        Converted.RecoveryDelaySeconds = P.RecoveryDelaySeconds;
-        Converted.PeakLocationOffset = P.PeakLocationOffset;
-        Converted.PeakRotationOffset = P.PeakRotationOffset;
-        Converted.FeedbackDurationSeconds = P.FeedbackDurationSeconds;
-        Converted.CriticalAudioSurface = P.CriticalAudioSurface;
-        const auto CopyAudio = [](const FGridPlayerAttackAudioDefinition& From, FGridAudioVariants& To)
-        {
-            To.Sounds = From.Sounds;
-            To.VolumeMultiplier = From.VolumeMultiplier;
-            To.PitchMin = From.PitchMin;
-            To.PitchMax = From.PitchMax;
-        };
-        const auto CopyVFX = [](const FGridPlayerAttackVFXDefinition& From, FGridVFXVariants& To)
-        {
-            To.Systems = From.Systems;
-            To.bAttachToHeldItem = From.bAttachToHeldItem;
-            To.SocketName = From.SocketName;
-            To.LocationOffset = From.LocationOffset;
-            To.RotationOffset = From.RotationOffset;
-            To.Scale = From.Scale;
-        };
-        CopyAudio(P.AttackAudio, Converted.AttackAudio);
-        CopyAudio(P.ImpactHitAudio, Converted.ImpactHitAudio);
-        CopyAudio(P.ImpactMissAudio, Converted.ImpactMissAudio);
-        CopyAudio(P.ImpactFleshAudio, Converted.ImpactFleshAudio);
-        CopyAudio(P.ImpactMetalAudio, Converted.ImpactMetalAudio);
-        CopyAudio(P.ImpactWoodAudio, Converted.ImpactWoodAudio);
-        CopyAudio(P.CriticalAudio, Converted.CriticalAudio);
-        CopyVFX(P.AttackVFX, Converted.AttackVFX);
-        CopyVFX(P.ImpactHitVFX, Converted.ImpactHitVFX);
-        CopyVFX(P.ImpactMissVFX, Converted.ImpactMissVFX);
-        FGridPlayerAttackPresentationProfile RoundTrip;
-        if (!TestTrue(TEXT("Converted native presentation validates"), Converted.IsValid()) ||
-            !TestTrue(TEXT("Actual runtime projection accepts converted profile"),
-                FGridAttackPresentationReadModel::ProjectProfile(Converted, RoundTrip)) ||
-            !TestTrue(TEXT("Native presentation round trip preserves every reflected field"),
-                FGridPlayerAttackPresentationProfile::StaticStruct()->CompareScriptStruct(&P, &RoundTrip, 0)))
+        if (!TestTrue(TEXT("Native presentation conversion is lossless"),
+            GridEditorItemArchitectureSnapshot::ConvertPresentation(Record.PresentationId, P, Converted)))
         {
             return false;
         }
@@ -113,6 +73,21 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
     {
         if (!TestNotNull(TEXT("Original detailed ID resolves in the single collection"),
             Candidate->Find(Record.PresentationId))) return false;
+    }
+    // On the real current 48-definition registry, exercise the exact native
+    // witness builder used by the read-only commandlet. No filesystem writes.
+    if (OriginalCount == 48)
+    {
+        FString Manifest, Repeated, Error;
+        if (!TestTrue(TEXT("Native authoring witness builds"), GridEditorItemArchitectureSnapshot::Build(*Root.Get(), Manifest, Error)))
+        {
+            AddError(Error);
+            return false;
+        }
+        if (!TestTrue(TEXT("Native authoring witness is repeatable"), GridEditorItemArchitectureSnapshot::Build(*Root.Get(), Repeated, Error)) ||
+            !TestTrue(TEXT("Repeated read-only witnesses match exactly"), Manifest == Repeated) ||
+            !TestTrue(TEXT("Witness covers 466 physical level projections"), Manifest.Contains(TEXT("ResolvedCount=3:466"))))
+            return false;
     }
     Errors.Reset();
 
