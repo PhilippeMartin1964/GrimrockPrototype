@@ -1,6 +1,6 @@
 # Modèle relationnel des objets — CLEANUP04-D
 
-Référence actuelle `2941d211ded3ffca873065d93eb05a9a2c51c7b3`. L’audit natif CLEANUP06 a confirmé 48 définitions, 82 archétypes et 1 640 profils, dont 260 passifs. La recette Shipping D.16 et les contrôles de persistance sont documentés dans la [consolidation](../Technical/Consolidation.md). [Diagramme SVG](DataModel.svg).
+Référence actuelle `2941d211ded3ffca873065d93eb05a9a2c51c7b3`. L’audit natif CLEANUP06 a confirmé 48 définitions, 82 archétypes et 1 640 profils, dont 260 passifs. La recette Shipping D.16 et les contrôles de persistance sont documentés dans la [consolidation](../Technical/Consolidation.md). [Diagramme SVG](DataModel.svg). [Diagramme UML complémentaire des objets inventoriables](InventoryItemsUML.svg).
 
 ## Lecture du modèle
 
@@ -173,3 +173,10 @@ Les noms relationnels sont conservés comme repères documentaires ; les types c
 | `ITEM_INSTANCE` | FGridItemInstance |
 | `LEVEL_ASSET` | UGridLevelAsset · DA_GridLevel_* |
 | `ITEM_PLACEMENT` | FGridLooseItemInstance / FGridItemSpawnInstance |
+
+
+## Complément UML — objets inventoriables (02.12.2026)
+
+[InventoryItemsUML.svg](InventoryItemsUML.svg) complète le modèle relationnel sans le remplacer. Référence des déclarations C++ : `63af2719508c078632a139dda3cd282e3640e68e`. Quatre panneaux : A héritage des définitions, B possession et états physiques, C catalogues partagés, D résolution et lectures transitoires. Les membres présentés sont sélectionnés (notamment pour les structures secondaires et les états de personnage) ; les regroupements de champs de même type sont graphiques. Les triangles représentent l'héritage, les losanges pleins la composition de valeurs C++, les traits simples les références et les pointillés les dépendances de lecture. Les jointures entre panneaux sont nommées sans inventer de pointeurs persistants.
+
+`FGridResolvedItem` est une structure de lecture transitoire obtenue via `UGridItemSubsystem::ResolveItem` ou `ResolvePhysicalItem`, non une classe de loot ni une donnée stockée dans `FGridInventorySlot`. `FGridItemInstance` porte le GUID, la quantité, le niveau physique, le propriétaire et les réserves consommées. La définition et les catalogues portent l'autorité statique. `FGridItemInspectionView` et `FGridItemExaminationData` complètent le chemin jusqu'à Examiner ; le tooltip conserve sa projection distincte. Les systèmes de donjon, les acteurs monde, les monstres, les capacités RPG sans objet et les familles futures sont hors champ. SVG vectoriel avec texte sélectionnable et métadonnées de disposition ; aucun asset natif ni code modifié.
