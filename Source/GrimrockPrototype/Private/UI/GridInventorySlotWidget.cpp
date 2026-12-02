@@ -9,7 +9,7 @@
 #include "UI/GridInventoryWidget.h"
 #include "GridWeaponVisualUiResolver.h"
 #include "GridInventoryItemMetadataReadModel.h"
-#include "GridInventoryItemTypeReadModel.h"
+#include "GridInventoryItemType.h"
 #include "../Runtime/GridEquipmentPreviewItemReadModel.h"
 #include "../Runtime/GridEquipmentSlots.h"
 #include "../Runtime/GridItemInteractionReadModel.h"
@@ -293,10 +293,9 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 				: FText::Join(FText::FromString(TEXT("\n\n")), TArray<FText>{ View.Description, SurfaceUsage });
 		}
 	}
-	const FGridInventoryItemTypeReadView TypeView =
-		FGridInventoryItemTypeReadModel::Project(Definition, bRegistered);
-	View.ItemType = TypeView.bResolved
-		? GetItemTypeDisplayName(TypeView.ItemType)
+	const EGridItemType ItemType = GridInventoryItemType::Classify(Definition);
+	View.ItemType = ItemType != EGridItemType::None
+		? GetItemTypeDisplayName(ItemType)
 		: NSLOCTEXT("GridInventoryTooltip", "ItemTypeUnknown", "Objet");
 	View.Quantity = FMath::Max(1, CachedItem.Quantity);
 	if (View.Quantity > 1)

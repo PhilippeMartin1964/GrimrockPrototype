@@ -18,7 +18,7 @@
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "CoreGlobals.h"
 #include "GridInventorySortReadModel.h"
-#include "GridInventoryItemTypeReadModel.h"
+#include "GridInventoryItemType.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
 #include "../Runtime/GridItemInteractionReadModel.h"
 #include "Engine/GameInstance.h"
@@ -918,7 +918,7 @@ void UGridInventoryWidget::BuildInventoryProjectionSourceSlotIndices(TArray<int3
 				const bool bResolved = Registry && Registry->ResolvePhysicalItem(Item, Resolved);
 				const FGridResolvedItem* Definition = bResolved ? &Resolved : nullptr;
 				const EGridItemType ItemType =
-					FGridInventoryItemTypeReadModel::Project(Definition, bResolved).ItemType;
+					GridInventoryItemType::Classify(Definition);
 				if (!DoesGridItemTypeMatchInventoryFilter(ItemType, InventoryFilterCategory))
 				{
 					continue;
@@ -1020,8 +1020,8 @@ int32 UGridInventoryWidget::GetVisibleInventoryItemCount() const
 		}
 
 		const EGridItemType ItemType =
-			FGridInventoryItemTypeReadModel::Resolve(
-				Registry, InventorySlot.Item).ItemType;
+			GridInventoryItemType::Resolve(
+				Registry, InventorySlot.Item);
 		if (DoesGridItemTypeMatchInventoryFilter(ItemType, InventoryFilterCategory))
 		{
 			++VisibleItems;

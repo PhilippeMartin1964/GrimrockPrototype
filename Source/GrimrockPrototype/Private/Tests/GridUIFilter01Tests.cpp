@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "GridCanonicalWeightTestWorld.h"
-#include "../UI/GridInventoryItemTypeReadModel.h"
+#include "../UI/GridInventoryItemType.h"
 
 #include "Runtime/GridPartyInventoryComponent.h"
 #include "Runtime/Items/GridInventoryCategoryTags.h"
@@ -83,14 +83,26 @@ bool FGridUIFilter01CategoryMappingTest::RunTest(const FString& Parameters)
 		Item.ItemDefinitionId = Id;
 		Item.ItemLevel = Level;
 		Item.Quantity = 1;
-		const auto Type = FGridInventoryItemTypeReadModel::Resolve(World.Scope.Registry, Item);
-		TestTrue(FString::Printf(TEXT("%s resolves at its physical level"), *Id.ToString()), Type.bResolved);
-		TestEqual(FString::Printf(TEXT("%s projects its current inventory type"), *Id.ToString()), Type.ItemType, ExpectedType);
+		const EGridItemType Type = GridInventoryItemType::Resolve(World.Scope.Registry, Item);
+		TestTrue(FString::Printf(TEXT("%s resolves at its physical level"), *Id.ToString()), Type != EGridItemType::None);
+		TestEqual(FString::Printf(TEXT("%s projects its current inventory type"), *Id.ToString()), Type, ExpectedType);
 	};
 	ExpectRegisteredType(TEXT("Weapon_Dagger_01"), 1, EGridItemType::Weapon);
 	ExpectRegisteredType(PotionId, 0, EGridItemType::Potion);
 	ExpectRegisteredType(BookId, 0, EGridItemType::Misc);
 	ExpectRegisteredType(BeltId, 0, EGridItemType::Misc);
+
+	TestEqual(TEXT("Null projection has no category"), GridInventoryItemType::Classify(nullptr), EGridItemType::None);
+	FGridResolvedItem Resolved;
+	TestEqual(TEXT("Invalid projection has no category"), GridInventoryItemType::Classify(&Resolved), EGridItemType::None);
+	if (TestTrue(TEXT("Canonical potion resolves for classification"), World.Scope.Registry->ResolveItem(PotionId, 0, Resolved)))
+	{
+		TestEqual(TEXT("Resolved potion classifies directly"), GridInventoryItemType::Classify(&Resolved), EGridItemType::Potion);
+		Resolved.Tags.Add(GridInventoryCategoryTags::Food());
+		TestEqual(TEXT("Conflicting categories are refused"), GridInventoryItemType::Classify(&Resolved), EGridItemType::None);
+		Resolved.Tags.Reset();
+		TestEqual(TEXT("Valid untagged item is Misc, not None"), GridInventoryItemType::Classify(&Resolved), EGridItemType::Misc);
+	}
 
 	return true;
 }

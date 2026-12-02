@@ -18,7 +18,7 @@
 #include "UI/GridInventorySlotWidget.h"
 #include "UI/GridInventoryUiTypes.h"
 #include "UI/GridQuickItemSurfaceTooltipText.h"
-#include "../UI/GridInventoryItemTypeReadModel.h"
+#include "../UI/GridInventoryItemType.h"
 
 namespace ARMCLEAN063AU
 {
@@ -121,51 +121,49 @@ bool FGridClean063AUInventoryItemTypes::RunTest(const FString&)
         FGridItemInstance ProbeSword = Fixture.Make(SwordId, Level);
         FGridItemInstance ProbeShield = Fixture.Make(ShieldId, Level);
         const auto SwordType =
-            FGridInventoryItemTypeReadModel::Resolve(
+            GridInventoryItemType::Resolve(
                 Fixture.Registry, ProbeSword);
         const auto ShieldType =
-            FGridInventoryItemTypeReadModel::Resolve(
+            GridInventoryItemType::Resolve(
                 Fixture.Registry, ProbeShield);
         TestTrue(TEXT("Sword type from canonical registry"),
-            SwordType.bRegisteredIdentity && SwordType.bResolved);
+            Fixture.Registry->ContainsItem(SwordId) && SwordType != EGridItemType::None);
         TestEqual(TEXT("Sword cannot inherit old Potion type"),
-            SwordType.ItemType, EGridItemType::Weapon);
+            SwordType, EGridItemType::Weapon);
         TestTrue(TEXT("Shield type from canonical registry"),
-            ShieldType.bRegisteredIdentity && ShieldType.bResolved);
+            Fixture.Registry->ContainsItem(ShieldId) && ShieldType != EGridItemType::None);
         TestEqual(TEXT("Shield cannot inherit old Book type"),
-            ShieldType.ItemType, EGridItemType::Shield);
+            ShieldType, EGridItemType::Shield);
         TestEqual(TEXT("Sword type works with no old asset"),
-            FGridInventoryItemTypeReadModel::Resolve(
-                Fixture.Registry, ProbeSword).ItemType,
+            GridInventoryItemType::Resolve(
+                Fixture.Registry, ProbeSword),
             EGridItemType::Weapon);
     }
 
-    const auto AmmoType = FGridInventoryItemTypeReadModel::Resolve(
+    const auto AmmoType = GridInventoryItemType::Resolve(
         Fixture.Registry, Arrows);
     TestTrue(TEXT("Canonical N0 arrows resolve without old Weapon category"),
-        AmmoType.bRegisteredIdentity && AmmoType.bResolved);
+        Fixture.Registry->ContainsItem(Arrows.ItemDefinitionId) && AmmoType != EGridItemType::None);
     TestEqual(TEXT("N0 ammo projects to Misc without invented enum"),
-        AmmoType.ItemType, EGridItemType::Misc);
-    const auto LegacyType = FGridInventoryItemTypeReadModel::Resolve(
+        AmmoType, EGridItemType::Misc);
+    const auto LegacyType = GridInventoryItemType::Resolve(
         Fixture.Registry, Potion);
     TestFalse(TEXT("Unknown potion has no canonical category"),
-        LegacyType.bRegisteredIdentity || LegacyType.bResolved);
-    TestEqual(TEXT("Unknown cannot inherit Potion type"), LegacyType.ItemType, EGridItemType::None);
+        Fixture.Registry->ContainsItem(Potion.ItemDefinitionId) || LegacyType != EGridItemType::None);
+    TestEqual(TEXT("Unknown cannot inherit Potion type"), LegacyType, EGridItemType::None);
     TestEqual(TEXT("Registry-less item has no projected type"),
-        FGridInventoryItemTypeReadModel::Resolve(nullptr, Potion).ItemType, EGridItemType::None);
+        GridInventoryItemType::Resolve(nullptr, Potion), EGridItemType::None);
     TestEqual(TEXT("Mismatched old definition cannot classify unknown item"),
-        FGridInventoryItemTypeReadModel::Resolve(
-            Fixture.Registry, Potion).ItemType, EGridItemType::None);
+        GridInventoryItemType::Resolve(
+            Fixture.Registry, Potion), EGridItemType::None);
     for (const int32 InvalidLevel : {0, 21})
     {
-        const auto Invalid = FGridInventoryItemTypeReadModel::Resolve(
+        const auto Invalid = GridInventoryItemType::Resolve(
             Fixture.Registry, Fixture.Make(SwordId, InvalidLevel));
         TestTrue(TEXT("Invalid known ARM remains canonical identity"),
-            Invalid.bRegisteredIdentity);
-        TestFalse(TEXT("Invalid known ARM cannot inherit legacy type"),
-            Invalid.bResolved);
+            Fixture.Registry->ContainsItem(SwordId));
         TestEqual(TEXT("Invalid known ARM has no invented category"),
-            Invalid.ItemType, EGridItemType::None);
+            Invalid, EGridItemType::None);
     }
 
     Fixture.Put(0, Sword);
@@ -308,10 +306,10 @@ bool FGridClean064X61LootPresentationCategory::RunTest(const FString&)
         Item.ItemDefinitionId = Ids[I];
         Item.ItemLevel = 0;
         Item.Quantity = 1;
-        const auto Category = FGridInventoryItemTypeReadModel::Resolve(Registry.Get(), Item);
-        TestTrue(TEXT("Registered N0 category resolved"), Category.bRegisteredIdentity && Category.bResolved);
-        TestEqual(TEXT("Retain original inventory type without old definition"), Category.ItemType, Types[I]);
-        TestEqual(TEXT("Same existing filter category"), ResolveGridInventoryFilterCategory(Category.ItemType),
+        const auto Category = GridInventoryItemType::Resolve(Registry.Get(), Item);
+        TestTrue(TEXT("Registered N0 category resolved"), Registry->ContainsItem(Item.ItemDefinitionId) && Category != EGridItemType::None);
+        TestEqual(TEXT("Retain original inventory type without old definition"), Category, Types[I]);
+        TestEqual(TEXT("Same existing filter category"), ResolveGridInventoryFilterCategory(Category),
             ResolveGridInventoryFilterCategory(Types[I]));
         const auto Slots = FGridEquipmentSlots::Resolve(Registry.Get(), Item);
         TestTrue(TEXT("Category never grants a physical hand"), Slots.bResolved && Slots.AllowedSlots.IsEmpty());
@@ -356,10 +354,10 @@ bool FGridClean064X63PotionPresentationOnly::RunTest(const FString&)
     Item.ItemDefinitionId = Definition->ItemId;
     Item.Quantity = 1;
     Item.ItemLevel = 0;
-    const auto View = FGridInventoryItemTypeReadModel::Resolve(Registry.Get(), Item);
-    TestTrue(TEXT("Category resolves without historical definition authority"), View.bRegisteredIdentity && View.bResolved);
-    TestEqual(TEXT("Explicit Potion category"), View.ItemType, EGridItemType::Potion);
-    TestEqual(TEXT("Existing Consumables filter"), ResolveGridInventoryFilterCategory(View.ItemType),
+    const auto View = GridInventoryItemType::Resolve(Registry.Get(), Item);
+    TestTrue(TEXT("Category resolves without historical definition authority"), Registry->ContainsItem(Item.ItemDefinitionId) && View != EGridItemType::None);
+    TestEqual(TEXT("Explicit Potion category"), View, EGridItemType::Potion);
+    TestEqual(TEXT("Existing Consumables filter"), ResolveGridInventoryFilterCategory(View),
         EGridInventoryFilterCategory::Consumables);
     const auto Interaction = FGridItemInteractionReadModel::Resolve(Registry.Get(), Item);
     TestTrue(TEXT("A category grants no unbound action"), Interaction.bResolved &&
