@@ -6,7 +6,7 @@
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
 #include "GridCanonicalLootTestScope.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "GameFramework/Actor.h"
 #include "Runtime/GridLevelRuntimeActor.h"
 #include "Runtime/GridPartyInventoryComponent.h"
@@ -107,11 +107,11 @@ bool FGridItemLIGHT02CanonicalItemLightStateTest::RunTest(const FString& Paramet
     FGridResolvedItem DefaultOn;
     if (!TestTrue(TEXT("Canonical default-on definition resolves"),
         RegistryScope.Registry->ResolveItem(ExtinguishedItem.ItemDefinitionId, 0, DefaultOn))) return false;
-    const auto ExtinguishedMetadata =
-        FGridInventoryItemMetadataReadModel::Resolve(RegistryScope.Registry, ExtinguishedItem);
+    const FGridResolvedItem ExtinguishedMetadata =
+        GridInventoryItemPresentation::Resolve(RegistryScope.Registry, ExtinguishedItem);
     TestTrue(TEXT("Extinguished item name and unit mass are projected canonically"),
-        ExtinguishedMetadata.bResolved && ExtinguishedMetadata.DisplayName.EqualTo(DefaultOn.DisplayName) &&
-        FMath::IsNearlyEqual(ExtinguishedMetadata.UnitWeightKg, 2.5f));
+        ExtinguishedMetadata.IsValid() && GridInventoryItemPresentation::GetDisplayName(ExtinguishedItem, &ExtinguishedMetadata).EqualTo(DefaultOn.DisplayName) &&
+        FMath::IsNearlyEqual(ExtinguishedMetadata.WeightKg, 2.5f));
     TestTrue(TEXT("Source default-on light is present"), DefaultOn.LightEmitter.bDefaultEnabled);
 
     FGridItemInstance LitItem;

@@ -5,7 +5,7 @@
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "../Runtime/GridItemInstanceMaterializationReadModel.h"
 #include "../Runtime/GridItemWeightReadModel.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClean063AGMaterialization,
@@ -57,9 +57,9 @@ bool FGridClean063AGMaterialization::RunTest(const FString&)
             TestEqual(TEXT("Keeps actual fixed N-level"), Item.ItemLevel, Level);
             TestTrue(TEXT("All durable fields remain unchanged"),
                 FGridItemInstance::StaticStruct()->CompareScriptStruct(&Item, &Before, 0));
-            const auto Metadata = FGridInventoryItemMetadataReadModel::Resolve(Registry.Get(), Item);
-            TestTrue(TEXT("Canonical metadata resolves"), Metadata.bResolved);
-            TestEqual(TEXT("Name from canonical reader"), Metadata.DisplayName.ToString(), Canonical.DisplayName.ToString());
+            const FGridResolvedItem Metadata = GridInventoryItemPresentation::Resolve(Registry.Get(), Item);
+            TestTrue(TEXT("Canonical metadata resolves"), Metadata.IsValid());
+            TestEqual(TEXT("Name from canonical reader"), GridInventoryItemPresentation::GetDisplayName(Item, &Metadata).ToString(), Canonical.DisplayName.ToString());
             TestEqual(TEXT("Physical GUID stable"), Item.RuntimeObjectId, Before.RuntimeObjectId);
             TestEqual(TEXT("Owner GUID stable"), Item.OwnerGuid, Before.OwnerGuid);
             TestEqual(TEXT("Owner type stable"), Item.OwnerType, Before.OwnerType);
@@ -123,10 +123,10 @@ bool FGridClean063AGMaterialization::RunTest(const FString&)
         FGridItemInstanceMaterializationReadModel::TryApply(Registry.Get(), Ammo));
     TestEqual(TEXT("Arrows retain genuine N0"), Ammo.ItemLevel, 0);
     TestEqual(TEXT("Arrows quantity unchanged"), Ammo.Quantity, 12);
-    const auto ArrowMeta = FGridInventoryItemMetadataReadModel::Resolve(Registry.Get(), Ammo);
-    TestTrue(TEXT("Arrow metadata resolves"), ArrowMeta.bResolved);
-    TestEqual(TEXT("Arrow name canonical"), ArrowMeta.DisplayName.ToString(), CanonicalArrow.DisplayName.ToString());
-    TestTrue(TEXT("Arrow unit mass canonical"), FMath::IsNearlyEqual(ArrowMeta.UnitWeightKg, CanonicalArrow.WeightKg));
+    const FGridResolvedItem ArrowMeta = GridInventoryItemPresentation::Resolve(Registry.Get(), Ammo);
+    TestTrue(TEXT("Arrow metadata resolves"), ArrowMeta.IsValid());
+    TestEqual(TEXT("Arrow name canonical"), GridInventoryItemPresentation::GetDisplayName(Ammo, &ArrowMeta).ToString(), CanonicalArrow.DisplayName.ToString());
+    TestTrue(TEXT("Arrow unit mass canonical"), FMath::IsNearlyEqual(ArrowMeta.WeightKg, CanonicalArrow.WeightKg));
 
     // A stale historical identity cannot veto the actual canonical item.
     FixtureId = TEXT("UnrelatedHistorical_AG");

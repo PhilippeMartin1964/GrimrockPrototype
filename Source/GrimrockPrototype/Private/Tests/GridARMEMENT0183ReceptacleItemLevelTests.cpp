@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "GridCanonicalLootTestScope.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "Core/GridLevelAsset.h"
 #include "Core/GridDungeonAsset.h"
 #include "Core/GridObjectBehavior.h"
@@ -207,10 +207,10 @@ bool FARMEMENT0183TransferTest::RunTest(const FString&)
     TestNull(TEXT("Physical instance mass removed from schema"), FGridItemInstance::StaticStruct()->FindPropertyByName(TEXT("Weight")));
     TestNull(TEXT("Physical instance name removed from schema"), FGridItemInstance::StaticStruct()->FindPropertyByName(TEXT("DisplayName")));
     TestEqual(TEXT("Accepted physical quantity unchanged"), Accepted.Quantity, Cursor.Quantity);
-    const auto AcceptedMetadata = FGridInventoryItemMetadataReadModel::Resolve(Fixture.RegistryScope.Registry, Accepted);
-    TestTrue(TEXT("Accepted item metadata resolves"), AcceptedMetadata.bResolved);
-    TestEqual(TEXT("Accepted item projection uses canonical mass"), AcceptedMetadata.UnitWeightKg, Physical.WeightKg);
-    TestTrue(TEXT("Accepted item projection uses canonical name"), AcceptedMetadata.DisplayName.EqualTo(Physical.DisplayName));
+    const FGridResolvedItem AcceptedMetadata = GridInventoryItemPresentation::Resolve(Fixture.RegistryScope.Registry, Accepted);
+    TestTrue(TEXT("Accepted item metadata resolves"), AcceptedMetadata.IsValid());
+    TestEqual(TEXT("Accepted item projection uses canonical mass"), AcceptedMetadata.WeightKg, Physical.WeightKg);
+    TestTrue(TEXT("Accepted item projection uses canonical name"), GridInventoryItemPresentation::GetDisplayName(Accepted, &AcceptedMetadata).EqualTo(Physical.DisplayName));
     TestTrue(TEXT("Narrative title retained independently"), Accepted.ReadTitleOverride.EqualTo(Cursor.ReadTitleOverride));
     TestTrue(TEXT("Narrative body retained independently"), Accepted.ReadTextOverride.EqualTo(Cursor.ReadTextOverride));
     TestTrue(TEXT("Total receptacle weight is canonical"), FMath::IsNearlyEqual(Fixture.Receptacle->GetContainedTotalWeight(), Physical.WeightKg));
@@ -254,10 +254,10 @@ bool FARMEMENT0183TransferTest::RunTest(const FString&)
     TestEqual(TEXT("Fixed level preserved on retrieval"), Bag->ItemLevel, 12);
     TestEqual(TEXT("Restored physical quantity retained"), Bag->Quantity, Cursor.Quantity);
     TestEqual(TEXT("Restored physical GUID retained"), Bag->RuntimeObjectId, Cursor.RuntimeObjectId);
-    const auto BagMetadata = FGridInventoryItemMetadataReadModel::Resolve(Fixture.RegistryScope.Registry, *Bag);
-    TestTrue(TEXT("Restored inventory canonical metadata resolves"), BagMetadata.bResolved);
-    TestEqual(TEXT("Restored inventory projection canonical weight"), BagMetadata.UnitWeightKg, Physical.WeightKg);
-    TestTrue(TEXT("Restored inventory projection canonical name"), BagMetadata.DisplayName.EqualTo(Physical.DisplayName));
+    const FGridResolvedItem BagMetadata = GridInventoryItemPresentation::Resolve(Fixture.RegistryScope.Registry, *Bag);
+    TestTrue(TEXT("Restored inventory canonical metadata resolves"), BagMetadata.IsValid());
+    TestEqual(TEXT("Restored inventory projection canonical weight"), BagMetadata.WeightKg, Physical.WeightKg);
+    TestTrue(TEXT("Restored inventory projection canonical name"), GridInventoryItemPresentation::GetDisplayName(*Bag, &BagMetadata).EqualTo(Physical.DisplayName));
     TestTrue(TEXT("Narrative title survives save and retrieval"), Bag->ReadTitleOverride.EqualTo(Cursor.ReadTitleOverride));
     TestTrue(TEXT("Narrative body survives save and retrieval"), Bag->ReadTextOverride.EqualTo(Cursor.ReadTextOverride));
     TestEqual(TEXT("Receptacle empty after removal"), Fixture.Receptacle->GetContainedItemCount(), 0);

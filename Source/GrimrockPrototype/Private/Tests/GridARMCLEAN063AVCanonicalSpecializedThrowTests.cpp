@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/GridLevelAsset.h"
 #include "Core/GridDungeonAsset.h"
@@ -167,10 +167,10 @@ namespace ARMCLEAN063AV
     FGridResolvedItem CanonicalFlightSource;
     if (!Test.TestTrue(TEXT("Physical source resolves before presentation checks"),
         F.Registry->ResolveItem(Valid.ItemDefinitionId, Valid.ItemLevel, CanonicalFlightSource))) return false;
-    const auto FlightMetadata = FGridInventoryItemMetadataReadModel::Resolve(F.Registry, Projectile->ThrownItemInstance);
-    Test.TestTrue(TEXT("In-flight physical identity resolves canonical name and mass"), FlightMetadata.bResolved &&
-        FlightMetadata.DisplayName.EqualTo(CanonicalFlightSource.DisplayName) &&
-        FMath::IsNearlyEqual(FlightMetadata.UnitWeightKg, CanonicalFlightSource.WeightKg));
+    const FGridResolvedItem FlightMetadata = GridInventoryItemPresentation::Resolve(F.Registry, Projectile->ThrownItemInstance);
+    Test.TestTrue(TEXT("In-flight physical identity resolves canonical name and mass"), FlightMetadata.IsValid() &&
+        GridInventoryItemPresentation::GetDisplayName(Projectile->ThrownItemInstance, &FlightMetadata).EqualTo(CanonicalFlightSource.DisplayName) &&
+        FMath::IsNearlyEqual(FlightMetadata.WeightKg, CanonicalFlightSource.WeightKg));
     Test.TestEqual(TEXT("Projectile retains its GUID"), Projectile->ThrownItemInstance.RuntimeObjectId, Valid.RuntimeObjectId);
     Test.TestTrue(TEXT("Pointerless ARM projectile has complete canonical presentation"),
         Projectile->ResolvedWorldPresentation.IsValid());

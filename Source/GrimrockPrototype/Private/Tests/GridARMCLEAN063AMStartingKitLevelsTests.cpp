@@ -5,7 +5,7 @@
 #include "RPG/RPGClassAsset.h"
 #include "RPG/RPGStartingEquipmentService.h"
 #include "Runtime/Items/GridItemSubsystem.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "UObject/StrongObjectPtr.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClean063AMStartingKitLevels,
@@ -77,11 +77,11 @@ bool FGridClean063AMStartingKitLevels::RunTest(const FString&)
             ? ExpectedIds[Index].ToString() : Canonical.DisplayName.ToString();
         TestTrue(TEXT("Starter physical GUID exists"), Item.RuntimeObjectId.IsValid());
         TestEqual(TEXT("Starter quantity retained"), Item.Quantity, 1);
-        const auto Metadata = FGridInventoryItemMetadataReadModel::Resolve(Registry.Get(), Item);
-        TestTrue(TEXT("Starter metadata resolves"), Metadata.bResolved);
-        TestEqual(TEXT("Starter name comes from ItemSystem"), Metadata.DisplayName.ToString(), ExpectedName);
+        const FGridResolvedItem Metadata = GridInventoryItemPresentation::Resolve(Registry.Get(), Item);
+        TestTrue(TEXT("Starter metadata resolves"), Metadata.IsValid());
+        TestEqual(TEXT("Starter name comes from ItemSystem"), GridInventoryItemPresentation::GetDisplayName(Item, &Metadata).ToString(), ExpectedName);
         TestTrue(TEXT("Starter weight comes from ItemSystem"),
-            FMath::IsNearlyEqual(Metadata.UnitWeightKg, Canonical.WeightKg));
+            FMath::IsNearlyEqual(Metadata.WeightKg, Canonical.WeightKg));
     }
     TestFalse(TEXT("No extra physical item in bag"), Character.InventorySlots[3].Item.IsValid());
     TestFalse(TEXT("No MainHand item invented"), Equipment.MainHand.IsValid());

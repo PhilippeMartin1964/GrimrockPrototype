@@ -6,6 +6,7 @@
 #include "../GridPhysicalThrowPreflightReadModel.h"
 #include "../GridInventoryDiagnosticWeightReadModel.h"
 #include "../../UI/GridInventorySortReadModel.h"
+#include "../GridInventoryItemPresentation.h"
 
 bool GridItemCacheParityAudit::HasCanonicalProjection(
     const UGridItemSubsystem& Registry, const FGridItemInstance& Instance)
@@ -30,9 +31,10 @@ bool GridItemCacheParityAudit::HasCanonicalProjection(
 
     const FText Name = Canonical.DisplayName.IsEmpty()
         ? FText::FromName(Instance.ItemDefinitionId) : Canonical.DisplayName;
-    const auto Meta = FGridInventoryItemMetadataReadModel::Resolve(&Registry, Instance);
-    if (!Meta.bResolved || !Meta.bRegisteredIdentity || Meta.UnitWeightKg != Canonical.WeightKg ||
-        !Meta.DisplayName.EqualTo(Name) || !Meta.Description.EqualTo(Canonical.Description)) return false;
+    const FGridResolvedItem Meta = GridInventoryItemPresentation::Resolve(&Registry, Instance);
+    if (!Meta.IsValid() || !Registry.ContainsItem(Instance.ItemDefinitionId) || Meta.WeightKg != Canonical.WeightKg ||
+        !GridInventoryItemPresentation::GetDisplayName(Instance, &Meta).EqualTo(Name) ||
+        !Meta.Description.EqualTo(Canonical.Description)) return false;
     const auto Sort = FGridInventorySortReadModel::Resolve(&Registry, Instance);
     if (Sort.TotalWeight != Total || Sort.DisplayName != Name.ToString()) return false;
 

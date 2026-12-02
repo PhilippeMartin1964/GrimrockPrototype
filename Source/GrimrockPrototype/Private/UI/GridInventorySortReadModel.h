@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 
 /** Single item-level projection for sorting, independent of slot display order. */
 struct FGridInventorySortReadView
@@ -15,17 +15,19 @@ struct FGridInventorySortReadModel
 		const UGridItemSubsystem* Registry,
 		const FGridItemInstance& Instance)
 	{
-		return Project(Instance, FGridInventoryItemMetadataReadModel::Resolve(Registry, Instance));
+		const FGridResolvedItem Item = GridInventoryItemPresentation::Resolve(Registry, Instance);
+		return Project(Instance, &Item);
 	}
 
 	static FGridInventorySortReadView Project(const FGridItemInstance& Instance,
-		const FGridInventoryItemMetadata& Meta)
+		const FGridResolvedItem* Item)
 	{
 		FGridInventorySortReadView Result;
 		if (!Instance.IsValid()) return Result;
-		Result.DisplayName = Meta.DisplayName.IsEmpty() ? Instance.ItemDefinitionId.ToString()
-			: Meta.DisplayName.ToString();
-		Result.TotalWeight = FMath::Max(0.0f, Meta.UnitWeightKg) *
+		const FGridResolvedItem* Source = GridInventoryItemPresentation::MetadataSource(Instance, Item);
+		Result.DisplayName = GridInventoryItemPresentation::GetDisplayName(Instance, Source).ToString();
+		if (Result.DisplayName.IsEmpty()) Result.DisplayName = Instance.ItemDefinitionId.ToString();
+		Result.TotalWeight = (Source ? Source->WeightKg : 0.0f) *
 			static_cast<float>(FMath::Max(1, Instance.Quantity));
 		return Result;
 	}

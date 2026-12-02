@@ -8,7 +8,7 @@
 #include "UI/GridInventoryDragDropOperation.h"
 #include "UI/GridInventoryWidget.h"
 #include "GridWeaponVisualUiResolver.h"
-#include "GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "GridInventoryItemType.h"
 #include "../Runtime/GridEquipmentPreviewItemReadModel.h"
 #include "../Runtime/GridEquipmentSlots.h"
@@ -242,10 +242,9 @@ FString UGridInventorySlotWidget::GetDisplayNameText() const
 		return FString();
 	}
 
-	const FGridInventoryItemMetadata Metadata = FGridInventoryItemMetadataReadModel::Resolve(
-		GetItemRegistry(this), CachedItem);
-	return Metadata.DisplayName.IsEmpty() ? CachedItem.ItemDefinitionId.ToString()
-		: Metadata.DisplayName.ToString();
+	const FGridResolvedItem Resolved = GridInventoryItemPresentation::Resolve(GetItemRegistry(this), CachedItem);
+	const FText Name = GridInventoryItemPresentation::GetDisplayName(CachedItem, &Resolved);
+	return Name.IsEmpty() ? CachedItem.ItemDefinitionId.ToString() : Name.ToString();
 }
 
 FString UGridInventorySlotWidget::GetQuantityText() const
@@ -271,17 +270,15 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 	const bool bResolvedItem = Registry && Registry->ResolvePhysicalItem(CachedItem, Canonical);
 	const FGridResolvedItem* Definition = bResolvedItem ? &Canonical : nullptr;
 	const bool bRegistered = bResolvedItem || (Registry && Registry->ContainsItem(CachedItem.ItemDefinitionId));
-	const FGridInventoryItemMetadata Metadata =
-		FGridInventoryItemMetadataReadModel::Project(CachedItem, Definition, bRegistered);
+	const FGridResolvedItem* Metadata = GridInventoryItemPresentation::MetadataSource(CachedItem, Definition);
 	View.bValid = true;
 	View.ItemDefinitionId = CachedItem.ItemDefinitionId;
 	View.Icon = CachedIconTexture;
 	View.VisualId = CachedVisualId;
 	View.bHasItemLevel = CachedItem.ItemLevel >= 1 && CachedItem.ItemLevel <= 20;
 	View.ItemLevel = View.bHasItemLevel ? CachedItem.ItemLevel : 0;
-	View.DisplayName = Metadata.DisplayName.IsEmpty() ? FText::FromName(CachedItem.ItemDefinitionId)
-		: Metadata.DisplayName;
-	View.Description = Metadata.Description;
+	View.DisplayName = GridInventoryItemPresentation::GetDisplayName(CachedItem, Metadata);
+	View.Description = Metadata ? Metadata->Description : FText::GetEmpty();
 	const FGridQuickItemUseReadView Use = FGridQuickItemUseReadModel::Project(Registry, Definition, bRegistered);
 	if (Use.bResolved)
 	{
@@ -306,7 +303,7 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 			NSLOCTEXT("GridInventoryTooltip", "StackQuantityFormat", "({Quantity}x)"),
 			QuantityArguments);
 	}
-	View.UnitWeight = FMath::Max(0.0f, Metadata.UnitWeightKg);
+	View.UnitWeight = Metadata ? Metadata->WeightKg : 0.0f;
 	View.TotalWeight = View.UnitWeight * static_cast<float>(View.Quantity);
 	View.WeightText = View.Quantity > 1
 		? FText::FromString(FString::Printf(TEXT("%.1f × %d = %.1f"), View.UnitWeight, View.Quantity, View.TotalWeight))

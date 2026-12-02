@@ -4,7 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "../Runtime/GridItemWeightReadModel.h"
 #include "../Runtime/GridItemMeshResolver.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "../UI/GridWeaponVisualUiResolver.h"
 #include "UObject/StrongObjectPtr.h"
@@ -57,11 +57,11 @@ bool FGridClean063VUnlevelledAmmo::RunTest(const FString&)
 	TestTrue(TEXT("Stack quantity still multiplies canonical unit mass"),
 		FMath::IsNearlyEqual(FGridItemWeightReadModel::GetTotalWeight(Registry.Get(), Stack),
 			12.0f * N0.WeightKg));
-	const FGridInventoryItemMetadata Meta =
-		FGridInventoryItemMetadataReadModel::Resolve(Registry.Get(), Stack);
-	TestTrue(TEXT("Arrow tooltip remains canonical"), Meta.bRegisteredIdentity && Meta.bResolved);
+	const FGridResolvedItem Meta =
+		GridInventoryItemPresentation::Resolve(Registry.Get(), Stack);
+	TestTrue(TEXT("Arrow tooltip remains canonical"), Registry->ContainsItem((Stack).ItemDefinitionId) && Meta.IsValid());
 	TestTrue(TEXT("Arrow tooltip uses authored mass"),
-		FMath::IsNearlyEqual(Meta.UnitWeightKg, N0.WeightKg));
+		FMath::IsNearlyEqual(Meta.WeightKg, N0.WeightKg));
 	const FGridResolvedInventoryItemIcon Icon =
 		FGridWeaponVisualUiResolver::ResolveInventoryItemIcon(Registry.Get(), Stack);
 	TestTrue(TEXT("Arrow icon no longer falls back to old DA"), Icon.bRegisteredIdentity);

@@ -3,7 +3,7 @@
 #include "Misc/AutomationTest.h"
 
 #include "GridCanonicalWeightTestWorld.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "Runtime/GridPartyInventoryComponent.h"
 #include "UObject/Class.h"
 #include "UObject/UObjectGlobals.h"
@@ -114,19 +114,19 @@ bool FGridTD068PartyInventoryItemDefinitionRegistryContractTest::RunTest(const F
 
 	FGridItemInstance StackItem = GridTD068CreateItem(StackId, 99);
 	TestTrue(TEXT("ApplyItemDefinitionToInstance succeeds for a registered definition"), Component->ApplyItemDefinitionToInstance(StackItem));
-	const auto StackMetadata = FGridInventoryItemMetadataReadModel::Resolve(Registry, StackItem);
+	const FGridResolvedItem StackMetadata = GridInventoryItemPresentation::Resolve(Registry, StackItem);
 	TestTrue(TEXT("Isolated definition provides weight without an instance cache"),
-		StackMetadata.bResolved && FMath::IsNearlyEqual(StackMetadata.UnitWeightKg, 2.5f));
+		StackMetadata.IsValid() && FMath::IsNearlyEqual(StackMetadata.WeightKg, 2.5f));
 	TestTrue(TEXT("Isolated definition provides name without an instance cache"),
-		StackMetadata.DisplayName.EqualTo(StackName));
+		GridInventoryItemPresentation::GetDisplayName(StackItem, &StackMetadata).EqualTo(StackName));
 	TestEqual(TEXT("Apply clamps a stack to MaxStackSize"), StackItem.Quantity, 3);
 	TestFalse(TEXT("Apply preserves the instance-owned disabled light state"), StackItem.bLightsEnabled);
 
 	FGridItemInstance NamedStackItem = GridTD068CreateItem(StackId, 0);
 	TestTrue(TEXT("Apply accepts a zero incoming stack quantity and normalizes it"), Component->ApplyItemDefinitionToInstance(NamedStackItem));
+	const FGridResolvedItem NamedResolved = GridInventoryItemPresentation::Resolve(Registry, NamedStackItem);
 	TestTrue(TEXT("Definition name is read from the registry"),
-		FGridInventoryItemMetadataReadModel::Resolve(Registry, NamedStackItem)
-			.DisplayName.EqualTo(StackName));
+		NamedResolved.IsValid() && GridInventoryItemPresentation::GetDisplayName(NamedStackItem, &NamedResolved).EqualTo(StackName));
 	TestEqual(TEXT("Apply clamps a stack quantity to at least one"), NamedStackItem.Quantity, 1);
 
 	FGridItemInstance SingleItem = GridTD068CreateItem(SingleId, 8);

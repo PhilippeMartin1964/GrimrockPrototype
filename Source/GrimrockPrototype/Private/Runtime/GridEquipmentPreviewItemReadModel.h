@@ -1,7 +1,7 @@
 #pragma once
 
 #include "GridEquipmentContributionReadModel.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "GridInventoryItemPresentation.h"
 
 /**
  * Transient read-only per-item state shared by hypothetical equipment previews
@@ -36,8 +36,7 @@ struct FGridEquipmentPreviewItemReadModel
 				View.RemainingPhysicalArmor = FMath::Max(0, Armor.RemainingPhysicalArmor);
 			}
 		}
-		View.DisplayName = FGridInventoryItemMetadataReadModel::Project(
-			Instance, Item, Item != nullptr).DisplayName;
+		View.DisplayName = GridInventoryItemPresentation::GetDisplayName(Instance, Item);
 		return View;
 	}
 

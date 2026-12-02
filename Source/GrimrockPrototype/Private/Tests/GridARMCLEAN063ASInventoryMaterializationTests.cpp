@@ -10,7 +10,7 @@
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "../Runtime/GridInventoryStackReadModel.h"
 #include "../Runtime/GridItemInstanceMaterializationReadModel.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 
 namespace ARMCLEAN063AS
 {
@@ -129,10 +129,10 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     TestEqual(TEXT("True N0 remains zero"), Materialized.ItemLevel, 0);
     TestTrue(TEXT("All materialized durable fields unchanged"),
         FGridItemInstance::StaticStruct()->CompareScriptStruct(&Materialized, &Original, 0));
-    const auto MaterializedMeta = FGridInventoryItemMetadataReadModel::Resolve(Fixture.Registry, Materialized);
-    TestTrue(TEXT("Canonical metadata resolves"), MaterializedMeta.bResolved);
-    TestTrue(TEXT("Mass comes from canonical"), FMath::IsNearlyEqual(MaterializedMeta.UnitWeightKg, Ammo.WeightKg));
-    TestEqual(TEXT("Canonical name from root"), MaterializedMeta.DisplayName.ToString(), Ammo.DisplayName.ToString());
+    const FGridResolvedItem MaterializedMeta = GridInventoryItemPresentation::Resolve(Fixture.Registry, Materialized);
+    TestTrue(TEXT("Canonical metadata resolves"), MaterializedMeta.IsValid());
+    TestTrue(TEXT("Mass comes from canonical"), FMath::IsNearlyEqual(MaterializedMeta.WeightKg, Ammo.WeightKg));
+    TestEqual(TEXT("Canonical name from root"), GridInventoryItemPresentation::GetDisplayName(Materialized, &MaterializedMeta).ToString(), Ammo.DisplayName.ToString());
     TestTrue(TEXT("Original source is not modified"),
         FGridItemInstance::StaticStruct()->CompareScriptStruct(&Incoming, &Original, 0));
     TestEqual(TEXT("Armor physical debt preserved"), Materialized.AbsorbedEquipmentPhysicalArmor, 3);
@@ -155,9 +155,9 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     TestTrue(TEXT("Second stack owns a fresh GUID"),
         Character.InventorySlots[1].Item.RuntimeObjectId != OriginalGuid);
     TestEqual(TEXT("Canonical arrow stays N0 in bag"), Character.InventorySlots[0].Item.ItemLevel, 0);
-    const auto StackMeta = FGridInventoryItemMetadataReadModel::Resolve(Fixture.Registry, Character.InventorySlots[1].Item);
-    TestTrue(TEXT("Canonical stack has matching source weight"), StackMeta.bResolved &&
-        FMath::IsNearlyEqual(StackMeta.UnitWeightKg, Ammo.WeightKg));
+    const FGridResolvedItem StackMeta = GridInventoryItemPresentation::Resolve(Fixture.Registry, Character.InventorySlots[1].Item);
+    TestTrue(TEXT("Canonical stack has matching source weight"), StackMeta.IsValid() &&
+        FMath::IsNearlyEqual(StackMeta.WeightKg, Ammo.WeightKg));
     TestTrue(TEXT("Gameplay still offers split action without old definition"),
         ARMCLEAN063AS::HasSplitAction(Fixture.Pawn, Character.InventorySlots[1].Item));
     TestTrue(TEXT("Split uses authoritative stack policy without old DA"),
@@ -189,9 +189,9 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     TestTrue(TEXT("Canonical materialization ignores old unstackable flag"),
         Fixture.Inventory->ApplyItemDefinitionToInstance(Conflict));
     TestEqual(TEXT("Canonical capacity still allows seven"), Conflict.Quantity, 7);
-    const auto ConflictMeta = FGridInventoryItemMetadataReadModel::Resolve(Fixture.Registry, Conflict);
-    TestTrue(TEXT("Contradictory old metadata does not affect canonical mass"), ConflictMeta.bResolved &&
-        FMath::IsNearlyEqual(ConflictMeta.UnitWeightKg, Ammo.WeightKg));
+    const FGridResolvedItem ConflictMeta = GridInventoryItemPresentation::Resolve(Fixture.Registry, Conflict);
+    TestTrue(TEXT("Contradictory old metadata does not affect canonical mass"), ConflictMeta.IsValid() &&
+        FMath::IsNearlyEqual(ConflictMeta.WeightKg, Ammo.WeightKg));
     TestEqual(TEXT("Old max stack is ignored for registered ID"),
         FGridInventoryStackReadModel::Resolve(Fixture.Registry, Conflict).MaxStackSize,
         Ammo.MaxStack);
@@ -225,9 +225,9 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
         Fixture.Inventory->AddItemToCharacterInventory(0, Sword));
     TestEqual(TEXT("N19 level preserved"), Character.InventorySlots[0].Item.ItemLevel, 19);
     TestEqual(TEXT("ARM remains nonstackable"), Character.InventorySlots[0].Item.Quantity, 1);
-    const auto SwordMeta = FGridInventoryItemMetadataReadModel::Resolve(Fixture.Registry, Character.InventorySlots[0].Item);
-    TestTrue(TEXT("ARM N19 weight from canonical root"), SwordMeta.bResolved &&
-        FMath::IsNearlyEqual(SwordMeta.UnitWeightKg, Sword19.WeightKg));
+    const FGridResolvedItem SwordMeta = GridInventoryItemPresentation::Resolve(Fixture.Registry, Character.InventorySlots[0].Item);
+    TestTrue(TEXT("ARM N19 weight from canonical root"), SwordMeta.IsValid() &&
+        FMath::IsNearlyEqual(SwordMeta.WeightKg, Sword19.WeightKg));
     TestFalse(TEXT("ARM cannot gain a SplitStack menu"),
         ARMCLEAN063AS::HasSplitAction(Fixture.Pawn, Character.InventorySlots[0].Item));
 

@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Core/GridLevelAsset.h"
@@ -241,10 +241,10 @@ namespace ARMCLEAN063BB
                 Arrow, Spawn, Velocity, 0, 0, true);
             if (!Test.TestNotNull(TEXT("Canonical arrow launches without old item DA"),
                 Projectile)) return false;
-            const auto FlightMetadata = FGridInventoryItemMetadataReadModel::Resolve(F.Registry, Projectile->ThrownItemInstance);
-            Test.TestTrue(TEXT("In-flight ammo name and mass resolve from ItemSystem"), FlightMetadata.bResolved &&
-                FlightMetadata.DisplayName.EqualTo(Ammo.DisplayName) &&
-                FMath::IsNearlyEqual(FlightMetadata.UnitWeightKg, Ammo.WeightKg));
+            const FGridResolvedItem FlightMetadata = GridInventoryItemPresentation::Resolve(F.Registry, Projectile->ThrownItemInstance);
+            Test.TestTrue(TEXT("In-flight ammo name and mass resolve from ItemSystem"), FlightMetadata.IsValid() &&
+                GridInventoryItemPresentation::GetDisplayName(Projectile->ThrownItemInstance, &FlightMetadata).EqualTo(Ammo.DisplayName) &&
+                FMath::IsNearlyEqual(FlightMetadata.WeightKg, Ammo.WeightKg));
             if (Test.TestNotNull(TEXT("Movement component"), Projectile->ProjectileMovementComponent.Get()))
                 Test.TestTrue(TEXT("Real projectile uses preflight speed"),
                     FMath::IsNearlyEqual(Projectile->ProjectileMovementComponent->Velocity.Size(),

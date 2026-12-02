@@ -18,6 +18,7 @@
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "CoreGlobals.h"
 #include "GridInventorySortReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "GridInventoryItemType.h"
 #include "../Runtime/GridQuickItemUseReadModel.h"
 #include "../Runtime/GridItemInteractionReadModel.h"
@@ -925,7 +926,7 @@ void UGridInventoryWidget::BuildInventoryProjectionSourceSlotIndices(TArray<int3
 				}
 
 				const FGridInventorySortReadView SortSource = FGridInventorySortReadModel::Project(
-					Item, FGridInventoryItemMetadataReadModel::Project(Item, Definition, bResolved));
+					Item, Definition);
 				FGridInventoryProjectionEntry& Entry = Entries.AddDefaulted_GetRef();
 				Entry.SourceSlotIndex = SlotIndex;
 				Entry.DisplayName = SortSource.DisplayName;
@@ -1647,8 +1648,7 @@ bool UGridInventoryWidget::ExecuteResolvedInventoryContextAction(
 		case EGridItemActionType::Examine:
 		{
 			const UGridItemSubsystem* Registry = ResolveInventoryCanonicalRegistry(this);
-			const auto Metadata = FGridInventoryItemMetadataReadModel::Resolve(Registry, LastContextItem);
-			if (!Metadata.bResolved) break;
+			if (!GridInventoryItemPresentation::Resolve(Registry, LastContextItem).IsValid()) break;
 			if (MenuExaminationSource.IsValid() && !bItemActionMenuCloseRequested &&
 				(MenuExaminationSlotType != SourceSlotType || MenuExaminationSlotIndex != SourceSlotIndex ||
 				 MenuExaminationCharacterIndex != CharacterIndex ||

@@ -1,7 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
-#include "../UI/GridInventoryItemMetadataReadModel.h"
+#include "../Runtime/GridInventoryItemPresentation.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -148,10 +148,10 @@ bool FGridClean063ATSavedRehydration::RunTest(const FString&)
 	FGridResolvedItem ExpectedSword;
 	if (!TestTrue(TEXT("Canonical N20 sword metadata resolves"),
 		Fixture.Registry->ResolveItem(SwordId, 20, ExpectedSword))) return false;
-	const auto SwordMetadata = FGridInventoryItemMetadataReadModel::Resolve(Fixture.Registry, RehydratedSword);
-	TestTrue(TEXT("Rehydrated name and mass come from canonical definition"), SwordMetadata.bResolved &&
-		SwordMetadata.DisplayName.EqualTo(ExpectedSword.DisplayName) &&
-		FMath::IsNearlyEqual(SwordMetadata.UnitWeightKg, ExpectedSword.WeightKg));
+	const FGridResolvedItem SwordMetadata = GridInventoryItemPresentation::Resolve(Fixture.Registry, RehydratedSword);
+	TestTrue(TEXT("Rehydrated name and mass come from canonical definition"), SwordMetadata.IsValid() &&
+		GridInventoryItemPresentation::GetDisplayName(RehydratedSword, &SwordMetadata).EqualTo(ExpectedSword.DisplayName) &&
+		FMath::IsNearlyEqual(SwordMetadata.WeightKg, ExpectedSword.WeightKg));
 	TestEqual(TEXT("Physical armor debt preserved"), Fixture.Inventory->
 		PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item.AbsorbedEquipmentPhysicalArmor, 2);
 	TestEqual(TEXT("Magical armor debt preserved"), Fixture.Inventory->
