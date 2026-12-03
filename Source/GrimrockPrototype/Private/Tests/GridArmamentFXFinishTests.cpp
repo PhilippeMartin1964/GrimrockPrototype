@@ -201,15 +201,17 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	Positive.BladeRoughnessDeltaN20 = .5f;
 	TestTrue(TEXT("Positive boundary is valid"), Positive.IsLocalizedProgressionValid());
 	TestEqual(TEXT("Positive endpoint"), Catalogue->ResolveEffectiveFinish(Positive, 20).BladeRoughnessDelta, .5f);
+	// Equivalent float expressions and consecutive subtraction can differ by a few ULPs.
+	constexpr float LinearTolerance = 1.e-7f;
 	float PreviousDelta = 0.f;
 
 	for (int32 Level = 1; Level <= 20; ++Level)
 	{
 		const FGridWeaponFinish Finish = Catalogue->ResolveEffectiveFinish(Profile, Level);
-		TestTrue(TEXT("Linear level offset"), FMath::IsNearlyEqual(Finish.BladeRoughnessDelta, -.3f * (Level - 1) / 19.f));
+		TestTrue(*FString::Printf(TEXT("N%d linear level offset"), Level), FMath::IsNearlyEqual(Finish.BladeRoughnessDelta, -.3f * (Level - 1) / 19.f, LinearTolerance));
 		if (Level > 1)
 		{
-			TestTrue(TEXT("Constant step between consecutive levels"), FMath::IsNearlyEqual(Finish.BladeRoughnessDelta - PreviousDelta, -.3f / 19.f));
+			TestTrue(*FString::Printf(TEXT("N%d to N%d constant step"), Level - 1, Level), FMath::IsNearlyEqual(Finish.BladeRoughnessDelta - PreviousDelta, -.3f / 19.f, LinearTolerance));
 		}
 		PreviousDelta = Finish.BladeRoughnessDelta;
 		TestEqual(TEXT("Band identity preserved"), Finish.FinishId, Band.FinishId);
