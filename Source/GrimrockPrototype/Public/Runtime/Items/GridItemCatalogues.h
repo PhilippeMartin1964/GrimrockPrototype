@@ -420,6 +420,24 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponFinish
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Finish")
 	FLinearColor Tint = FLinearColor::White;
+
+	/** Resolved only from the opt-in visual profile, not from shared band finishes. */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
+	TSoftObjectPtr<UMaterialInterface> ProgressionMaterial;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
+	FName ProgressionMaterialSlot = NAME_None;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
+	float BladeRoughnessDelta = 0.f;
+
+	bool operator==(const FGridWeaponFinish& Other) const
+	{
+		return FinishId == Other.FinishId && RoughnessScale == Other.RoughnessScale &&
+			NormalScale == Other.NormalScale && Tint == Other.Tint &&
+			ProgressionMaterial == Other.ProgressionMaterial && ProgressionMaterialSlot == Other.ProgressionMaterialSlot &&
+			BladeRoughnessDelta == Other.BladeRoughnessDelta;
+	}
 };
 
 USTRUCT(BlueprintType)
@@ -496,6 +514,20 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual")
 	TArray<FName> LevelFinishIds;
 
+	/** Optional localized finish: all three fields are authored together. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression")
+	TSoftObjectPtr<UMaterialInterface> ProgressionMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression")
+	FName ProgressionMaterialSlot = NAME_None;
+
+	/** Exact N1..N20 offsets; N1 must be zero. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "-0.5", ClampMax = "0.5"))
+	TArray<float> BladeRoughnessByLevel;
+
+	bool HasLocalizedProgression() const;
+	bool IsLocalizedProgressionValid() const;
+
 	/** Projectile-specific mesh. Can equal WorldMesh, but remains a visual-only role. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual")
 	TSoftObjectPtr<UStaticMesh> ProjectileMesh;
@@ -521,6 +553,7 @@ public:
 
 	const FGridWeaponFinish* FindFinish(FName FinishId) const;
 	const FGridWeaponFinish* ResolveFinish(const FGridWeaponVisual& Visual, int32 ItemLevel) const;
+	FGridWeaponFinish ResolveEffectiveFinish(const FGridWeaponVisual& Visual, int32 ItemLevel) const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual")
 	TArray<FGridWeaponVisual> VisualProfiles;

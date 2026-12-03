@@ -145,7 +145,7 @@ bool AGridItemActor::ApplyResolvedWorldVisual(const FGridItemInstance& Instance)
 	// Explicitly clear rather than reusing an old DA_Weapon_* mesh if N0 is invalid.
 	UStaticMesh* NewMesh = Visual.bResolved ? Visual.WorldMesh.LoadSynchronous() : nullptr;
 	const FTransform NewTransform = Visual.bResolved ? Visual.WorldTransform : FTransform::Identity;
-	if (MeshComponent->GetStaticMesh() != NewMesh || ResolvedWorldPresentation.WeaponFinish.FinishId != Visual.WeaponFinish.FinishId)
+	if (MeshComponent->GetStaticMesh() != NewMesh || !(ResolvedWorldPresentation.WeaponFinish == Visual.WeaponFinish))
 	{
 		ResolvedWorldPresentation.WeaponFinish = Visual.WeaponFinish;
 		SetPresentationMesh(NewMesh);

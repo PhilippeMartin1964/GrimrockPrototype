@@ -33,6 +33,35 @@ void FGridItemMeshPresentation::ClearFinish(UStaticMeshComponent* MeshComponent,
 void FGridItemMeshPresentation::ApplyFinish(UStaticMeshComponent* MeshComponent, const FGridWeaponFinish& Finish,
 	TArray<TObjectPtr<UMaterialInstanceDynamic>>& FinishMaterials)
 {
+	if (!Finish.ProgressionMaterial.IsNull())
+	{
+		// N1 (or any neutral level) keeps the exact original slot material.
+		if (Finish.BladeRoughnessDelta == 0.f)
+		{
+			return;
+		}
+		const int32 Slot = MeshComponent->GetMaterialIndex(Finish.ProgressionMaterialSlot);
+		if (Slot < 0 || Slot >= MeshComponent->GetNumMaterials() ||
+			(MeshComponent->OverrideMaterials.IsValidIndex(Slot) && MeshComponent->OverrideMaterials[Slot]))
+		{
+			return;
+		}
+		static const FMaterialParameterInfo BladeDelta(TEXT("Blade_RoughnessDelta"));
+		UMaterialInterface* Source = Finish.ProgressionMaterial.LoadSynchronous();
+		float AuthoredDelta = 0.f;
+		if (!Source || !Source->GetScalarParameterValue(BladeDelta, AuthoredDelta))
+		{
+			return;
+		}
+		if (UMaterialInstanceDynamic* Material = MeshComponent->CreateDynamicMaterialInstance(Slot, Source))
+		{
+			FinishMaterials.SetNum(MeshComponent->GetNumMaterials());
+			Material->SetScalarParameterValue(BladeDelta.Name, Finish.BladeRoughnessDelta);
+			FinishMaterials[Slot] = Material;
+		}
+		return;
+	}
+
 	if (Finish.FinishId.IsNone() || (Finish.RoughnessScale == 1.0f && Finish.NormalScale == 1.0f && Finish.Tint == FLinearColor::White))
 	{
 		return;

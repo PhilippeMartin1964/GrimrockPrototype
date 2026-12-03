@@ -137,7 +137,7 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 					TestEqual(TEXT("Exact identity"), View.Item.ItemId, Id);
 					TestEqual(TEXT("Exact level"), View.Item.ItemLevel, N);
 					TestTrue(TEXT("Mesh and finish remain canonical"), View.Item.WorldMesh == Canonical.WorldMesh &&
-						View.Item.WeaponFinish.FinishId == Canonical.WeaponFinish.FinishId);
+						View.Item.WeaponFinish == Canonical.WeaponFinish);
 					VerifyExaminationMesh(View);
 				}
 			}
@@ -289,14 +289,28 @@ bool FGridItemInspectionPresentationTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const FName Tint(TEXT("BaseColorTint"));
-	const FLinearColor RuntimeTint = RuntimeMID->K2_GetVectorParameterValue(Tint);
-	const FLinearColor SecondTint = SecondMID->K2_GetVectorParameterValue(Tint);
-	TestEqual(TEXT("Preview finish matches runtime"), FirstMID->K2_GetVectorParameterValue(Tint), RuntimeTint);
 	TestTrue(TEXT("All MID instances are independent"), FirstMID != SecondMID && FirstMID != RuntimeMID && SecondMID != RuntimeMID);
-	FirstMID->SetVectorParameterValue(Tint, FLinearColor::Blue);
-	TestEqual(TEXT("Editing preview leaves runtime unchanged"), RuntimeMID->K2_GetVectorParameterValue(Tint), RuntimeTint);
-	TestEqual(TEXT("Editing preview leaves A/B neighbor unchanged"), SecondMID->K2_GetVectorParameterValue(Tint), SecondTint);
+	if (!View.Item.WeaponFinish.ProgressionMaterial.IsNull())
+	{
+		const FName Delta(TEXT("Blade_RoughnessDelta"));
+		const float RuntimeDelta = RuntimeMID->K2_GetScalarParameterValue(Delta);
+		const float SecondDelta = SecondMID->K2_GetScalarParameterValue(Delta);
+		TestEqual(TEXT("Preview finish matches runtime"), FirstMID->K2_GetScalarParameterValue(Delta), RuntimeDelta);
+		TestEqual(TEXT("N5 preview uses resolved delta"), SecondDelta, View.Item.WeaponFinish.BladeRoughnessDelta);
+		FirstMID->SetScalarParameterValue(Delta, .5f);
+		TestEqual(TEXT("Editing preview leaves runtime unchanged"), RuntimeMID->K2_GetScalarParameterValue(Delta), RuntimeDelta);
+		TestEqual(TEXT("Editing preview leaves A/B neighbor unchanged"), SecondMID->K2_GetScalarParameterValue(Delta), SecondDelta);
+	}
+	else
+	{
+		const FName Tint(TEXT("BaseColorTint"));
+		const FLinearColor RuntimeTint = RuntimeMID->K2_GetVectorParameterValue(Tint);
+		const FLinearColor SecondTint = SecondMID->K2_GetVectorParameterValue(Tint);
+		TestEqual(TEXT("Preview finish matches runtime"), FirstMID->K2_GetVectorParameterValue(Tint), RuntimeTint);
+		FirstMID->SetVectorParameterValue(Tint, FLinearColor::Blue);
+		TestEqual(TEXT("Editing preview leaves runtime unchanged"), RuntimeMID->K2_GetVectorParameterValue(Tint), RuntimeTint);
+		TestEqual(TEXT("Editing preview leaves A/B neighbor unchanged"), SecondMID->K2_GetVectorParameterValue(Tint), SecondTint);
+	}
 	if (TestTrue(TEXT("N1 inspection"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Sword, 1, View)) &&
 		TestTrue(TEXT("N1 preview ready"), First->ApplyPreview(View) == EGridItemPreviewResult::Ready))
 	{

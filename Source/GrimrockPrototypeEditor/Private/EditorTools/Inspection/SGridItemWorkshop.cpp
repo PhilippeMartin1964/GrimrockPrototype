@@ -541,9 +541,19 @@ FText SGridItemWorkshop::BuildDetails(const FGridItemInspectionView& View, const
 		View.bCanRead ? TEXT("Objet lisible") : TEXT(""));
 	if (View.HasLevel())
 	{
-		Details += FString::Printf(TEXT("\n%s — N%d\nFinition : %s\nRugosité × %.3f\nNormales × %.3f\nTeinte : %s\nProgression fine non authorée à ce stade.\n"),
+		Details += FString::Printf(TEXT("\n%s — N%d\nFinition : %s\nRugosité × %.3f\nNormales × %.3f\nTeinte : %s\n"),
 			*Item.ArchetypeId.ToString(), Item.ItemLevel, *Item.WeaponFinish.FinishId.ToString(), Item.WeaponFinish.RoughnessScale,
 			Item.WeaponFinish.NormalScale, *Item.WeaponFinish.Tint.ToString());
+		if (!Item.WeaponFinish.ProgressionMaterial.IsNull())
+		{
+			Details += FString::Printf(TEXT("Progression localisée : %s / %s\nRugosité lame : %+.3f\n"),
+				*Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath().ToString(),
+				*Item.WeaponFinish.ProgressionMaterialSlot.ToString(), Item.WeaponFinish.BladeRoughnessDelta);
+		}
+		else
+		{
+			Details += TEXT("Progression fine non authorée à ce stade.\n");
+		}
 	}
 	if (View.HasAttackStats())
 	{
@@ -628,7 +638,7 @@ FText SGridItemWorkshop::BuildDetails(const FGridItemInspectionView& View, const
 					}
 				}
 			}
-			for (const FName Parameter : { FName(TEXT("RoughnessMultiplier")), FName(TEXT("RoughnessOverride")), FName(TEXT("NormalStrength")) })
+			for (const FName Parameter : { FName(TEXT("RoughnessMultiplier")), FName(TEXT("RoughnessOverride")), FName(TEXT("NormalStrength")), FName(TEXT("Blade_RoughnessDelta")) })
 			{
 				float Value = 0.0f;
 				if (Material->GetScalarParameterValue(FMaterialParameterInfo(Parameter), Value))
@@ -688,6 +698,7 @@ void SGridItemWorkshop::UpdateAssets()
 	if (View.IsValid())
 	{
 		Add(LOCTEXT("WorldMesh", "Mesh monde"), View.Item.WorldMesh.ToSoftObjectPath());
+		Add(LOCTEXT("ProgressionMaterial", "Matériau de progression"), View.Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath());
 		Add(LOCTEXT("OrnamentMesh", "Ornement monde"), View.Item.OrnamentMesh.ToSoftObjectPath());
 		Add(LOCTEXT("EquippedMesh", "Mesh équipé"), View.Item.EquippedMesh.ToSoftObjectPath());
 		Add(LOCTEXT("ProjectileMesh", "Mesh projectile"), View.Item.ProjectileMesh.ToSoftObjectPath());

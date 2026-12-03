@@ -202,10 +202,7 @@ bool UGridItemSubsystem::ResolveItem(FName ItemId, int32 ItemLevel, FGridResolve
 			OutItem.OrnamentMesh = Visual->OrnamentMesh;
 			OutItem.OrnamentTransform = Visual->OrnamentTransform;
 		}
-		if (const FGridWeaponFinish* Finish = RootRegistry->WeaponVisualCatalogue->ResolveFinish(*Visual, ItemLevel))
-		{
-			OutItem.WeaponFinish = *Finish;
-		}
+		OutItem.WeaponFinish = RootRegistry->WeaponVisualCatalogue->ResolveEffectiveFinish(*Visual, ItemLevel);
 		// The visual catalogue owns world pickup presentation.
 		OutItem.LightEmitter = Visual->LightEmitter;
 		if (ItemLevel >= Visual->VisualEffectsMinimumItemLevel)

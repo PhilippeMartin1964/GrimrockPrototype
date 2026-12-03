@@ -263,6 +263,45 @@ const FGridWeaponFinish* UGridWeaponVisualCatalogueAsset::ResolveFinish(const FG
 	return FindFinish(Visual.LevelFinishIds[(ItemLevel - 1) / 4]);
 }
 
+bool FGridWeaponVisual::HasLocalizedProgression() const
+{
+	return !ProgressionMaterial.IsNull() || !ProgressionMaterialSlot.IsNone() || !BladeRoughnessByLevel.IsEmpty();
+}
+
+bool FGridWeaponVisual::IsLocalizedProgressionValid() const
+{
+	if (!HasLocalizedProgression())
+	{
+		return true;
+	}
+	return !WorldMesh.IsNull() && !ProgressionMaterial.IsNull() && !ProgressionMaterialSlot.IsNone() &&
+		BladeRoughnessByLevel.Num() == 20 && BladeRoughnessByLevel[0] == 0.f &&
+		!BladeRoughnessByLevel.ContainsByPredicate([](float Delta)
+		{
+			return !FMath::IsFinite(Delta) || Delta < -0.5f || Delta > 0.5f;
+		});
+}
+
+FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const FGridWeaponVisual& Visual, int32 ItemLevel) const
+{
+	FGridWeaponFinish Result;
+	if (const FGridWeaponFinish* Band = ResolveFinish(Visual, ItemLevel))
+	{
+		Result = *Band;
+	}
+	if (ItemLevel >= 1 && ItemLevel <= 20 && Visual.HasLocalizedProgression() && Visual.IsLocalizedProgressionValid())
+	{
+		// Keep the band identity but replace its global finish for this profile only.
+		Result.RoughnessScale = 1.f;
+		Result.NormalScale = 1.f;
+		Result.Tint = FLinearColor::White;
+		Result.ProgressionMaterial = Visual.ProgressionMaterial;
+		Result.ProgressionMaterialSlot = Visual.ProgressionMaterialSlot;
+		Result.BladeRoughnessDelta = Visual.BladeRoughnessByLevel[ItemLevel - 1];
+	}
+	return Result;
+}
+
 bool UGridWeaponVisualCatalogueAsset::Validate(TArray<FString>& Errors) const
 {
 	bool bValid = true;
@@ -286,6 +325,10 @@ bool UGridWeaponVisualCatalogueAsset::Validate(TArray<FString>& Errors) const
 			bValid = AddError(Errors, TEXT("Visual catalogue: missing/duplicate VisualId"));
 		}
 		SeenProfiles.Add(Profile.VisualId);
+		if (!Profile.IsLocalizedProgressionValid())
+		{
+			bValid = AddError(Errors, FString::Printf(TEXT("Visual catalogue: invalid localized progression for %s"), *Profile.VisualId.ToString()));
+		}
 		const FVector OrnamentScale = Profile.OrnamentTransform.GetScale3D();
 		if (Profile.OrnamentMinimumItemLevel < 0 || Profile.OrnamentMinimumItemLevel > 20 ||
 			(Profile.OrnamentMinimumItemLevel > 0 && (Profile.OrnamentMesh.IsNull() || Profile.WorldMesh.IsNull() ||

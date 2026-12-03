@@ -4,6 +4,9 @@
 #include "Misc/AutomationTest.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "Runtime/Inspection/GridItemMeshPresentation.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraSystem.h"
 #include "Runtime/GridItemActor.h"
@@ -65,11 +68,27 @@ bool FGridArmamentFXFinishTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const FName Tint(TEXT("BaseColorTint"));
-	const FLinearColor SecondTint = SecondMaterial->K2_GetVectorParameterValue(Tint);
-	TestNotEqual(TEXT("The two levels have distinct tint"), FirstMaterial->K2_GetVectorParameterValue(Tint), SecondTint);
-	FirstMaterial->SetVectorParameterValue(Tint, FLinearColor::Blue);
-	TestEqual(TEXT("Editing one actor leaves the other material untouched"), SecondMaterial->K2_GetVectorParameterValue(Tint), SecondTint);
+	FGridResolvedItem SwordFinish;
+	if (!TestTrue(TEXT("Canonical N5 finish resolves"), Fixture.Resolve(First.ItemDefinitionId, 5, SwordFinish)))
+	{
+		return false;
+	}
+	if (!SwordFinish.WeaponFinish.ProgressionMaterial.IsNull())
+	{
+		const FName Delta(TEXT("Blade_RoughnessDelta"));
+		const float SecondDelta = SecondMaterial->K2_GetScalarParameterValue(Delta);
+		TestNotEqual(TEXT("The two levels have distinct blade roughness"), FirstMaterial->K2_GetScalarParameterValue(Delta), SecondDelta);
+		FirstMaterial->SetScalarParameterValue(Delta, 0.5f);
+		TestEqual(TEXT("Editing one actor leaves the other material untouched"), SecondMaterial->K2_GetScalarParameterValue(Delta), SecondDelta);
+	}
+	else
+	{
+		const FName Tint(TEXT("BaseColorTint"));
+		const FLinearColor SecondTint = SecondMaterial->K2_GetVectorParameterValue(Tint);
+		TestNotEqual(TEXT("The two levels have distinct tint"), FirstMaterial->K2_GetVectorParameterValue(Tint), SecondTint);
+		FirstMaterial->SetVectorParameterValue(Tint, FLinearColor::Blue);
+		TestEqual(TEXT("Editing one actor leaves the other material untouched"), SecondMaterial->K2_GetVectorParameterValue(Tint), SecondTint);
+	}
 
 	First.ItemLevel = 1;
 	if (TestTrue(TEXT("Reinitialization applies N1"), FirstActor->InitializeFromItemInstance(First, Fixture.Registry.Get())))
@@ -121,6 +140,106 @@ bool FGridArmamentFXFinishTest::RunTest(const FString&)
 		TestEqual(TEXT("Reinitialization clears the inapplicable glint"), MythicWand->VisualEffectsComponent->GetConfiguredEffectCount(), 0);
 	}
 	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridLocalizedWeaponFinishTest, "Grimrock.Items.Inspection.LevelFinish",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
+{
+	const FGridCanonicalRegistryFixture Fixture;
+	FGridResolvedItem N1;
+	if (!TestTrue(TEXT("Production sword resolves"), Fixture.Resolve(TEXT("Weapon_StraightSword_01"), 1, N1)))
+	{
+		return false;
+	}
+	UStaticMesh* Mesh = N1.WorldMesh.LoadSynchronous();
+	UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/GrimrockPrototype/Art/Materials/Instances/Weapons/MI_StraightSword_Progression.MI_StraightSword_Progression"));
+	if (!TestNotNull(TEXT("Reference mesh"), Mesh) || !TestNotNull(TEXT("Published progression material"), Material))
+	{
+		return false;
+	}
+	const FName Delta(TEXT("Blade_RoughnessDelta"));
+	float DefaultDelta = 0.f;
+	TestTrue(TEXT("Native material exposes the authored parameter"), Material->GetScalarParameterValue(FMaterialParameterInfo(Delta), DefaultDelta));
+
+	UGridWeaponVisualCatalogueAsset* Catalogue = NewObject<UGridWeaponVisualCatalogueAsset>();
+	FGridWeaponFinish Band;
+	Band.FinishId = TEXT("TestBand");
+	Band.RoughnessScale = .8f;
+	Band.Tint = FLinearColor::Blue;
+	Catalogue->Finishes.Add(Band);
+	FGridWeaponVisual Profile;
+	Profile.WorldMesh = Mesh;
+	Profile.LevelFinishIds.Init(Band.FinishId, 5);
+	TestTrue(TEXT("Unconfigured profile is valid"), Profile.IsLocalizedProgressionValid());
+	TestTrue(TEXT("Old band remains unchanged"), Catalogue->ResolveEffectiveFinish(Profile, 5) == Band);
+	Profile.ProgressionMaterial = Material;
+	TestFalse(TEXT("Partial configuration is invalid"), Profile.IsLocalizedProgressionValid());
+	Profile.ProgressionMaterialSlot = TEXT("Material_001");
+	for (int32 Level = 1; Level <= 20; ++Level)
+	{
+		Profile.BladeRoughnessByLevel.Add(-.3f * (Level - 1) / 19.f);
+	}
+	TestTrue(TEXT("Complete configuration is valid"), Profile.IsLocalizedProgressionValid());
+	FGridWeaponVisual Invalid = Profile;
+	Invalid.BladeRoughnessByLevel[0] = -.1f;
+	TestFalse(TEXT("Non-neutral N1 is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid = Profile;
+	Invalid.BladeRoughnessByLevel.Pop();
+	TestFalse(TEXT("Incomplete level array is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid = Profile;
+	Invalid.BladeRoughnessByLevel[19] = -.6f;
+	TestFalse(TEXT("Out-of-range delta is invalid"), Invalid.IsLocalizedProgressionValid());
+
+	for (int32 Level = 1; Level <= 20; ++Level)
+	{
+		const FGridWeaponFinish Finish = Catalogue->ResolveEffectiveFinish(Profile, Level);
+		TestEqual(TEXT("Exact authored level"), Finish.BladeRoughnessDelta, Profile.BladeRoughnessByLevel[Level - 1]);
+		TestEqual(TEXT("Band identity preserved"), Finish.FinishId, Band.FinishId);
+		TestTrue(TEXT("Global finish is neutral"), Finish.RoughnessScale == 1.f && Finish.NormalScale == 1.f && Finish.Tint == FLinearColor::White);
+		TestTrue(TEXT("Deterministic resolution"), Finish == Catalogue->ResolveEffectiveFinish(Profile, Level));
+	}
+	TestTrue(TEXT("N0 cannot acquire localized finish"), Catalogue->ResolveEffectiveFinish(Profile, 0).ProgressionMaterial.IsNull());
+	TestTrue(TEXT("N21 cannot acquire localized finish"), Catalogue->ResolveEffectiveFinish(Profile, 21).ProgressionMaterial.IsNull());
+	const FGridWeaponFinish F2 = Catalogue->ResolveEffectiveFinish(Profile, 2);
+	const FGridWeaponFinish F3 = Catalogue->ResolveEffectiveFinish(Profile, 3);
+	TestTrue(TEXT("Same band different effective finish"), F2.FinishId == F3.FinishId && !(F2 == F3));
+	auto* A = NewObject<UStaticMeshComponent>();
+	auto* B = NewObject<UStaticMeshComponent>();
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> AMaterials, BMaterials;
+	FGridItemMeshPresentation::SetMesh(A, Mesh, F2, AMaterials);
+	FGridItemMeshPresentation::SetMesh(B, Mesh, F3, BMaterials);
+	const int32 Slot = A->GetMaterialIndex(Profile.ProgressionMaterialSlot);
+	if (!TestTrue(TEXT("Authored slot exists"), Slot >= 0))
+	{
+		return false;
+	}
+	auto* AMID = Cast<UMaterialInstanceDynamic>(A->GetMaterial(Slot));
+	auto* BMID = Cast<UMaterialInstanceDynamic>(B->GetMaterial(Slot));
+	if (!TestNotNull(TEXT("N2 MID"), AMID) || !TestNotNull(TEXT("N3 MID"), BMID))
+	{
+		return false;
+	}
+	TestTrue(TEXT("Independent MIDs"), AMID != BMID);
+	TestEqual(TEXT("N2 effective delta"), AMID->K2_GetScalarParameterValue(Delta), F2.BladeRoughnessDelta);
+	TestEqual(TEXT("N3 effective delta"), BMID->K2_GetScalarParameterValue(Delta), F3.BladeRoughnessDelta);
+	FGridItemMeshPresentation::SetMesh(A, Mesh, F3, AMaterials);
+	AMID = Cast<UMaterialInstanceDynamic>(A->GetMaterial(Slot));
+	if (!TestNotNull(TEXT("Same-band update MID"), AMID))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Same-band update"), AMID->K2_GetScalarParameterValue(Delta), F3.BladeRoughnessDelta);
+	AMID->SetScalarParameterValue(Delta, .5f);
+	TestEqual(TEXT("Neighbor unchanged"), BMID->K2_GetScalarParameterValue(Delta), F3.BladeRoughnessDelta);
+	FGridItemMeshPresentation::SetMesh(A, Mesh, Catalogue->ResolveEffectiveFinish(Profile, 1), AMaterials);
+	TestEqual(TEXT("N1 restores original slot"), A->GetMaterial(Slot), Mesh->GetMaterial(Slot));
+	A->SetMaterial(Slot, Material);
+	FGridItemMeshPresentation::SetMesh(A, Mesh, F2, AMaterials);
+	TestEqual(TEXT("Explicit external override preserved"), A->GetMaterial(Slot), Material);
+	return !HasAnyErrors();
 }
 
 #endif
