@@ -521,9 +521,9 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression")
 	FName ProgressionMaterialSlot = NAME_None;
 
-	/** Exact N1..N20 offsets; N1 must be zero. */
+	/** Final offset at N20; N1 is zero and intermediate levels interpolate linearly. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "-0.5", ClampMax = "0.5"))
-	TArray<float> BladeRoughnessByLevel;
+	float BladeRoughnessDeltaN20 = 0.f;
 
 	bool HasLocalizedProgression() const;
 	bool IsLocalizedProgressionValid() const;

@@ -178,25 +178,40 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	Profile.ProgressionMaterial = Material;
 	TestFalse(TEXT("Partial configuration is invalid"), Profile.IsLocalizedProgressionValid());
 	Profile.ProgressionMaterialSlot = TEXT("Material_001");
-	for (int32 Level = 1; Level <= 20; ++Level)
-	{
-		Profile.BladeRoughnessByLevel.Add(-.3f * (Level - 1) / 19.f);
-	}
+	Profile.BladeRoughnessDeltaN20 = -.3f;
 	TestTrue(TEXT("Complete configuration is valid"), Profile.IsLocalizedProgressionValid());
 	FGridWeaponVisual Invalid = Profile;
-	Invalid.BladeRoughnessByLevel[0] = -.1f;
-	TestFalse(TEXT("Non-neutral N1 is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid.ProgressionMaterialSlot = NAME_None;
+	TestFalse(TEXT("Missing slot is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid = FGridWeaponVisual();
+	Invalid.BladeRoughnessDeltaN20 = -.3f;
+	TestFalse(TEXT("Offset without material is invalid"), Invalid.IsLocalizedProgressionValid());
 	Invalid = Profile;
-	Invalid.BladeRoughnessByLevel.Pop();
-	TestFalse(TEXT("Incomplete level array is invalid"), Invalid.IsLocalizedProgressionValid());
-	Invalid = Profile;
-	Invalid.BladeRoughnessByLevel[19] = -.6f;
-	TestFalse(TEXT("Out-of-range delta is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid.BladeRoughnessDeltaN20 = -.6f;
+	TestFalse(TEXT("Negative out-of-range delta is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid.BladeRoughnessDeltaN20 = .6f;
+	TestFalse(TEXT("Positive out-of-range delta is invalid"), Invalid.IsLocalizedProgressionValid());
+	FGridWeaponVisual Neutral = Profile;
+	Neutral.BladeRoughnessDeltaN20 = 0.f;
+	TestTrue(TEXT("Zero endpoint is valid"), Neutral.IsLocalizedProgressionValid());
+	TestEqual(TEXT("Zero endpoint stays neutral at N20"), Catalogue->ResolveEffectiveFinish(Neutral, 20).BladeRoughnessDelta, 0.f);
+	TestEqual(TEXT("N1 exact neutral endpoint"), Catalogue->ResolveEffectiveFinish(Profile, 1).BladeRoughnessDelta, 0.f);
+	TestEqual(TEXT("N20 exact authored endpoint"), Catalogue->ResolveEffectiveFinish(Profile, 20).BladeRoughnessDelta, -.3f);
+	FGridWeaponVisual Positive = Profile;
+	Positive.BladeRoughnessDeltaN20 = .5f;
+	TestTrue(TEXT("Positive boundary is valid"), Positive.IsLocalizedProgressionValid());
+	TestEqual(TEXT("Positive endpoint"), Catalogue->ResolveEffectiveFinish(Positive, 20).BladeRoughnessDelta, .5f);
+	float PreviousDelta = 0.f;
 
 	for (int32 Level = 1; Level <= 20; ++Level)
 	{
 		const FGridWeaponFinish Finish = Catalogue->ResolveEffectiveFinish(Profile, Level);
-		TestEqual(TEXT("Exact authored level"), Finish.BladeRoughnessDelta, Profile.BladeRoughnessByLevel[Level - 1]);
+		TestTrue(TEXT("Linear level offset"), FMath::IsNearlyEqual(Finish.BladeRoughnessDelta, -.3f * (Level - 1) / 19.f));
+		if (Level > 1)
+		{
+			TestTrue(TEXT("Constant step between consecutive levels"), FMath::IsNearlyEqual(Finish.BladeRoughnessDelta - PreviousDelta, -.3f / 19.f));
+		}
+		PreviousDelta = Finish.BladeRoughnessDelta;
 		TestEqual(TEXT("Band identity preserved"), Finish.FinishId, Band.FinishId);
 		TestTrue(TEXT("Global finish is neutral"), Finish.RoughnessScale == 1.f && Finish.NormalScale == 1.f && Finish.Tint == FLinearColor::White);
 		TestTrue(TEXT("Deterministic resolution"), Finish == Catalogue->ResolveEffectiveFinish(Profile, Level));
