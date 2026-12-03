@@ -36,7 +36,7 @@ void FGridItemMeshPresentation::ApplyFinish(UStaticMeshComponent* MeshComponent,
 	if (!Finish.ProgressionMaterial.IsNull())
 	{
 		// N1 (or any neutral level) keeps the exact original slot material.
-		if (Finish.BladeRoughnessDelta == 0.f)
+		if (Finish.BladeRoughnessDelta == 0.f && Finish.EngravingHighlight == 1.f)
 		{
 			return;
 		}
@@ -47,16 +47,27 @@ void FGridItemMeshPresentation::ApplyFinish(UStaticMeshComponent* MeshComponent,
 			return;
 		}
 		static const FMaterialParameterInfo BladeDelta(TEXT("Blade_RoughnessDelta"));
+		static const FMaterialParameterInfo Engraving(TEXT("EngravingHighlight"));
 		UMaterialInterface* Source = Finish.ProgressionMaterial.LoadSynchronous();
-		float AuthoredDelta = 0.f;
-		if (!Source || !Source->GetScalarParameterValue(BladeDelta, AuthoredDelta))
+		float AuthoredValue = 0.f;
+		const bool bHasBlade = Source && Source->GetScalarParameterValue(BladeDelta, AuthoredValue);
+		const bool bHasEngraving = Source && Source->GetScalarParameterValue(Engraving, AuthoredValue);
+		if (!Source || (Finish.BladeRoughnessDelta != 0.f && !bHasBlade) ||
+			(Finish.EngravingHighlight != 1.f && !bHasEngraving))
 		{
 			return;
 		}
 		if (UMaterialInstanceDynamic* Material = MeshComponent->CreateDynamicMaterialInstance(Slot, Source))
 		{
 			FinishMaterials.SetNum(MeshComponent->GetNumMaterials());
-			Material->SetScalarParameterValue(BladeDelta.Name, Finish.BladeRoughnessDelta);
+			if (bHasBlade)
+			{
+				Material->SetScalarParameterValue(BladeDelta.Name, Finish.BladeRoughnessDelta);
+			}
+			if (bHasEngraving)
+			{
+				Material->SetScalarParameterValue(Engraving.Name, Finish.EngravingHighlight);
+			}
 			FinishMaterials[Slot] = Material;
 		}
 		return;

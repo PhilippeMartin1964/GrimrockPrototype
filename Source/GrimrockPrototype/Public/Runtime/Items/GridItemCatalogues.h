@@ -431,12 +431,15 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponFinish
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
 	float BladeRoughnessDelta = 0.f;
 
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
+	float EngravingHighlight = 1.f;
+
 	bool operator==(const FGridWeaponFinish& Other) const
 	{
 		return FinishId == Other.FinishId && RoughnessScale == Other.RoughnessScale &&
 			NormalScale == Other.NormalScale && Tint == Other.Tint &&
 			ProgressionMaterial == Other.ProgressionMaterial && ProgressionMaterialSlot == Other.ProgressionMaterialSlot &&
-			BladeRoughnessDelta == Other.BladeRoughnessDelta;
+			BladeRoughnessDelta == Other.BladeRoughnessDelta && EngravingHighlight == Other.EngravingHighlight;
 	}
 };
 
@@ -514,7 +517,7 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual")
 	TArray<FName> LevelFinishIds;
 
-	/** Optional localized finish: all three fields are authored together. */
+	/** Optional localized finish: material and slot are required when any endpoint is configured. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression")
 	TSoftObjectPtr<UMaterialInterface> ProgressionMaterial;
 
@@ -524,6 +527,10 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	/** Final offset at N20; N1 is zero and intermediate levels interpolate linearly. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "-0.5", ClampMax = "0.5"))
 	float BladeRoughnessDeltaN20 = 0.f;
+
+	/** Engraving brightness multiplier at N20; N1 is 1.0. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "1.0", ClampMax = "2.0"))
+	float EngravingHighlightN20 = 1.f;
 
 	bool HasLocalizedProgression() const;
 	bool IsLocalizedProgressionValid() const;

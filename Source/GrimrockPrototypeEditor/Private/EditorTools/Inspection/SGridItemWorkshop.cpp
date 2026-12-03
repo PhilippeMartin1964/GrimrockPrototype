@@ -546,9 +546,9 @@ FText SGridItemWorkshop::BuildDetails(const FGridItemInspectionView& View, const
 			Item.WeaponFinish.NormalScale, *Item.WeaponFinish.Tint.ToString());
 		if (!Item.WeaponFinish.ProgressionMaterial.IsNull())
 		{
-			Details += FString::Printf(TEXT("Progression localisée : %s / %s\nRugosité lame : %+.3f\n"),
+			Details += FString::Printf(TEXT("Progression localisée : %s / %s\nRugosité lame : %+.3f\nGravures × %.3f\n"),
 				*Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath().ToString(),
-				*Item.WeaponFinish.ProgressionMaterialSlot.ToString(), Item.WeaponFinish.BladeRoughnessDelta);
+				*Item.WeaponFinish.ProgressionMaterialSlot.ToString(), Item.WeaponFinish.BladeRoughnessDelta, Item.WeaponFinish.EngravingHighlight);
 		}
 		else
 		{
@@ -638,7 +638,7 @@ FText SGridItemWorkshop::BuildDetails(const FGridItemInspectionView& View, const
 					}
 				}
 			}
-			for (const FName Parameter : { FName(TEXT("RoughnessMultiplier")), FName(TEXT("RoughnessOverride")), FName(TEXT("NormalStrength")), FName(TEXT("Blade_RoughnessDelta")) })
+			for (const FName Parameter : { FName(TEXT("RoughnessMultiplier")), FName(TEXT("RoughnessOverride")), FName(TEXT("NormalStrength")), FName(TEXT("Blade_RoughnessDelta")), FName(TEXT("EngravingHighlight")) })
 			{
 				float Value = 0.0f;
 				if (Material->GetScalarParameterValue(FMaterialParameterInfo(Parameter), Value))

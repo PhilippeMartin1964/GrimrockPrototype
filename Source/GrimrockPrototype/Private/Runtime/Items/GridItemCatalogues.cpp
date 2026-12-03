@@ -265,7 +265,7 @@ const FGridWeaponFinish* UGridWeaponVisualCatalogueAsset::ResolveFinish(const FG
 
 bool FGridWeaponVisual::HasLocalizedProgression() const
 {
-	return !ProgressionMaterial.IsNull() || !ProgressionMaterialSlot.IsNone() || BladeRoughnessDeltaN20 != 0.f;
+	return !ProgressionMaterial.IsNull() || !ProgressionMaterialSlot.IsNone() || BladeRoughnessDeltaN20 != 0.f || EngravingHighlightN20 != 1.f;
 }
 
 bool FGridWeaponVisual::IsLocalizedProgressionValid() const
@@ -275,7 +275,8 @@ bool FGridWeaponVisual::IsLocalizedProgressionValid() const
 		return true;
 	}
 	return !WorldMesh.IsNull() && !ProgressionMaterial.IsNull() && !ProgressionMaterialSlot.IsNone() &&
-		FMath::IsFinite(BladeRoughnessDeltaN20) && BladeRoughnessDeltaN20 >= -0.5f && BladeRoughnessDeltaN20 <= 0.5f;
+		FMath::IsFinite(BladeRoughnessDeltaN20) && BladeRoughnessDeltaN20 >= -0.5f && BladeRoughnessDeltaN20 <= 0.5f &&
+		FMath::IsFinite(EngravingHighlightN20) && EngravingHighlightN20 >= 1.f && EngravingHighlightN20 <= 2.f;
 }
 
 FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const FGridWeaponVisual& Visual, int32 ItemLevel) const
@@ -293,7 +294,9 @@ FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const 
 		Result.Tint = FLinearColor::White;
 		Result.ProgressionMaterial = Visual.ProgressionMaterial;
 		Result.ProgressionMaterialSlot = Visual.ProgressionMaterialSlot;
-		Result.BladeRoughnessDelta = Visual.BladeRoughnessDeltaN20 * (static_cast<float>(ItemLevel - 1) / 19.f);
+		const float Alpha = static_cast<float>(ItemLevel - 1) / 19.f;
+		Result.BladeRoughnessDelta = Visual.BladeRoughnessDeltaN20 * Alpha;
+		Result.EngravingHighlight = FMath::Lerp(1.f, Visual.EngravingHighlightN20, Alpha);
 	}
 	return Result;
 }

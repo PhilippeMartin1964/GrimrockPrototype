@@ -300,6 +300,14 @@ bool FGridItemInspectionPresentationTest::RunTest(const FString&)
 		FirstMID->SetScalarParameterValue(Delta, .5f);
 		TestEqual(TEXT("Editing preview leaves runtime unchanged"), RuntimeMID->K2_GetScalarParameterValue(Delta), RuntimeDelta);
 		TestEqual(TEXT("Editing preview leaves A/B neighbor unchanged"), SecondMID->K2_GetScalarParameterValue(Delta), SecondDelta);
+		const FName Engraving(TEXT("EngravingHighlight"));
+		const float RuntimeHighlight = RuntimeMID->K2_GetScalarParameterValue(Engraving);
+		const float SecondHighlight = SecondMID->K2_GetScalarParameterValue(Engraving);
+		TestEqual(TEXT("Preview engraving matches runtime"), FirstMID->K2_GetScalarParameterValue(Engraving), RuntimeHighlight);
+		TestEqual(TEXT("N5 preview uses resolved engraving"), SecondHighlight, View.Item.WeaponFinish.EngravingHighlight);
+		FirstMID->SetScalarParameterValue(Engraving, 2.f);
+		TestEqual(TEXT("Editing preview engraving leaves runtime unchanged"), RuntimeMID->K2_GetScalarParameterValue(Engraving), RuntimeHighlight);
+		TestEqual(TEXT("Editing preview engraving leaves neighbor unchanged"), SecondMID->K2_GetScalarParameterValue(Engraving), SecondHighlight);
 	}
 	else
 	{
