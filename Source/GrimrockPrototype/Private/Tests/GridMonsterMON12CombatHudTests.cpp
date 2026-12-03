@@ -1560,7 +1560,7 @@ bool FGridMonsterMON129ActionRolloverTest::RunTest(const FString& Parameters)
 	AssignedWidget->InitializeAction(nullptr, AssignedView);
 	const FString AssignedToolTip = AssignedWidget->Button_Action->GetToolTipText().ToString();
 	TestTrue(TEXT("The assigned rollover contains the action name"), AssignedToolTip.Contains(TEXT("Shuriken")));
-	TestTrue(TEXT("The assigned rollover contains the complete cost"), AssignedToolTip.Contains(TEXT("Coût : 2 PA — quantité : 4")));
+	TestTrue(TEXT("The assigned rollover contains the complete cost"), AssignedToolTip.Contains(TEXT("Coût : 2 PA - quantité : 4")));
 	TestTrue(TEXT("The assigned rollover contains the description"), AssignedToolTip.Contains(TEXT("Lance un shuriken sur la cible.")));
 	TestTrue(TEXT("The assigned rollover explains removal"), AssignedToolTip.Contains(TEXT("Clic droit : retirer le raccourci.")));
 
