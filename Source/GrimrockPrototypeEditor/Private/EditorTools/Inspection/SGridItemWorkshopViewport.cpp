@@ -6,6 +6,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EditorViewportClient.h"
+#include "SceneManagement.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "NiagaraComponent.h"
@@ -210,6 +211,42 @@ public:
 		FEditorViewportClient::Draw(InViewport, Canvas);
 	}
 
+	void SetContactMarker(const FTransform& Pose, double Size)
+	{
+		ContactMarker = Pose;
+		MarkerSize = Size;
+		Invalidate();
+	}
+
+	void ClearContactMarker()
+	{
+		ContactMarker.Reset();
+		Invalidate();
+	}
+
+	virtual void Draw(const FSceneView* View, FPrimitiveDrawInterface* PDI) override
+	{
+		FEditorViewportClient::Draw(View, PDI);
+		if (!ContactMarker.IsSet() || !PDI) return;
+		const FTransform& Pose = ContactMarker.GetValue();
+		const FVector Point = Pose.GetLocation();
+		const FVector Y = Pose.GetRotation().RotateVector(FVector::RightVector) * MarkerSize;
+		const FVector Z = Pose.GetRotation().RotateVector(FVector::UpVector) * MarkerSize;
+		const FVector Normal = Pose.GetRotation().GetForwardVector() * MarkerSize;
+		const FLinearColor Outline(.25f, .85f, .95f);
+		const FLinearColor NormalColor(1.f, .65f, .2f);
+		// Wire target, centre cross and normal. No mesh asset or hit geometry.
+		PDI->DrawLine(Point - Y - Z, Point + Y - Z, Outline, SDPG_Foreground);
+		PDI->DrawLine(Point + Y - Z, Point + Y + Z, Outline, SDPG_Foreground);
+		PDI->DrawLine(Point + Y + Z, Point - Y + Z, Outline, SDPG_Foreground);
+		PDI->DrawLine(Point - Y + Z, Point - Y - Z, Outline, SDPG_Foreground);
+		PDI->DrawLine(Point - Y * .25, Point + Y * .25, Outline, SDPG_Foreground);
+		PDI->DrawLine(Point - Z * .25, Point + Z * .25, Outline, SDPG_Foreground);
+		PDI->DrawLine(Point, Point + Normal, NormalColor, SDPG_Foreground);
+		PDI->DrawLine(Point + Normal, Point + Normal * .7 + Y * .15, NormalColor, SDPG_Foreground);
+		PDI->DrawLine(Point + Normal, Point + Normal * .7 - Y * .15, NormalColor, SDPG_Foreground);
+	}
+
 	virtual void Tick(float DeltaSeconds) override
 	{
 		FEditorViewportClient::Tick(DeltaSeconds);
@@ -221,6 +258,10 @@ public:
 			}
 		}
 	}
+
+private:
+	TOptional<FTransform> ContactMarker;
+	double MarkerSize = 10.;
 };
 
 void SGridItemWorkshopViewport::Construct(const FArguments&)
@@ -341,7 +382,22 @@ bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 
 	return false;
 }
 
-bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan, bool& bTrailStarted)
+FTransform SGridItemWorkshopViewport::PrepareStrikeContact(const FGridWorkshopContactSettings& Settings)
+{
+	const AGridItemPreviewActor* Actor = Preview.Get();
+	if (!Actor || !WorkshopClient.IsValid()) return FTransform::Identity;
+	const FBoxSphereBounds Bounds = Actor->GetPresentationBounds();
+	// Zero settings keep the previous neutral centre and world orientation.
+	const FTransform Pose = Settings.Pose(Bounds.Origin, FVector::ForwardVector);
+	if (Settings.bShowTarget)
+	{
+		WorkshopClient->SetContactMarker(Pose, FMath::Clamp(Bounds.SphereRadius * .15, 5., 25.));
+	}
+	return Pose;
+}
+
+bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan,
+	const FGridWorkshopContactSettings& Settings, bool& bTrailStarted)
 {
 	StopProjectileFlight();
 	bTrailStarted = false;
@@ -360,8 +416,7 @@ bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProject
 	const FVector Right = FRotator(0., Camera.Yaw, 0.).RotateVector(FVector::RightVector);
 	const double Radius = FMath::Max(10., Bounds.SphereRadius);
 	const FVector Centre = Bounds.Origin - Camera.Vector() * (Radius * .35) + FVector::UpVector * (Radius * .25);
-	FlightPath.Start = Centre - Right * (Radius * .65);
-	FlightPath.End = Centre + Right * (Radius * .65);
+	if (!FlightPath.Configure(Centre, Right, Radius * 1.3, Settings)) return false;
 	const FTransform Launch = FlightPath.Cue(false);
 	FActorSpawnParameters Params;
 	Params.ObjectFlags = RF_Transient;
@@ -374,6 +429,10 @@ bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProject
 		return false;
 	}
 
+	if (Plan.bCollision && Settings.bShowTarget)
+	{
+		WorkshopClient->SetContactMarker(FlightPath.Cue(true, true), FMath::Clamp(Radius * .15, 5., 25.));
+	}
 	const FGridVFXVariants& VFX = Plan.FlightVFX;
 	USceneComponent* Root = Actor->GetRootComponent();
 	if (Root && VFX.IsValid() && VFX.Systems.IsValidIndex(0) &&
@@ -417,6 +476,7 @@ void SGridItemWorkshopViewport::StopProjectileFlight()
 void SGridItemWorkshopViewport::StopEventVFX()
 {
 	StopProjectileFlight();
+	if (WorkshopClient.IsValid()) WorkshopClient->ClearContactMarker();
 	auto Components = MoveTemp(EventVFX);
 	EventVFX.Reset();
 	for (auto& Component : Components)

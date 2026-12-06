@@ -219,6 +219,22 @@ bool FGridEditorItemWorkshopDefenseProjectileTest::RunTest(const FString&)
 	TestTrue(TEXT("End position shared by collision and stop"), Path.Cue(true, true).GetLocation().Equals(Path.At(1.f)));
 	TestTrue(TEXT("Collision normal faces incoming projectile"), Path.Cue(true, true).GetRotation().GetForwardVector().Equals(-FVector::RightVector));
 	TestTrue(TEXT("Release direction follows flight"), Path.Cue(false).GetRotation().GetForwardVector().Equals(FVector::RightVector));
+	FGridWorkshopContactSettings ContactSettings;
+	TestTrue(TEXT("Automatic path remains bounded"), Path.Configure(FVector::ZeroVector, FVector::ForwardVector, 100., ContactSettings));
+	TestTrue(TEXT("Default segment length"), FMath::IsNearlyEqual(FVector::Distance(Path.Start, Path.End), 100.));
+	ContactSettings.FlightDistanceCm = 200.f;
+	ContactSettings.OffsetZ = 30.f;
+	ContactSettings.NormalYaw = 90.f;
+	TestTrue(TEXT("Explicit distance and offset"), Path.Configure(FVector::ZeroVector, FVector::ForwardVector, 100., ContactSettings));
+	TestTrue(TEXT("Custom endpoint"), Path.End.Equals(FVector(100, 0, 30)));
+	TestTrue(TEXT("Contact and stop retain same endpoint"), Path.Cue(true, true).GetLocation().Equals(Path.Cue(true).GetLocation()));
+	TestTrue(TEXT("Custom normal is perpendicular to flight"), FMath::IsNearlyZero(
+		FVector::DotProduct(Path.Cue(true, true).GetRotation().GetForwardVector(), Path.Cue(true).GetRotation().GetForwardVector())));
+	TestTrue(TEXT("Strike contact uses same configured offset"),
+		ContactSettings.Pose(FVector(10, 20, 30), FVector::ForwardVector).GetLocation().Equals(FVector(10, 20, 60)));
+	ContactSettings.OffsetX = -200.f;
+	ContactSettings.OffsetZ = 0.f;
+	TestFalse(TEXT("Degenerate flight refused"), Path.Configure(FVector::ZeroVector, FVector::ForwardVector, 100., ContactSettings));
 	TestTrue(TEXT("Native three stages"), !Plan.Cues.ReleaseVFX.Systems.IsEmpty() &&
 		!Plan.Cues.CollisionVFX.Systems.IsEmpty() && !Plan.Cues.StopVFX.Systems.IsEmpty());
 	FGridWorkshopProjectileClock Clock;

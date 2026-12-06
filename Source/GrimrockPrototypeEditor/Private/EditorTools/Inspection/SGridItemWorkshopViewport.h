@@ -37,7 +37,9 @@ public:
 	bool HasOrbitTarget() const { return Orbit.bReady; }
 	UStaticMeshComponent* GetMesh() const;
 	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true, const FTransform* CuePose = nullptr);
-	bool StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan, bool& bTrailStarted);
+	FTransform PrepareStrikeContact(const FGridWorkshopContactSettings& Settings);
+	bool StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan, const FGridWorkshopContactSettings& Settings, bool& bTrailStarted);
+	double GetProjectileDistanceCm() const { return FVector::Distance(FlightPath.Start, FlightPath.End); }
 	void UpdateProjectileFlight(const FGridWorkshopProjectilePlan& Plan, float Elapsed, float Step);
 	void StopProjectileFlight();
 	FTransform ProjectileCuePose(bool bEnd, bool bContactNormal = false) const { return FlightPath.Cue(bEnd, bContactNormal); }

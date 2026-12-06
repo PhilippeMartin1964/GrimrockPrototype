@@ -455,6 +455,71 @@ void SGridItemWorkshop::QueueComparisonLevel(int32 Level)
 }
 
 
+TSharedRef<SWidget> SGridItemWorkshop::MakeContactControls()
+{
+	const auto Field = [this](const FText& Label, float FGridWorkshopContactSettings::*Member, float Min, float Max) -> TSharedRef<SWidget>
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(STextBlock).Text(Label)
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SSpinBox<float>).MinValue(Min).MaxValue(Max)
+				.Value_Lambda([this, Member]() { return ContactSettings.*Member; })
+				.OnValueChanged_Lambda([this, Member](float V) { StopMedia(); ContactSettings.*Member = V; })
+			];
+	};
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ContactSettings", "Cible neutre — point (axes monde, cm), normale relative (°)"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Field(LOCTEXT("ContactX", "Décalage X"), &FGridWorkshopContactSettings::OffsetX, -2000.f, 2000.f)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Field(LOCTEXT("ContactY", "Décalage Y"), &FGridWorkshopContactSettings::OffsetY, -2000.f, 2000.f)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Field(LOCTEXT("ContactZ", "Décalage Z"), &FGridWorkshopContactSettings::OffsetZ, -2000.f, 2000.f)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Field(LOCTEXT("ContactYaw", "Normale lacet"), &FGridWorkshopContactSettings::NormalYaw, -180.f, 180.f)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Field(LOCTEXT("ContactPitch", "Normale tangage"), &FGridWorkshopContactSettings::NormalPitch, -90.f, 90.f)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Field(LOCTEXT("FlightDistance", "Vol cm (0 = auto)"), &FGridWorkshopContactSettings::FlightDistanceCm, 0.f, 2000.f)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SCheckBox)
+			.IsChecked_Lambda([this]() { return ContactSettings.bShowTarget ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+			.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); ContactSettings.bShowTarget = State == ECheckBoxState::Checked; })
+			[
+				SNew(STextBlock).Text(LOCTEXT("ShowContactTarget", "Afficher la cible et sa normale"))
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("ResetContact", "Réinitialiser la cible"))
+			.OnClicked_Lambda([this]() { StopMedia(); ContactSettings = FGridWorkshopContactSettings(); return FReply::Handled(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ContactHint", "Surface : audio de frappe uniquement ; collision projectile générique. Dézoomer pour les grandes distances."))
+		];
+}
+
 TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 {
 	return SNew(SVerticalBox)
@@ -558,6 +623,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 					PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
 			})
 			.OnClicked(this, &SGridItemWorkshop::PlayVFX)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+		[
+			MakeContactControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
 		[
@@ -903,6 +972,7 @@ FReply SGridItemWorkshop::PlayStrike()
 	PreloadAudio(StrikePlan.ImpactAudio(), StrikeImpactVariant - 1);
 	if (!StrikePlan.AttackVFX.Systems.IsEmpty()) Preload(StrikePlan.AttackVFX.Systems[0]);
 	if (!StrikePlan.ImpactVFX.Systems.IsEmpty()) Preload(StrikePlan.ImpactVFX.Systems[0]);
+	StrikeContactPose = PreviewViewport->PrepareStrikeContact(ContactSettings);
 	StrikeClock.Start();
 	EmitStrikeMedia(false);
 	AdvanceStrike(0.f);
@@ -928,7 +998,7 @@ void SGridItemWorkshop::EmitStrikeMedia(bool bImpact)
 	}
 	if (!VFX.Systems.IsEmpty())
 	{
-		if (!PreviewViewport->PlayEventVFX(VFX, 0, !bImpact, false))
+		if (!PreviewViewport->PlayEventVFX(VFX, 0, !bImpact, false, bImpact ? &StrikeContactPose : nullptr))
 		{
 			StrikeWarnings += bImpact ? TEXT("\nVFX impact indisponible") : TEXT("\nVFX attaque indisponible");
 		}
@@ -1033,10 +1103,10 @@ FReply SGridItemWorkshop::PlayProjectile()
 	PreloadCue(FGridAudioVariants(), Cues.StopVFX, 0, 0);
 	PreloadCue(FGridAudioVariants(), ProjectilePlan.FlightVFX, 0, 0);
 	bool bTrailStarted = false;
-	if (!PreviewViewport->StartProjectileFlight(ProjectilePlan, bTrailStarted))
+	if (!PreviewViewport->StartProjectileFlight(ProjectilePlan, ContactSettings, bTrailStarted))
 	{
 		StopMedia();
-		MediaStatus = LOCTEXT("ProjectileMeshUnavailable", "Mesh de vol indisponible ; les médias isolés restent accessibles.");
+		MediaStatus = LOCTEXT("ProjectileMeshUnavailable", "Mesh de vol indisponible ou distance de contact invalide ; les médias isolés restent accessibles.");
 		return FReply::Handled();
 	}
 	if (!bTrailStarted)
@@ -1047,8 +1117,9 @@ FReply SGridItemWorkshop::PlayProjectile()
 	ProjectileClock.Start();
 	const FTransform Launch = PreviewViewport->ProjectileCuePose(false);
 	EmitCue(Cues.ReleaseAudio, Cues.ReleaseVFX, 0, 0, MediaAudio, TEXT("Release"), &Launch);
-	MediaStatus = FText::FromString(FString::Printf(TEXT("Vol visuel — %s N%d, durée simulée %.2f s%s"),
-		*ProjectilePlan.ProjectileItemId.ToString(), ProjectilePlan.ProjectileItemLevel, ProjectilePlan.ContactSeconds, *StrikeWarnings));
+	const double Distance = PreviewViewport->GetProjectileDistanceCm();
+	MediaStatus = FText::FromString(FString::Printf(TEXT("Vol visuel — %s N%d | %.1f cm (%.2f case standard de 200 cm) | %.2f s%s"),
+		*ProjectilePlan.ProjectileItemId.ToString(), ProjectilePlan.ProjectileItemLevel, Distance, Distance / 200., ProjectilePlan.ContactSeconds, *StrikeWarnings));
 	return FReply::Handled();
 }
 
@@ -1081,8 +1152,11 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 	{
 		StrikeWarnings += TEXT("\nStop : VFX non configuré");
 	}
-	MediaStatus = FText::FromString(FString(ProjectilePlan.bCollision ? TEXT("Collision puis arrêt") : TEXT("Arrêt sans collision")) +
-		TEXT(" — vol visuel terminé") + StrikeWarnings);
+	const double Distance = PreviewViewport->GetProjectileDistanceCm();
+	MediaStatus = FText::FromString(FString::Printf(TEXT("%s — %.1f cm (%.2f case standard) | Point : %s | Normale : %s%s"),
+		ProjectilePlan.bCollision ? TEXT("Collision générique puis arrêt") : TEXT("Arrêt sans collision"),
+		Distance, Distance / 200., *End.GetLocation().ToCompactString(),
+		ProjectilePlan.bCollision ? *Contact.GetRotation().GetForwardVector().ToCompactString() : TEXT("non applicable"), *StrikeWarnings));
 }
 
 void SGridItemWorkshop::OnBeginPIE(bool)

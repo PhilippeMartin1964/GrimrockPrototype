@@ -102,17 +102,52 @@ struct FGridWorkshopProjectilePlan
 	bool bCollision = true;
 };
 
+/** Session-only target settings; offsets are in preview-world centimetres. */
+struct FGridWorkshopContactSettings
+{
+	float FlightDistanceCm = 0.f; // Zero keeps the automatic framing-relative distance.
+	float OffsetX = 0.f;
+	float OffsetY = 0.f;
+	float OffsetZ = 0.f;
+	float NormalYaw = 0.f;
+	float NormalPitch = 0.f;
+	bool bShowTarget = true;
+
+	FVector Offset() const { return FVector(OffsetX, OffsetY, OffsetZ); }
+	FRotator NormalOffset() const { return FRotator(NormalPitch, NormalYaw, 0.); }
+	FTransform Pose(const FVector& BasePoint, const FVector& BaseNormal) const
+	{
+		return FTransform(BaseNormal.Rotation().Quaternion() * NormalOffset().Quaternion(), BasePoint + Offset());
+	}
+};
+
 /** Preview-only segment; the same endpoints drive the mesh and event cues. */
 struct FGridWorkshopFlightPath
 {
 	FVector Start = FVector::ZeroVector;
 	FVector End = FVector::ForwardVector;
+	FRotator ContactNormalOffset = FRotator::ZeroRotator;
+
+	bool Configure(const FVector& Centre, const FVector& Direction, double AutomaticDistance,
+		const FGridWorkshopContactSettings& Settings)
+	{
+		const double Distance = Settings.FlightDistanceCm > 0.f ? Settings.FlightDistanceCm : AutomaticDistance;
+		const FVector Half = Direction.GetSafeNormal() * (Distance * .5);
+		Start = Centre - Half;
+		End = Centre + Half + Settings.Offset();
+		ContactNormalOffset = Settings.NormalOffset();
+		return !Start.ContainsNaN() && !End.ContainsNaN() && !ContactNormalOffset.ContainsNaN() &&
+			FVector::DistSquared(Start, End) > .01;
+	}
 
 	FVector At(float Alpha) const { return FMath::Lerp(Start, End, FMath::Clamp(Alpha, 0.f, 1.f)); }
 	FTransform Cue(bool bEnd, bool bContactNormal = false) const
 	{
 		const FVector Direction = (End - Start).GetSafeNormal(SMALL_NUMBER, FVector::ForwardVector);
-		return FTransform((bContactNormal ? -Direction : Direction).Rotation(), bEnd ? End : Start);
+		const FQuat Rotation = bContactNormal
+			? (-Direction).Rotation().Quaternion() * ContactNormalOffset.Quaternion()
+			: Direction.Rotation().Quaternion();
+		return FTransform(Rotation, bEnd ? End : Start);
 	}
 };
 

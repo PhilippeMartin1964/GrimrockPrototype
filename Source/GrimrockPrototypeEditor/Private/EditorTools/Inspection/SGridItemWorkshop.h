@@ -39,6 +39,7 @@ private:
 	void RefreshSelection(bool bRecenter);
 	void UpdateAssets();
 	TSharedRef<SWidget> MakeMediaControls();
+	TSharedRef<SWidget> MakeContactControls();
 	void RefreshMedia();
 	void SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channel);
 	void StopMedia();
@@ -85,6 +86,8 @@ private:
 	FGridWorkshopStrikeClock StrikeClock;
 	FGridWorkshopProjectilePlan ProjectilePlan;
 	FGridWorkshopProjectileClock ProjectileClock;
+	FGridWorkshopContactSettings ContactSettings;
+	FTransform StrikeContactPose = FTransform::Identity;
 	float ProjectileContactSeconds = .5f;
 	bool bProjectileCollision = true;
 	TArray<TStrongObjectPtr<UObject>> StrikeAssets;
