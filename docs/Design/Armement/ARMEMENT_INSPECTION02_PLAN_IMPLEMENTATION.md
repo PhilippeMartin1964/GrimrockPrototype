@@ -1,6 +1,6 @@
 # ARMEMENT-INSPECTION02 — Plan d’implémentation détaillé
 
-> **06.12.2026 — décision ARMEMENT-LEVEL05 :** la progression N1–N20 documentée ci-dessous reste celle du runtime courant, mais la cible approuvée devient N1–N5, rareté indépendante. La suite artistique 02.3B.7 et le laboratoire 02.4A/B sont suspendus jusqu'au nouveau socle. Voir [contrat et plan LEVEL05](ARMEMENT_LEVEL05_SPECIFICATION.md). Les preuves historiques ne sont pas réécrites.
+> **06.12.2026 — LEVEL05.4 livré :** le runtime utilise N1–N5, rareté indépendante, SaveGame v28 sans migration. Les quatre validations Windows de `e21a5b49` sont positives. La reprise artistique 02.3B.7 porte sur la dorure d'ARM014, puis recette des cinq grades et laboratoire 02.4A/B. Voir [contrat courant LEVEL05](ARMEMENT_LEVEL05_SPECIFICATION.md#17-bascule-level054). Les descriptions N1–N20 et preuves datées ci-dessous sont historiques.
 
 **Version 1.0 — plan approuvé pour lancement, 26.11.2026**
 GrimrockPrototype · UE 5.5.4 · Visual Studio 2026 · master uniquement
@@ -187,3 +187,7 @@ Le [bilan CLEAN01.7](ARMEMENT_INSPECTION02_5_WBP_AUTHORING.md#clean017--clôture
 ### EXAMINATION-UI01 — clôture et retour au pilote (01.12.2026)
 
 Le [guide Examiner](ARMEMENT_INSPECTION02_5_WBP_AUTHORING.md#examination-ui015--clôture-01122026) enregistre la recette finale propriétaire 13/13 et les quatre statuts success sur `d182cc6661f87914999bac8f9ceb2a0be87fc1be`. La consolidation de présentation, le studio natif dans L_Dungeon et les widgets indépendants sont acceptés ; les limites de contenu restent identifiées. Le propriétaire ordonne la reprise de 02.3B. Le premier essai de rugosité global avait été refusé pour lisibilité insuffisante, puis les essais de couleur retirés (CLEAN01.6). Ne pas réintroduire ces commandes rejetées ni considérer les coefficients historiques comme approuvés. La reprise commence par une preuve ciblée du matériau réel et des possibilités de différenciation de la lame et de la poignée, selon la fiche ARM014. Aucun nouveau catalogue, aucune modification des autres armes ni des données mécaniques.
+
+### Reprise 02.3B.7 après LEVEL05.4 (06.12.2026)
+
+Raccorder le troisième canal gold à l'autorité visuelle existante, avec le coefficient commun N1–N5 ; voir [fiche ARM014](ARM014_Epee_Droite.md). Le matériau est déjà publié. Après validation du code, authorer le seul endpoint natif N5=1, puis réaliser une seule recette combinée des cinq grades. Ne pas rouvrir la migration des sauvegardes ou le socle d'inspection. Les contrôles GPU/PIE automatiques ne remplacent pas la recette artistique du propriétaire.

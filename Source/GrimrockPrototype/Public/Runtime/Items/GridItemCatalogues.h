@@ -435,12 +435,16 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponFinish
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
 	float EngravingHighlight = 1.f;
 
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
+	float EngravingGoldAmount = 0.f;
+
 	bool operator==(const FGridWeaponFinish& Other) const
 	{
 		return FinishId == Other.FinishId && RoughnessScale == Other.RoughnessScale &&
 			NormalScale == Other.NormalScale && Tint == Other.Tint &&
 			ProgressionMaterial == Other.ProgressionMaterial && ProgressionMaterialSlot == Other.ProgressionMaterialSlot &&
-			BladeRoughnessDelta == Other.BladeRoughnessDelta && EngravingHighlight == Other.EngravingHighlight;
+			BladeRoughnessDelta == Other.BladeRoughnessDelta && EngravingHighlight == Other.EngravingHighlight &&
+			EngravingGoldAmount == Other.EngravingGoldAmount;
 	}
 };
 
@@ -532,6 +536,10 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	/** Engraving brightness multiplier at N5; N1 is 1.0. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "1.0", ClampMax = "2.0"))
 	float EngravingHighlightN5 = 1.f;
+
+	/** Masked engraving gold amount at N5; N1 is zero. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float EngravingGoldAmountN5 = 0.f;
 
 	bool HasLocalizedProgression() const;
 	bool IsLocalizedProgressionValid() const;

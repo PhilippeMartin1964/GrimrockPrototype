@@ -308,6 +308,14 @@ bool FGridItemInspectionPresentationTest::RunTest(const FString&)
 		FirstMID->SetScalarParameterValue(Engraving, 2.f);
 		TestEqual(TEXT("Editing preview engraving leaves runtime unchanged"), RuntimeMID->K2_GetScalarParameterValue(Engraving), RuntimeHighlight);
 		TestEqual(TEXT("Editing preview engraving leaves neighbor unchanged"), SecondMID->K2_GetScalarParameterValue(Engraving), SecondHighlight);
+		const FName Gold(TEXT("EngravingGoldAmount"));
+		const float RuntimeGold = RuntimeMID->K2_GetScalarParameterValue(Gold);
+		const float SecondGold = SecondMID->K2_GetScalarParameterValue(Gold);
+		TestEqual(TEXT("Preview gold matches runtime"), FirstMID->K2_GetScalarParameterValue(Gold), RuntimeGold);
+		TestEqual(TEXT("N5 preview uses resolved gold"), SecondGold, View.Item.WeaponFinish.EngravingGoldAmount);
+		FirstMID->SetScalarParameterValue(Gold, RuntimeGold == 0.f ? 1.f : 0.f);
+		TestEqual(TEXT("Editing preview gold leaves runtime unchanged"), RuntimeMID->K2_GetScalarParameterValue(Gold), RuntimeGold);
+		TestEqual(TEXT("Editing preview gold leaves neighbor unchanged"), SecondMID->K2_GetScalarParameterValue(Gold), SecondGold);
 	}
 	else
 	{

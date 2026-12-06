@@ -158,6 +158,10 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	float DefaultHighlight = 0.f;
 	TestTrue(TEXT("Native engraving parameter exists"), Material->GetScalarParameterValue(FMaterialParameterInfo(Engraving), DefaultHighlight));
 	TestEqual(TEXT("Native engraving default is neutral"), DefaultHighlight, 1.f);
+	const FName Gold(TEXT("EngravingGoldAmount"));
+	float DefaultGold = -1.f;
+	TestTrue(TEXT("Native gold parameter exists"), Material->GetScalarParameterValue(FMaterialParameterInfo(Gold), DefaultGold));
+	TestEqual(TEXT("Native gold default is neutral"), DefaultGold, 0.f);
 	float DefaultDelta = 0.f;
 	TestTrue(TEXT("Native material exposes the authored parameter"), Material->GetScalarParameterValue(FMaterialParameterInfo(Delta), DefaultDelta));
 
@@ -177,6 +181,7 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	Profile.ProgressionMaterialSlot = TEXT("Material_001");
 	Profile.BladeRoughnessDeltaN5 = -.3f;
 	Profile.EngravingHighlightN5 = 1.75f;
+	Profile.EngravingGoldAmountN5 = 1.f;
 	TestTrue(TEXT("Complete configuration is valid"), Profile.IsLocalizedProgressionValid());
 	FGridWeaponVisual Invalid = Profile;
 	Invalid.ProgressionMaterialSlot = NAME_None;
@@ -197,15 +202,26 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	Invalid = FGridWeaponVisual();
 	Invalid.EngravingHighlightN5 = 1.75f;
 	TestFalse(TEXT("Engraving without material is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid = Profile;
+	Invalid.EngravingGoldAmountN5 = -.01f;
+	TestFalse(TEXT("Gold below range is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid.EngravingGoldAmountN5 = 1.01f;
+	TestFalse(TEXT("Gold above range is invalid"), Invalid.IsLocalizedProgressionValid());
+	Invalid = FGridWeaponVisual();
+	Invalid.EngravingGoldAmountN5 = 1.f;
+	TestFalse(TEXT("Gold without material is invalid"), Invalid.IsLocalizedProgressionValid());
 	FGridWeaponVisual Neutral = Profile;
 	Neutral.BladeRoughnessDeltaN5 = 0.f;
 	Neutral.EngravingHighlightN5 = 1.f;
+	Neutral.EngravingGoldAmountN5 = 0.f;
 	TestTrue(TEXT("Zero endpoint is valid"), Neutral.IsLocalizedProgressionValid());
 	TestEqual(TEXT("Zero endpoint stays neutral at N5"), Catalogue->ResolveEffectiveFinish(Neutral, 5).BladeRoughnessDelta, 0.f);
 	TestEqual(TEXT("N1 exact neutral endpoint"), Catalogue->ResolveEffectiveFinish(Profile, 1).BladeRoughnessDelta, 0.f);
 	TestEqual(TEXT("N5 exact authored endpoint"), Catalogue->ResolveEffectiveFinish(Profile, 5).BladeRoughnessDelta, -.3f);
 	TestEqual(TEXT("N1 engraving neutral"), Catalogue->ResolveEffectiveFinish(Profile, 1).EngravingHighlight, 1.f);
 	TestEqual(TEXT("N5 engraving endpoint"), Catalogue->ResolveEffectiveFinish(Profile, 5).EngravingHighlight, 1.75f);
+	TestEqual(TEXT("N1 gold neutral"), Catalogue->ResolveEffectiveFinish(Profile, 1).EngravingGoldAmount, 0.f);
+	TestEqual(TEXT("N5 gold endpoint"), Catalogue->ResolveEffectiveFinish(Profile, 5).EngravingGoldAmount, 1.f);
 	FGridWeaponVisual Positive = Profile;
 	Positive.BladeRoughnessDeltaN5 = .5f;
 	TestTrue(TEXT("Positive boundary is valid"), Positive.IsLocalizedProgressionValid());
@@ -224,6 +240,7 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 		}
 		PreviousDelta = Finish.BladeRoughnessDelta;
 		TestTrue(*FString::Printf(TEXT("N%d linear engraving highlight"), Level), FMath::IsNearlyEqual(Finish.EngravingHighlight, 1.f + .75f * (Level - 1) / 4.f, 2.e-7f));
+		TestEqual(*FString::Printf(TEXT("N%d linear gold amount"), Level), Finish.EngravingGoldAmount, (Level - 1) / 4.f);
 		TestEqual(TEXT("Band identity preserved"), Finish.FinishId, Band.FinishId);
 		TestTrue(TEXT("Global finish is neutral"), Finish.RoughnessScale == 1.f && Finish.NormalScale == 1.f && Finish.Tint == FLinearColor::White);
 		TestTrue(TEXT("Deterministic resolution"), Finish == Catalogue->ResolveEffectiveFinish(Profile, Level));
@@ -254,6 +271,8 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	TestEqual(TEXT("N3 effective delta"), BMID->K2_GetScalarParameterValue(Delta), F3.BladeRoughnessDelta);
 	TestEqual(TEXT("N2 engraving"), AMID->K2_GetScalarParameterValue(Engraving), F2.EngravingHighlight);
 	TestEqual(TEXT("N3 engraving"), BMID->K2_GetScalarParameterValue(Engraving), F3.EngravingHighlight);
+	TestEqual(TEXT("N2 gold"), AMID->K2_GetScalarParameterValue(Gold), .25f);
+	TestEqual(TEXT("N3 gold"), BMID->K2_GetScalarParameterValue(Gold), .5f);
 	FGridItemMeshPresentation::SetMesh(A, Mesh, F3, AMaterials);
 	AMID = Cast<UMaterialInstanceDynamic>(A->GetMaterial(Slot));
 	if (!TestNotNull(TEXT("Same-band update MID"), AMID))
@@ -265,8 +284,11 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	TestEqual(TEXT("Neighbor unchanged"), BMID->K2_GetScalarParameterValue(Delta), F3.BladeRoughnessDelta);
 	AMID->SetScalarParameterValue(Engraving, 2.f);
 	TestEqual(TEXT("Neighbor engraving unchanged"), BMID->K2_GetScalarParameterValue(Engraving), F3.EngravingHighlight);
+	AMID->SetScalarParameterValue(Gold, 1.f);
+	TestEqual(TEXT("Neighbor gold unchanged"), BMID->K2_GetScalarParameterValue(Gold), F3.EngravingGoldAmount);
 	FGridWeaponVisual EngravingOnly = Profile;
 	EngravingOnly.BladeRoughnessDeltaN5 = 0.f;
+	EngravingOnly.EngravingGoldAmountN5 = 0.f;
 	const FGridWeaponFinish E2 = Catalogue->ResolveEffectiveFinish(EngravingOnly, 2);
 	const FGridWeaponFinish E3 = Catalogue->ResolveEffectiveFinish(EngravingOnly, 3);
 	TestTrue(TEXT("Engraving alone changes effective finish within band"), E2.FinishId == E3.FinishId && !(E2 == E3));
@@ -278,8 +300,10 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("Engraving-only leaves roughness neutral"), AMID->K2_GetScalarParameterValue(Delta), 0.f);
 	TestEqual(TEXT("Engraving-only applies highlight"), AMID->K2_GetScalarParameterValue(Engraving), E2.EngravingHighlight);
+	TestEqual(TEXT("Engraving-only clears gold"), AMID->K2_GetScalarParameterValue(Gold), 0.f);
 	FGridWeaponVisual BladeOnly = Profile;
 	BladeOnly.EngravingHighlightN5 = 1.f;
+	BladeOnly.EngravingGoldAmountN5 = 0.f;
 	FGridItemMeshPresentation::SetMesh(A, Mesh, Catalogue->ResolveEffectiveFinish(BladeOnly, 2), AMaterials);
 	AMID = Cast<UMaterialInstanceDynamic>(A->GetMaterial(Slot));
 	if (!TestNotNull(TEXT("Blade-only MID"), AMID))
@@ -288,6 +312,21 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("Blade-only leaves engraving neutral"), AMID->K2_GetScalarParameterValue(Engraving), 1.f);
 	TestEqual(TEXT("Blade-only applies roughness"), AMID->K2_GetScalarParameterValue(Delta), F2.BladeRoughnessDelta);
+	TestEqual(TEXT("Blade-only leaves gold neutral"), AMID->K2_GetScalarParameterValue(Gold), 0.f);
+	FGridWeaponVisual GoldOnly = Neutral;
+	GoldOnly.EngravingGoldAmountN5 = 1.f;
+	const FGridWeaponFinish G2 = Catalogue->ResolveEffectiveFinish(GoldOnly, 2);
+	const FGridWeaponFinish G3 = Catalogue->ResolveEffectiveFinish(GoldOnly, 3);
+	TestTrue(TEXT("Gold alone changes effective finish"), G2.FinishId == G3.FinishId && !(G2 == G3));
+	FGridItemMeshPresentation::SetMesh(A, Mesh, G2, AMaterials);
+	AMID = Cast<UMaterialInstanceDynamic>(A->GetMaterial(Slot));
+	if (!TestNotNull(TEXT("Gold-only MID"), AMID))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Gold-only applies amount"), AMID->K2_GetScalarParameterValue(Gold), .25f);
+	TestEqual(TEXT("Gold-only roughness neutral"), AMID->K2_GetScalarParameterValue(Delta), 0.f);
+	TestEqual(TEXT("Gold-only engraving neutral"), AMID->K2_GetScalarParameterValue(Engraving), 1.f);
 	FGridItemMeshPresentation::SetMesh(A, Mesh, Catalogue->ResolveEffectiveFinish(Profile, 1), AMaterials);
 	TestEqual(TEXT("N1 restores original slot"), A->GetMaterial(Slot), Mesh->GetMaterial(Slot));
 	A->SetMaterial(Slot, Material);
