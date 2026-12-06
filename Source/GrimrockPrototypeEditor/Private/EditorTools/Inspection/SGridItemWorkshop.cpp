@@ -531,6 +531,28 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 				.OnClicked_Lambda([this]() { StopMedia(); return FReply::Handled(); })
 			]
 		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+		[
+			SNew(STextBlock).Text(LOCTEXT("VFXVariant", "Variante Niagara (index)"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SSpinBox<int32>).MinValue(1)
+			.MaxValue_Lambda([this]() { return SelectedMedia ? FMath::Max(1, SelectedMedia->VFX.Systems.Num()) : 1; })
+			.Value_Lambda([this]() { return VFXVariant; })
+			.OnValueChanged_Lambda([this](int32 Value) { StopMedia(); VFXVariant = Value; })
+			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->VFX.Systems.IsEmpty(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+		[
+			SNew(SButton).Text(LOCTEXT("VFXPlay", "Visualiser / rejouer Niagara"))
+			.IsEnabled_Lambda([this]()
+			{
+				return SelectedMedia && SelectedMedia->VFX.Systems.IsValidIndex(VFXVariant - 1) &&
+					PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
+			})
+			.OnClicked(this, &SGridItemWorkshop::PlayVFX)
+		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return MediaStatus; })
@@ -566,11 +588,18 @@ FText SGridItemWorkshop::MediaDetails() const
 		{
 			Details += TEXT("\nAudio : non configuré");
 		}
-		for (const auto& System : Channel.VFX.Systems)
+		TSoftObjectPtr<UNiagaraSystem> System;
+		if (Channel.TrySelectVFX(VFXVariant - 1, System))
 		{
 			Details += TEXT("\n") + System.ToSoftObjectPath().ToString();
+			Details += FString::Printf(TEXT("\nSocket : %s | Offset : %s | Rotation : %s | Scale : %s"),
+				*Channel.VFX.SocketName.ToString(), *Channel.VFX.LocationOffset.ToString(),
+				*Channel.VFX.RotationOffset.ToString(), *Channel.VFX.Scale.ToString());
 		}
-		if (Channel.VFX.Systems.IsEmpty()) Details += TEXT("\nVFX : non configuré");
+		else
+		{
+			Details += TEXT("\nVFX : non configuré");
+		}
 	}
 	for (FName Id : UnresolvedMediaBindings)
 	{
@@ -604,12 +633,17 @@ void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channe
 	StopMedia();
 	SelectedMedia = MoveTemp(Channel);
 	MediaVariant = 1;
+	VFXVariant = 1;
 	MediaVolume = SelectedMedia ? SelectedMedia->Audio.VolumeMultiplier : 1.f;
 	MediaPitch = SelectedMedia ? FMath::Lerp(SelectedMedia->Audio.PitchMin, SelectedMedia->Audio.PitchMax, .5f) : 1.f;
 }
 
 void SGridItemWorkshop::StopMedia()
 {
+	if (PreviewViewport.IsValid())
+	{
+		PreviewViewport->StopEventVFX();
+	}
 	if (MediaAudio.IsValid())
 	{
 		MediaAudio->Stop();
@@ -645,6 +679,20 @@ FReply SGridItemWorkshop::PlayMedia()
 	MediaAudio->SetPitchMultiplier(MediaPitch);
 	MediaAudio->Play();
 	MediaStatus = FText::Format(LOCTEXT("PlayingMedia", "Écoute : {0}"), FText::FromString(Sound->GetName()));
+	return FReply::Handled();
+}
+
+FReply SGridItemWorkshop::PlayVFX()
+{
+	StopMedia();
+	if (!SelectedMedia || !PreviewViewport.IsValid() || PreviewResult != EGridItemPreviewResult::Ready ||
+		!GEditor || GEditor->PlayWorld ||
+		!PreviewViewport->PlayEventVFX(SelectedMedia->VFX, VFXVariant - 1, SelectedMedia->Event == FName(TEXT("Attack"))))
+	{
+		MediaStatus = LOCTEXT("VFXUnavailable", "Effet non disponible (asset, socket, scène ou PIE).");
+		return FReply::Handled();
+	}
+	MediaStatus = LOCTEXT("VFXStarted", "Effet lancé sur la vue A — aperçu isolé.");
 	return FReply::Handled();
 }
 

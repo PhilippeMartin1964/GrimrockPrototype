@@ -12,6 +12,8 @@ class FAdvancedPreviewScene;
 class AGridItemPreviewActor;
 class FGridItemWorkshopViewportClient;
 class UStaticMeshComponent;
+class UNiagaraComponent;
+class UNiagaraSystem;
 
 class SGridItemWorkshopViewport : public SEditorViewport
 {
@@ -33,6 +35,8 @@ public:
 	void MatchFraming(const SGridItemWorkshopViewport& Other);
 	bool HasOrbitTarget() const { return Orbit.bReady; }
 	UStaticMeshComponent* GetMesh() const;
+	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent);
+	void StopEventVFX();
 
 protected:
 	virtual TSharedRef<FEditorViewportClient> MakeEditorViewportClient() override;
@@ -49,6 +53,7 @@ private:
 	TSharedPtr<FAdvancedPreviewScene> Scene;
 	TSharedPtr<FGridItemWorkshopViewportClient> WorkshopClient;
 	TWeakObjectPtr<AGridItemPreviewActor> Preview;
+	TWeakObjectPtr<UNiagaraComponent> EventVFX;
 };
 
 /** Hit-testable overlay exclusively owning pointer navigation. Native

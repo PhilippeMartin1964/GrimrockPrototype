@@ -8,6 +8,9 @@
 #include "EditorViewportClient.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Input/Events.h"
 #include "Input/Reply.h"
 #include "InputCoreTypes.h"
@@ -104,6 +107,29 @@ namespace
 		float StudioSkyIntensity = 0.0f;
 		FLinearColor StudioColor = FLinearColor::White;
 	};
+
+	// The event preview owns only its one-shot component, never persistent
+	// item effects or other preview actors. Completion may auto-destroy it.
+	void StopWorkshopEvent(TWeakObjectPtr<UNiagaraComponent>& Component)
+	{
+		const TWeakObjectPtr<UNiagaraComponent> Previous = Component;
+		Component.Reset();
+		if (UNiagaraComponent* Niagara = Previous.Get())
+		{
+			Niagara->DeactivateImmediate();
+		}
+		if (UNiagaraComponent* Niagara = Previous.Get())
+		{
+			Niagara->DestroyComponent();
+		}
+	}
+
+	// Standalone audition uses the item centre as neutral impact point.
+	// Only an authored attack attachment uses the mesh's socket space.
+	FTransform WorkshopEventTransform(const FGridVFXVariants& VFX, const FVector& ImpactPoint)
+	{
+		return FTransform(VFX.RotationOffset, ImpactPoint + VFX.LocationOffset, VFX.Scale);
+	}
 
 	// Use the existing native-scale dungeon meshes; no packages are authored.
 	UStaticMeshComponent* ShowStageMesh(FAdvancedPreviewScene& Scene, TWeakObjectPtr<UStaticMeshComponent>& Component, const TCHAR* AssetPath, bool bShow)
@@ -205,6 +231,7 @@ void SGridItemWorkshopViewport::Construct(const FArguments&)
 
 SGridItemWorkshopViewport::~SGridItemWorkshopViewport()
 {
+	StopEventVFX();
 	if (AGridItemPreviewActor* Actor = Preview.Get())
 	{
 		Actor->Destroy();
@@ -223,6 +250,7 @@ TSharedRef<FEditorViewportClient> SGridItemWorkshopViewport::MakeEditorViewportC
 
 EGridItemPreviewResult SGridItemWorkshopViewport::Display(const FGridItemInspectionView& View, bool bRecenter, EGridWorkshopContext Context)
 {
+	StopEventVFX();
 	if (!Preview.IsValid())
 	{
 		UWorld* World = Scene.IsValid() ? Scene->GetWorld() : nullptr;
@@ -260,6 +288,51 @@ EGridItemPreviewResult SGridItemWorkshopViewport::Display(const FGridItemInspect
 		}
 	}
 	return Result;
+}
+
+bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent)
+{
+	StopEventVFX();
+	AGridItemPreviewActor* Actor = Preview.Get();
+	UStaticMeshComponent* Mesh = GetMesh();
+	UWorld* World = Scene.IsValid() ? Scene->GetWorld() : nullptr;
+	if (!Actor || !Mesh || !Mesh->GetStaticMesh() || !World ||
+		World->WorldType != EWorldType::EditorPreview || Actor->GetWorld() != World ||
+		!VFX.IsValid() || !VFX.Systems.IsValidIndex(VariantIndex))
+	{
+		return false;
+	}
+	UNiagaraSystem* System = VFX.Systems[VariantIndex].LoadSynchronous();
+	if (!System)
+	{
+		return false;
+	}
+	if (bAttackEvent && VFX.bAttachToHeldItem)
+	{
+		if (!VFX.SocketName.IsNone() && !Mesh->DoesSocketExist(VFX.SocketName))
+		{
+			return false;
+		}
+		EventVFX = UNiagaraFunctionLibrary::SpawnSystemAttached(System, Mesh, VFX.SocketName,
+			VFX.LocationOffset, VFX.RotationOffset, VFX.Scale, EAttachLocation::KeepRelativeOffset,
+			true, ENCPoolMethod::None, true, true);
+	}
+	else
+	{
+		const FTransform Transform = WorkshopEventTransform(VFX, Actor->GetPresentationBounds().Origin);
+		EventVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Actor, System, Transform.GetLocation(),
+			Transform.Rotator(), Transform.GetScale3D(), true, true, ENCPoolMethod::None, true);
+	}
+	if (WorkshopClient.IsValid())
+	{
+		WorkshopClient->Invalidate();
+	}
+	return EventVFX.IsValid();
+}
+
+void SGridItemWorkshopViewport::StopEventVFX()
+{
+	StopWorkshopEvent(EventVFX);
 }
 
 void SGridItemWorkshopViewport::SetLighting(EGridWorkshopLighting Lighting)
@@ -466,6 +539,63 @@ FReply SGridItemWorkshopOrbitInput::OnKeyDown(const FGeometry&, const FKeyEvent&
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridWorkshopEventVFXCleanupTest,
+	"Grimrock.Editor.Items.Inspection.Playback.VFXCleanup",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridWorkshopEventVFXCleanupTest::RunTest(const FString&)
+{
+	FGridWorkshopBlackScene Scene;
+	UWorld* World = Scene.GetWorld();
+	if (!TestNotNull(TEXT("Isolated preview world"), World))
+	{
+		return false;
+	}
+	AGridItemPreviewActor* Actor = World->SpawnActor<AGridItemPreviewActor>();
+	if (!TestNotNull(TEXT("Presentation actor"), Actor))
+	{
+		return false;
+	}
+	// Exercise owned-component teardown, including already-destroyed refs,
+	// without requiring a render device or activating Niagara in NullRHI.
+	const auto MakeComponent = [Actor]()
+	{
+		UNiagaraComponent* Component = NewObject<UNiagaraComponent>(Actor, NAME_None, RF_Transient);
+		Component->SetAutoActivate(false);
+		Component->SetAutoDestroy(false);
+		Component->SetupAttachment(Actor->GetPreviewMesh());
+		Component->RegisterComponent();
+		return Component;
+	};
+	UNiagaraComponent* Component = MakeComponent();
+	UNiagaraComponent* Unrelated = MakeComponent();
+	TWeakObjectPtr<UNiagaraComponent> Owned(Component);
+	const TWeakObjectPtr<UNiagaraComponent> Observed(Component);
+	TestTrue(TEXT("Component belongs only to preview world"), Component->GetWorld() == World);
+	StopWorkshopEvent(Owned);
+	TestFalse(TEXT("Reference detached on stop"), Owned.IsValid());
+	TestFalse(TEXT("Owned component unregistered"), Observed.IsValid() && Observed->IsRegistered());
+	TestTrue(TEXT("Unrelated effect untouched"), Unrelated->IsRegistered());
+	StopWorkshopEvent(Owned);
+	Component = MakeComponent();
+	Owned = Component;
+	Component->DestroyComponent();
+	StopWorkshopEvent(Owned);
+	TestFalse(TEXT("Stale reference cleared"), Owned.IsValid());
+	FGridVFXVariants VFX;
+	VFX.LocationOffset = FVector(10, 20, 30);
+	VFX.RotationOffset = FRotator(0, 45, 0);
+	VFX.Scale = FVector(2, 3, 4);
+	const FVector Centre(100, 200, 300);
+	const FTransform Transform = WorkshopEventTransform(VFX, Centre);
+	TestTrue(TEXT("Authored impact offset"), Transform.GetLocation().Equals(Centre + VFX.LocationOffset));
+	TestTrue(TEXT("Authored impact rotation"), Transform.GetRotation().Equals(VFX.RotationOffset.Quaternion()));
+	TestTrue(TEXT("Authored impact scale"), Transform.GetScale3D().Equals(VFX.Scale));
+	Unrelated->DestroyComponent();
+	Actor->Destroy();
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridWorkshopBlackBackdropTest, "Grimrock.Editor.Items.Inspection.BlackBackdrop",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

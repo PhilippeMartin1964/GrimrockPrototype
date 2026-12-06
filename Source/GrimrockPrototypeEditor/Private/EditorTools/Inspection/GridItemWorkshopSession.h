@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
 #include "Sound/SoundBase.h"
+#include "NiagaraSystem.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -38,6 +39,17 @@ struct FGridWorkshopMediaChannel
 			return false;
 		}
 		Out = Audio.Sounds[VariantIndex];
+		return true;
+	}
+
+	bool TrySelectVFX(int32 VariantIndex, TSoftObjectPtr<UNiagaraSystem>& Out) const
+	{
+		Out.Reset();
+		if (!VFX.IsValid() || !VFX.Systems.IsValidIndex(VariantIndex))
+		{
+			return false;
+		}
+		Out = VFX.Systems[VariantIndex];
 		return true;
 	}
 };

@@ -92,6 +92,23 @@ bool FGridEditorItemWorkshopMediaTest::RunTest(const FString&)
 	TestTrue(TEXT("Same reference as authored"), Sound == (*Attack)->Audio.Sounds[0]);
 	TestFalse(TEXT("Variant outside array refused"), (*Attack)->TrySelectAudio(4, Sound));
 	TestTrue(TEXT("Refusal clears previous media"), Sound.IsNull());
+	const auto* Impact = Rows.FindByPredicate([](const TSharedPtr<FGridWorkshopMediaChannel>& Row)
+	{
+		return Row->ActionId == FName(TEXT("Attack_StraightSword_01")) && Row->Event == FName(TEXT("ImpactHit"));
+	});
+	if (!TestTrue(TEXT("Authored impact channel"), Impact != nullptr))
+	{
+		return false;
+	}
+	TSoftObjectPtr<UNiagaraSystem> System;
+	TestEqual(TEXT("Native contact variant count"), (*Impact)->VFX.Systems.Num(), 1);
+	if (TestTrue(TEXT("Exact Niagara variant"), (*Impact)->TrySelectVFX(0, System)))
+	{
+		TestTrue(TEXT("Native system reference retained"), System == (*Impact)->VFX.Systems[0]);
+		TestNotNull(TEXT("Native system loads"), System.LoadSynchronous());
+	}
+	TestFalse(TEXT("Out-of-range Niagara rejected"), (*Impact)->TrySelectVFX(1, System));
+	TestTrue(TEXT("Invalid variant clears prior system"), System.IsNull());
 	TestTrue(TEXT("Change level"), Session.SelectLevel(5));
 	Session.GetMediaChannels(Rows, Unresolved);
 	TestTrue(TEXT("Same canonical channels at N5"), Rows.ContainsByPredicate([](const TSharedPtr<FGridWorkshopMediaChannel>& Row)

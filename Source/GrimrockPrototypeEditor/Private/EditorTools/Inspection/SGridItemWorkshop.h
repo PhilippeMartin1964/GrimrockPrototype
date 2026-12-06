@@ -43,6 +43,7 @@ private:
 	void SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channel);
 	void StopMedia();
 	FReply PlayMedia();
+	FReply PlayVFX();
 	FText MediaLabel(const TSharedPtr<FGridWorkshopMediaChannel>& Channel) const;
 	FText MediaDetails() const;
 	void OnBeginPIE(bool bSimulating);
@@ -69,6 +70,7 @@ private:
 	TSharedPtr<SComboBox<TSharedPtr<FGridWorkshopMediaChannel>>> MediaCombo;
 	TStrongObjectPtr<UAudioComponent> MediaAudio;
 	int32 MediaVariant = 1;
+	int32 VFXVariant = 1;
 	float MediaVolume = 1.f;
 	float MediaPitch = 1.f;
 	FText MediaStatus;
