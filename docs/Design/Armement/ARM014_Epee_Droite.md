@@ -119,3 +119,11 @@ Les tests existants LevelFinish et Inspection couvrent l'existence et la neutral
 ### 06.12.2026 — recette des cinq finitions acceptée
 
 Le propriétaire valide 9/9 : N1 intact, quatre transitions perceptibles/satisfaisantes, dorure limitée aux gravures sur les deux faces, Studio/Torche/Donjon satisfaisants, restauration N1 et parité Examiner. Il accepte le résultat pour le prototype et reporte les éventuels ajustements futurs. Le raccordement C++ `12e4f1c1` a quatre statuts Windows SUCCESS ; l'endpoint natif est publié sur `103f2684`, SilentTask et LocalAuto SUCCESS. La recette du pilote visuel est close pour le périmètre actuel. Ne pas ouvrir de nouveau canal de garde/pommeau/poignée à ce stade. Le test natif vérifie désormais aussi la valeur N5 gold=1.
+
+## 06.12.2026 — ARM014.04.1 : recette des sons d'attaque dans l'atelier
+
+Base `3bd43c08` : SilentTask, LocalAuto, InspectionGPU et InspectionPIE SUCCESS. Le propriétaire accepte globalement l'atelier, sans recette individuelle exhaustive, et demande une reprise guidée des 22 ARM, une arme et une étape à la fois, en commençant par ARM014. Les finitions N1–N5 sont comprises et restent acquises ; la densité du panneau droit est signalée comme difficulté ergonomique. La phase Examiner 3D est différée pendant cette revue.
+
+Action `Attack_StraightSword_01`, présentation `PRES_ARM014`, événement `Attack` : les quatre variantes Sword_Swing sont écoutées et retenues (4/4 « Conserver »). Réserve artistique du propriétaire : « C'est pas mal. Dans UE5, ces sons sont sous Sword_Swing... pas sûr qu'il ne faille pas encore améliorer. » Acceptation pour le prototype, pas clôture définitive de la qualité audio. Revoir en contexte avec mouvement et impacts ; aucune génération ni substitution de sons décidée.
+
+Prochaine micro-étape : audition isolée des multiplicateurs de pitch sur une seule variante, volume inchangé, retour aux valeurs sources. Les essais locaux ne sont pas des modifications du catalogue. Aucun asset ni code modifié par cette recette documentaire.
