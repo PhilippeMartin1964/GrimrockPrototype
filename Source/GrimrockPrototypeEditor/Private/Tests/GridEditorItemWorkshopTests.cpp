@@ -5,6 +5,10 @@
 #include "Runtime/Inspection/GridItemInspectionOrbit.h"
 #include "../EditorTools/Inspection/GridItemWorkshopContext.h"
 #include "Runtime/Combat/GridPlayerAttackPresentationComponent.h"
+#include "Runtime/Inspection/GridItemMeshPresentation.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/StaticMesh.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopCatalogueTest,
 	"Grimrock.Editor.Items.Inspection.Catalogue",
@@ -59,6 +63,68 @@ bool FGridEditorItemWorkshopSelectionTest::RunTest(const FString&)
 	TestFalse(TEXT("No simulated ARM level for stone"), Session.SelectLevel(2));
 	TestFalse(TEXT("Unknown identity fails closed"), Session.Select(TEXT("Inspection_Unknown")));
 	TestFalse(TEXT("Prior valid view cleared"), Session.GetView().IsValid());
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopFinishTrialTest,
+	"Grimrock.Editor.Items.Inspection.Trial.LocalFinish",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopFinishTrialTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	if (!TestTrue(TEXT("Canonical pilot N1"), Session.Rebuild() && Session.Select(TEXT("Weapon_StraightSword_01")) && Session.SelectLevel(1))) return false;
+	const FGridItemInspectionView Base = Session.GetView();
+	FGridWorkshopFinishTrial Trial;
+	Trial.Begin(Base);
+	using Field = EGridWorkshopFinishField;
+	if (!TestTrue(TEXT("All pilot scalar channels exist"), Trial.Supports(Field::BladeRoughness) && Trial.Supports(Field::Engraving) && Trial.Supports(Field::Gold))) return false;
+	TestFalse(TEXT("Neutral trial"), Trial.IsActive());
+	TestFalse(TEXT("Out of range rejected"), Trial.Set(Field::Gold, 1.1f));
+	TestTrue(TEXT("Set blade"), Trial.Set(Field::BladeRoughness, -.4f));
+	TestTrue(TEXT("Set engraving"), Trial.Set(Field::Engraving, 1.5f));
+	TestTrue(TEXT("Set gold"), Trial.Set(Field::Gold, .5f));
+	const FGridItemInspectionView Copy = Trial.Project(Base);
+	TestTrue(TEXT("Canonical view untouched"), Session.GetView().Item.WeaponFinish == Base.Item.WeaponFinish);
+	TestEqual(TEXT("Projected blade"), Copy.Item.WeaponFinish.BladeRoughnessDelta, -.4f);
+	TestEqual(TEXT("Projected engraving"), Copy.Item.WeaponFinish.EngravingHighlight, 1.5f);
+	TestEqual(TEXT("Projected gold"), Copy.Item.WeaponFinish.EngravingGoldAmount, .5f);
+	TestEqual(TEXT("Exact level preserved"), Copy.Item.ItemLevel, Base.Item.ItemLevel);
+	UStaticMesh* Mesh = Base.Item.WorldMesh.LoadSynchronous();
+	UMaterialInterface* Source = Base.Item.WeaponFinish.ProgressionMaterial.LoadSynchronous();
+	if (!TestNotNull(TEXT("Native mesh"), Mesh) || !TestNotNull(TEXT("Native progression source"), Source)) return false;
+	float SourceBefore = 0.f;
+	const FMaterialParameterInfo Gold(FGridWorkshopFinishTrial::Parameter(Field::Gold));
+	if (!TestTrue(TEXT("Native gold scalar"), Source->GetScalarParameterValue(Gold, SourceBefore))) return false;
+	UStaticMeshComponent* A = NewObject<UStaticMeshComponent>();
+	UStaticMeshComponent* B = NewObject<UStaticMeshComponent>();
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> AMaterials, BMaterials;
+	FGridItemMeshPresentation::SetMesh(A, Mesh, Copy.Item.WeaponFinish, AMaterials);
+	FGridItemMeshPresentation::SetMesh(B, Mesh, Base.Item.WeaponFinish, BMaterials);
+	const int32 Slot = A->GetMaterialIndex(Base.Item.WeaponFinish.ProgressionMaterialSlot);
+	UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(A->GetMaterial(Slot));
+	if (!TestNotNull(TEXT("Trial creates private MID"), MID)) return false;
+	TestEqual(TEXT("MID receives proposal"), MID->K2_GetScalarParameterValue(Gold.Name), .5f);
+	TestEqual(TEXT("B stays at original material"), B->GetMaterial(Slot), Mesh->GetMaterial(Slot));
+	float SourceAfter = 0.f;
+	Source->GetScalarParameterValue(Gold, SourceAfter);
+	TestEqual(TEXT("Shared asset unchanged"), SourceAfter, SourceBefore);
+	Trial.Reset(Field::Gold);
+	TestEqual(TEXT("Field reset"), Trial.ProposedValue(Field::Gold), Trial.OriginalValue(Field::Gold));
+	TestEqual(TEXT("Other proposal retained"), Trial.ProposedValue(Field::BladeRoughness), -.4f);
+	Trial.ResetAll();
+	TestFalse(TEXT("All reset"), Trial.IsActive());
+	FGridItemMeshPresentation::SetMesh(A, Mesh, Trial.Project(Base).Item.WeaponFinish, AMaterials);
+	TestEqual(TEXT("N1 restores original material"), A->GetMaterial(Slot), Mesh->GetMaterial(Slot));
+	Trial.Set(Field::Gold, .5f);
+	TestTrue(TEXT("Select different level"), Session.SelectLevel(5));
+	TestFalse(TEXT("Trial bound to exact level"), Trial.Matches(Session.GetView()));
+	TestTrue(TEXT("Stale trial does not project"), Trial.Project(Session.GetView()).Item.WeaponFinish == Session.GetView().Item.WeaponFinish);
+	Trial.Begin(Session.GetView());
+	TestFalse(TEXT("New level starts canonical"), Trial.IsActive());
+	TestTrue(TEXT("Select stone"), Session.Select(TEXT("Stone")));
+	Trial.Begin(Session.GetView());
+	TestFalse(TEXT("Non-armament trial disabled"), Trial.Supports(Field::Gold));
 	return !HasAnyErrors();
 }
 

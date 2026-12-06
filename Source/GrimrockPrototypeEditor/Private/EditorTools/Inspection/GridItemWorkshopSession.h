@@ -22,6 +22,34 @@ struct FGridWorkshopEntry
 	bool bResolved = false;
 };
 
+enum class EGridWorkshopFinishField : uint8 { BladeRoughness, Engraving, Gold, Count };
+
+/** Copy of a resolved local finish, bound to one canonical item and exact level.
+ * Only supported scalar channels may be changed. No asset writes. */
+struct FGridWorkshopFinishTrial
+{
+	void Begin(const FGridItemInspectionView& View);
+	bool Set(EGridWorkshopFinishField Field, float Value);
+	void Reset(EGridWorkshopFinishField Field);
+	void ResetAll() { Proposed = Original; }
+	bool Supports(EGridWorkshopFinishField Field) const;
+	bool IsActive() const { return !(Original == Proposed); }
+	bool Matches(const FGridItemInspectionView& View) const;
+	FGridItemInspectionView Project(const FGridItemInspectionView& View) const;
+	float OriginalValue(EGridWorkshopFinishField Field) const;
+	float ProposedValue(EGridWorkshopFinishField Field) const;
+	static FName Parameter(EGridWorkshopFinishField Field);
+	static float Min(EGridWorkshopFinishField Field);
+	static float Max(EGridWorkshopFinishField Field);
+
+private:
+	FName ItemId = NAME_None;
+	int32 Level = INDEX_NONE;
+	FGridWeaponFinish Original;
+	FGridWeaponFinish Proposed;
+	bool Supported[static_cast<int32>(EGridWorkshopFinishField::Count)] = {};
+};
+
 /** Audition-only options. Native audio pitch and Niagara age are not time-dilated. */
 struct FGridWorkshopPlaybackSettings
 {

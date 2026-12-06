@@ -1,10 +1,109 @@
 #include "GridItemWorkshopSession.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "GridItemWorkshopContext.h"
 #include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "Runtime/Combat/GridRangedAmmunitionPolicy.h"
 #include "Runtime/Combat/GridDualWieldPolicy.h"
 #include "Runtime/Combat/GridPlayerAttackPresentationComponent.h"
+
+namespace
+{
+	float FGridWeaponFinish::* FinishMember(EGridWorkshopFinishField Field)
+	{
+		switch (Field)
+		{
+		case EGridWorkshopFinishField::BladeRoughness: return &FGridWeaponFinish::BladeRoughnessDelta;
+		case EGridWorkshopFinishField::Engraving: return &FGridWeaponFinish::EngravingHighlight;
+		case EGridWorkshopFinishField::Gold: return &FGridWeaponFinish::EngravingGoldAmount;
+		default: return nullptr;
+		}
+	}
+}
+
+FName FGridWorkshopFinishTrial::Parameter(EGridWorkshopFinishField Field)
+{
+	switch (Field)
+	{
+	case EGridWorkshopFinishField::BladeRoughness: return TEXT("Blade_RoughnessDelta");
+	case EGridWorkshopFinishField::Engraving: return TEXT("EngravingHighlight");
+	case EGridWorkshopFinishField::Gold: return TEXT("EngravingGoldAmount");
+	default: return NAME_None;
+	}
+}
+
+float FGridWorkshopFinishTrial::Min(EGridWorkshopFinishField Field)
+{
+	return Field == EGridWorkshopFinishField::BladeRoughness ? -.5f : Field == EGridWorkshopFinishField::Engraving ? 1.f : 0.f;
+}
+
+float FGridWorkshopFinishTrial::Max(EGridWorkshopFinishField Field)
+{
+	return Field == EGridWorkshopFinishField::BladeRoughness ? .5f : Field == EGridWorkshopFinishField::Engraving ? 2.f : 1.f;
+}
+
+void FGridWorkshopFinishTrial::Begin(const FGridItemInspectionView& View)
+{
+	*this = FGridWorkshopFinishTrial();
+	if (!View.HasLevel() || !View.IsValid() || View.bPhysicalInstance) return;
+	ItemId = View.Item.ItemId;
+	Level = View.Item.ItemLevel;
+	Original = Proposed = View.Item.WeaponFinish;
+	if (Original.ProgressionMaterial.IsNull() || Original.ProgressionMaterialSlot.IsNone()) return;
+	UStaticMesh* Mesh = View.Item.WorldMesh.LoadSynchronous();
+	UMaterialInterface* Source = Original.ProgressionMaterial.LoadSynchronous();
+	if (!Mesh || !Source || !Mesh->GetStaticMaterials().ContainsByPredicate([this](const FStaticMaterial& Slot)
+		{ return Slot.MaterialSlotName == Original.ProgressionMaterialSlot; })) return;
+	for (int32 Index = 0; Index < static_cast<int32>(EGridWorkshopFinishField::Count); ++Index)
+	{
+		float Value = 0.f;
+		Supported[Index] = Source->GetScalarParameterValue(FMaterialParameterInfo(Parameter(static_cast<EGridWorkshopFinishField>(Index))), Value);
+	}
+}
+
+bool FGridWorkshopFinishTrial::Supports(EGridWorkshopFinishField Field) const
+{
+	const int32 Index = static_cast<int32>(Field);
+	return Index >= 0 && Index < static_cast<int32>(EGridWorkshopFinishField::Count) && Supported[Index];
+}
+
+bool FGridWorkshopFinishTrial::Set(EGridWorkshopFinishField Field, float Value)
+{
+	if (!Supports(Field) || !FMath::IsFinite(Value) || Value < Min(Field) || Value > Max(Field)) return false;
+	Proposed.*FinishMember(Field) = Value;
+	return true;
+}
+
+void FGridWorkshopFinishTrial::Reset(EGridWorkshopFinishField Field)
+{
+	if (auto Member = FinishMember(Field)) Proposed.*Member = Original.*Member;
+}
+
+bool FGridWorkshopFinishTrial::Matches(const FGridItemInspectionView& View) const
+{
+	return !ItemId.IsNone() && View.IsValid() && !View.bPhysicalInstance &&
+		View.Item.ItemId == ItemId && View.Item.ItemLevel == Level && View.Item.WeaponFinish == Original;
+}
+
+FGridItemInspectionView FGridWorkshopFinishTrial::Project(const FGridItemInspectionView& View) const
+{
+	FGridItemInspectionView Copy = View;
+	if (Matches(View)) Copy.Item.WeaponFinish = Proposed;
+	return Copy;
+}
+
+float FGridWorkshopFinishTrial::OriginalValue(EGridWorkshopFinishField Field) const
+{
+	const auto Member = FinishMember(Field);
+	return Member ? Original.*Member : 0.f;
+}
+
+float FGridWorkshopFinishTrial::ProposedValue(EGridWorkshopFinishField Field) const
+{
+	const auto Member = FinishMember(Field);
+	return Member ? Proposed.*Member : 0.f;
+}
 
 bool FGridItemWorkshopSession::Rebuild()
 {

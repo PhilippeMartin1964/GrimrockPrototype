@@ -11,6 +11,7 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstance.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Subsystems/AssetEditorSubsystem.h"
 #include "Misc/TransactionObjectEvent.h"
 #include "UObject/UObjectGlobals.h"
@@ -195,6 +196,10 @@ void SGridItemWorkshop::Construct(const FArguments&)
 							SNew(STextBlock).AutoWrapText(true)
 							.Visibility_Lambda([this]() { return bShowComparison ? EVisibility::Visible : EVisibility::Collapsed; })
 							.Text_Lambda([this]() { return ComparisonDetails; })
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+						[
+							MakeFinishTrialControls()
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
 						[
@@ -461,6 +466,128 @@ void SGridItemWorkshop::QueueComparisonLevel(int32 Level)
 	}
 }
 
+
+bool SGridItemWorkshop::CanTryFinish(EGridWorkshopFinishField Field) const
+{
+	return Context == EGridWorkshopContext::Examination && PreviewResult == EGridItemPreviewResult::Ready &&
+		GEditor && !GEditor->PlayWorld && FinishTrial.Matches(Session.GetView()) && FinishTrial.Supports(Field);
+}
+
+FText SGridItemWorkshop::FinishTrialDetails(EGridWorkshopFinishField Field) const
+{
+	if (!FinishTrial.Supports(Field)) return LOCTEXT("TrialUnwired", "Non raccordé — édition native uniquement.");
+	const FGridWeaponFinish& Finish = Session.GetView().Item.WeaponFinish;
+	UStaticMeshComponent* Mesh = PreviewViewport.IsValid() ? PreviewViewport->GetMesh() : nullptr;
+	const int32 Slot = Mesh ? Mesh->GetMaterialIndex(Finish.ProgressionMaterialSlot) : INDEX_NONE;
+	UMaterialInterface* Material = Mesh && Slot >= 0 && Slot < Mesh->GetNumMaterials() ? Mesh->GetMaterial(Slot) : nullptr;
+	float Value = 0.f;
+	FString Effective = TEXT("indisponible");
+	if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Material))
+	{
+		if (MID->GetScalarParameterValue(FMaterialParameterInfo(FGridWorkshopFinishTrial::Parameter(Field)), Value))
+			Effective = FString::Printf(TEXT("%.3f (MID)"), Value);
+	}
+	else if (Material && Mesh->GetStaticMesh() && Material == Mesh->GetStaticMesh()->GetMaterial(Slot))
+	{
+		Effective = TEXT("matériau original");
+	}
+	return FText::FromString(FString::Printf(TEXT("Source %.3f | Proposition %.3f | Appliqué : %s"),
+		FinishTrial.OriginalValue(Field), FinishTrial.ProposedValue(Field), *Effective));
+}
+
+void SGridItemWorkshop::SetFinishTrial(EGridWorkshopFinishField Field, float Value)
+{
+	if (CanTryFinish(Field) && FinishTrial.ProposedValue(Field) != Value && FinishTrial.Set(Field, Value))
+		ApplyFinishTrial();
+}
+
+void SGridItemWorkshop::ApplyFinishTrial()
+{
+	StopMedia();
+	if (!PreviewViewport.IsValid()) return;
+	const FGridItemInspectionView Projected = FinishTrial.Project(Session.GetView());
+	PreviewResult = PreviewViewport->Display(Projected, false, Context);
+	DetailsText = BuildDetails(Session.GetView(), *PreviewViewport, PreviewResult);
+	if (bShowComparison && bSynchronizeViews && ComparisonViewport.IsValid())
+		ComparisonViewport->MatchFraming(*PreviewViewport);
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeFinishTrialControls()
+{
+	const auto Row = [this](EGridWorkshopFinishField Field, const FText& Label) -> TSharedRef<SWidget>
+	{
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).Text(Label)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1)
+				[
+					SNew(SSpinBox<float>)
+					.MinValue(FGridWorkshopFinishTrial::Min(Field)).MaxValue(FGridWorkshopFinishTrial::Max(Field))
+					.Delta(.01f)
+					.Value_Lambda([this, Field]() { return FinishTrial.ProposedValue(Field); })
+					.IsEnabled_Lambda([this, Field]() { return CanTryFinish(Field); })
+					.OnValueCommitted_Lambda([this, Field](float V, ETextCommit::Type) { SetFinishTrial(Field, V); })
+					.OnEndSliderMovement_Lambda([this, Field](float V) { SetFinishTrial(Field, V); })
+				]
+				+ SHorizontalBox::Slot().AutoWidth()
+				[
+					SNew(SButton).Text(LOCTEXT("ResetTrialField", "Reset"))
+					.IsEnabled_Lambda([this, Field]() { return CanTryFinish(Field) && FinishTrial.ProposedValue(Field) != FinishTrial.OriginalValue(Field); })
+					.OnClicked_Lambda([this, Field]() { FinishTrial.Reset(Field); ApplyFinishTrial(); return FReply::Handled(); })
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).AutoWrapText(true).Text_Lambda([this, Field]() { return FinishTrialDetails(Field); })
+			];
+	};
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("FinishTrialTitle", "Essais de finition — vue A, contexte Examen"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
+			{
+				const auto& Finish = Session.GetView().Item.WeaponFinish;
+				return FText::FromString(FString::Printf(TEXT("%s | Slot %s\nValeurs résolues au niveau courant, pas endpoints N5. %s"),
+					*Finish.ProgressionMaterial.ToSoftObjectPath().ToString(), *Finish.ProgressionMaterialSlot.ToString(),
+					FinishTrial.IsActive() ? TEXT("ESSAI LOCAL ACTIF — aucun asset modifié") : TEXT("Référence canonique")));
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::BladeRoughness, LOCTEXT("TrialRoughness", "Delta rugosité lame [-0,5 ; +0,5]"))]
+		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::Engraving, LOCTEXT("TrialEngraving", "Accentuation gravures (×1–2)"))]
+		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::Gold, LOCTEXT("TrialGold", "Dorure (0–1)"))]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("ResetAllFinishTrials", "Restaurer toutes les finitions"))
+			.IsEnabled_Lambda([this]() { return FinishTrial.IsActive() && GEditor && !GEditor->PlayWorld; })
+			.OnClicked_Lambda([this]() { FinishTrial.ResetAll(); ApplyFinishTrial(); return FReply::Handled(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("TrialReferenceB", "B = référence au même niveau"))
+			.IsEnabled_Lambda([this]() { return Session.GetView().HasLevel() && Context == EGridWorkshopContext::Examination; })
+			.OnClicked_Lambda([this]()
+			{
+				PendingComparisonLevel = INDEX_NONE;
+				ComparisonLevel = Session.GetSelectedLevel();
+				if (!bShowComparison) ToggleComparison();
+				else RefreshComparison(false);
+				return FReply::Handled();
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("FinishTrialHint", "Valider la saisie ou relâcher le curseur pour voir l'essai. Changer d'objet, niveau, contexte ou actualiser restaure la référence. Les autres matériaux restent en édition native."))
+		];
+}
 
 TSharedRef<SWidget> SGridItemWorkshop::MakeContactControls()
 {
@@ -1625,6 +1752,11 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 void SGridItemWorkshop::OnBeginPIE(bool)
 {
 	StopMedia();
+	if (FinishTrial.IsActive())
+	{
+		FinishTrial.ResetAll();
+		ApplyFinishTrial();
+	}
 }
 
 void SGridItemWorkshop::RefreshRegistry(bool bInitial)
@@ -1664,6 +1796,7 @@ void SGridItemWorkshop::RefreshList()
 void SGridItemWorkshop::RefreshSelection(bool bRecenter)
 {
 	RefreshMedia();
+	FinishTrial.Begin(Session.GetView());
 	const bool bContextUnavailable = Context != EGridWorkshopContext::Examination && !FGridWorkshopContext::CanShow(Session.GetView(), Context);
 	if (bContextUnavailable)
 	{

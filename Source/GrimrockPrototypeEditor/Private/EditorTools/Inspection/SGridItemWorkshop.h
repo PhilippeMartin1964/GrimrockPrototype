@@ -39,6 +39,11 @@ private:
 	void RefreshSelection(bool bRecenter);
 	void UpdateAssets();
 	TSharedRef<SWidget> MakeMediaControls();
+	TSharedRef<SWidget> MakeFinishTrialControls();
+	bool CanTryFinish(EGridWorkshopFinishField Field) const;
+	FText FinishTrialDetails(EGridWorkshopFinishField Field) const;
+	void SetFinishTrial(EGridWorkshopFinishField Field, float Value);
+	void ApplyFinishTrial();
 	TSharedRef<SWidget> MakeContactControls();
 	TSharedRef<SWidget> MakeDualControls();
 	TSharedRef<SWidget> MakePlaybackControls();
@@ -90,6 +95,7 @@ private:
 	void SetLighting(EGridWorkshopLighting NewLighting);
 
 	FGridItemWorkshopSession Session;
+	FGridWorkshopFinishTrial FinishTrial;
 	TArray<TSharedPtr<FGridWorkshopMediaChannel>> MediaChannels;
 	TArray<FName> UnresolvedMediaBindings;
 	TSharedPtr<FGridWorkshopMediaChannel> SelectedMedia;
