@@ -21,17 +21,17 @@ namespace GridArmamentLevel05SaveExport
         GridArmamentLevel05SaveProjection::FProjection Projection;
         if (!GridArmamentLevel05SaveProjection::TryProject(*Source.Get(), Registry, Projection, Error)) return false;
 
-        // Preserve all other durable root fields without a second schema.
-        TStrongObjectPtr<UGrimrockPartySaveGame> Working(DuplicateObject<UGrimrockPartySaveGame>(Source.Get(), GetTransientPackage()));
-        if (!Working.IsValid()) return false;
-        Working->PartyInventoryState = MoveTemp(Projection.Party);
-        Working->DungeonRuntimeState = MoveTemp(Projection.Dungeon);
-        Working->SaveVersion = Projection.Version;
+        // LoadExact owns a fresh in-memory snapshot of the immutable input
+        // bytes. Reuse it after successful projection: DuplicateObject would
+        // invoke the SaveGame override and its v27 save-time validation.
+        Source->PartyInventoryState = MoveTemp(Projection.Party);
+        Source->DungeonRuntimeState = MoveTemp(Projection.Dungeon);
+        Source->SaveVersion = Projection.Version;
         TArray<uint8> Candidate;
-        if (!GridArmamentLevel05SaveHandoff::Encode(*Working.Get(), Candidate, Error)) return false;
+        if (!GridArmamentLevel05SaveHandoff::Encode(*Source.Get(), Candidate, Error)) return false;
         TStrongObjectPtr<UGrimrockPartySaveGame> Reloaded(NewObject<UGrimrockPartySaveGame>(GetTransientPackage()));
         if (!GridArmamentLevel05SaveHandoff::DecodeProperties(Candidate, *Reloaded.Get(), Error)) return false;
-        if (GridEditorInstanceSchemaProjection::Build(*Working.Get()) !=
+        if (GridEditorInstanceSchemaProjection::Build(*Source.Get()) !=
             GridEditorInstanceSchemaProjection::Build(*Reloaded.Get()))
         {
             Error = TEXT("Handoff changed durable properties during readback");

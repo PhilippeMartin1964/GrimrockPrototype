@@ -50,7 +50,9 @@ bool FGridArmamentLevel05SaveProjectionTest::RunTest(const FString&)
     Active.CharacterId = FGuid::NewGuid();
     Active.Experience = 123;
     const FGuid BagId = AddBag(Active, 20);
-    const FGuid PoolId = AddBag(Party.CharacterPool.AddDefaulted_GetRef(), 8);
+    auto& Reserve = Party.CharacterPool.AddDefaulted_GetRef();
+    Reserve.CharacterId = FGuid::NewGuid();
+    const FGuid PoolId = AddBag(Reserve, 8);
     auto& Equipment = Party.ActiveEquipment.AddDefaulted_GetRef();
     Equipment.OffHand = MakeInstance(Shield, 17);
     FGridResolvedItem OldShield, NewShield;
@@ -120,7 +122,10 @@ bool FGridArmamentLevel05SaveProjectionTest::RunTest(const FString&)
 
     // Transport must keep all root and nested durable properties, but
     // must never serialize a converted snapshot through the v27 override.
-    TStrongObjectPtr<UGrimrockPartySaveGame> Handoff(DuplicateObject<UGrimrockPartySaveGame>(Source.Get(), GetTransientPackage()));
+    // The synthetic projection is not a complete playable v27 save.
+    // Allocate a new object rather than invoking its save-time serializer
+    // through DuplicateObject.
+    TStrongObjectPtr<UGrimrockPartySaveGame> Handoff(NewObject<UGrimrockPartySaveGame>(GetTransientPackage()));
     Handoff->SaveVersion = Projected.Version;
     Handoff->PartyInventoryState = Projected.Party;
     Handoff->DungeonRuntimeState = Projected.Dungeon;
@@ -171,7 +176,13 @@ bool FGridArmamentLevel05SaveProjectionTest::RunTest(const FString&)
     TestTrue(TEXT("Source bytes unchanged"), SaveBytes == OriginalBytes);
     TestEqual(TEXT("No items in minimal archive"), TransportItems, 0);
     TStrongObjectPtr<UGrimrockPartySaveGame> MinimalReloaded(NewObject<UGrimrockPartySaveGame>(GetTransientPackage()));
-    TestTrue(TEXT("Actual v27 transport reloads"), GridArmamentLevel05SaveHandoff::DecodeProperties(Transport, *MinimalReloaded.Get(), Error));
+    if (!TestTrue(TEXT("Actual v27 transport reloads"),
+        GridArmamentLevel05SaveHandoff::DecodeProperties(Transport, *MinimalReloaded.Get(), Error)))
+    {
+        AddError(Error);
+        return false;
+    }
+    TestEqual(TEXT("Native archive target version"), MinimalReloaded->SaveVersion, 28);
     TestEqual(TEXT("Position retained"), MinimalReloaded->PartyCellX, 3);
     TestEqual(TEXT("Clock retained"), MinimalReloaded->GameplayElapsedSeconds, 17.5);
 
