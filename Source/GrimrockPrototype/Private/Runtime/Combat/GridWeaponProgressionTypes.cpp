@@ -1,9 +1,10 @@
 #include "Runtime/Combat/GridWeaponProgressionTypes.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Combat/GridWeaponProgressionMath.h"
 
 bool FGridWeaponLevelProfile::IsValidProfile() const
 {
-	if (ArchetypeId.IsNone() || ItemLevel < 1 || ItemLevel > 20 ||
+	if (ArchetypeId.IsNone() || !GridItemLevel::IsArmament(ItemLevel) ||
 		DisplayName.IsEmpty() || Family.IsEmpty() || HandUsage.IsEmpty() ||
 		PhysicalArmor < 0 || MagicalArmor < 0 || ActionPointCost < 0 || ActionPointCost > 32 ||
 		RangeCells < 0 || RangeCells > 32 || !FMath::IsFinite(WeightKg) || WeightKg < 0.0f)
@@ -46,11 +47,11 @@ bool FGridWeaponLevelProfile::TryBuildAttackDefinition(FGridAttackDefinition& Ou
 
 bool FGridWeaponIntegerGrowthRule::IsValid() const
 {
-	if (StepEveryLevels < 1 || StepEveryLevels > 20) return false;
+	if (!GridItemLevel::IsArmament(StepEveryLevels)) return false;
 	TSet<int32> SeenLevels;
 	for (const FGridWeaponGrowthException& Exception : Exceptions)
 	{
-		if (Exception.ItemLevel < 2 || Exception.ItemLevel > 20 ||
+		if (Exception.ItemLevel < 2 || Exception.ItemLevel > GridItemLevel::MaxArmament ||
 			SeenLevels.Contains(Exception.ItemLevel))
 		{
 			return false;

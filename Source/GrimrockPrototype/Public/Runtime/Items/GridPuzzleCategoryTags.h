@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Runtime/Items/GridItemSubsystem.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 // Reserved puzzle-only metadata; does not confer equipment or action permissions.
 namespace GridPuzzleCategoryTags
@@ -63,7 +64,7 @@ namespace GridPuzzleCategoryTags
         const int32 Count = CountReserved(Item.Tags);
         if (Item.bIsArmament)
         {
-            return Count == 0 && Item.ItemLevel >= 1 && Item.ItemLevel <= 20 &&
+            return Count == 0 && GridItemLevel::IsArmament(Item.ItemLevel) &&
                 Type == (Item.Weapon.Kind == EGridArmamentKind::Shield ? FName(TEXT("Shield")) : FName(TEXT("Weapon")));
         }
         return Item.ItemLevel == 0 && Count == 1 && Item.Tags.Contains(Tag);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Engine/DataAsset.h"
 #include "GridWorldObjectDefinitionAsset.h"
 #include "GridTypes.h"
@@ -109,8 +110,7 @@ struct FGridObjectPaletteEntry
 		if (IsDirectItemEntry())
 		{
 			return !DefaultWorldObjectDefinition && !Icon && !DefaultMonsterDefinition &&
-				!DefaultStoryCompanionDefinition && DefaultItemLevel >= 0 &&
-				DefaultItemLevel <= 20;
+				!DefaultStoryCompanionDefinition && GridItemLevel::IsPhysical(DefaultItemLevel);
 		}
 
 		return DefaultWorldObjectDefinition && !DefaultWorldObjectDefinition->DefinitionId.IsNone() && DefaultWorldObjectDefinition->SupportedType != EGridLevelObjectType::None

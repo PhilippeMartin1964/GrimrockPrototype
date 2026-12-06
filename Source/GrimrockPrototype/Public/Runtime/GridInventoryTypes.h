@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "RPG/RPGCharacterTypes.h"
 #include "RPG/RPGSkillTypes.h"
 #include "RPG/StatusEffects/GridStatusEffectTypes.h"
@@ -352,7 +353,7 @@ struct FGridItemInstance
 	bool IsValid() const
 	{
 		return RuntimeObjectId.IsValid() && ItemDefinitionId != NAME_None && Quantity > 0 &&
-			ItemLevel >= 0 && ItemLevel <= 20;
+			GridItemLevel::IsPhysical(ItemLevel);
 	}
 };
 

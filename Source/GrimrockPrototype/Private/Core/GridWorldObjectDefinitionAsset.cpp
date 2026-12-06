@@ -1,4 +1,5 @@
 #include "Core/GridWorldObjectDefinitionAsset.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 #include "Runtime/GridDoorActor.h"
 #include "Runtime/GridPitTrapdoorActor.h"
@@ -307,7 +308,7 @@ bool UGridWorldObjectDefinitionAsset::ValidateDefinition(TArray<FGridWorldObject
 			for (const FGridReceptacleInitialItemConfig& InitialItem : DefaultBehavior.Receptacle.InitialContent)
 			{
 				if (InitialItem.ItemId.IsNone() || InitialItem.Quantity < 1 ||
-					InitialItem.ItemLevel < 0 || InitialItem.ItemLevel > 20)
+					!GridItemLevel::IsPhysical(InitialItem.ItemLevel))
 					AddValidationMessage(OutMessages, EGridWorldObjectDefinitionValidationSeverity::Error, TEXT("Receptacle InitialContent requires an explicit canonical ItemId, physical level and positive quantity."));
 			}
 			break;

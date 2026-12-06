@@ -1,4 +1,5 @@
 #include "Core/GridObjectPaletteAsset.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Monsters/GridMonsterDefinitionAsset.h"
 #include "RPG/RPGStoryCompanionAsset.h"
 
@@ -51,7 +52,7 @@ bool UGridObjectPaletteAsset::ValidatePalette(TArray<FGridWorldObjectDefinitionV
 				OutMessages.Emplace(EGridWorldObjectDefinitionValidationSeverity::Error,
 					FString::Printf(TEXT("Palette entry '%s' is a direct collectible and must use the item icon from ItemSystem."), *EntryName));
 			}
-			if (Entry.DefaultItemLevel < 0 || Entry.DefaultItemLevel > 20)
+			if (!GridItemLevel::IsPhysical(Entry.DefaultItemLevel))
 			{
 				OutMessages.Emplace(EGridWorldObjectDefinitionValidationSeverity::Error,
 					FString::Printf(TEXT("Palette entry '%s' has a physical item level outside N0-N20."), *EntryName));

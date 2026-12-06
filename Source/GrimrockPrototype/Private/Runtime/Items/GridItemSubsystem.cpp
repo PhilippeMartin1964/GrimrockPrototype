@@ -1,4 +1,5 @@
 #include "Runtime/Items/GridItemSubsystem.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGridCanonicalItems, Log, All);
@@ -90,7 +91,7 @@ bool UGridItemSubsystem::ResolveItem(FName ItemId, int32 ItemLevel, FGridResolve
 	}
 	// Armaments have authored N1-N20 progression. Ammo, food and other
 	// unlevelled identities legitimately persist as ItemLevel=0.
-	if (ItemLevel < 0 || ItemLevel > 20)
+	if (!GridItemLevel::IsPhysical(ItemLevel))
 	{
 		OutItem.Error = EGridItemResolveError::InvalidItemLevel;
 		return false;
@@ -345,7 +346,7 @@ bool UGridItemSubsystem::ProjectArmorReserve(const FGridItemInstance& Instance,
 			: OutReserve.NominalMagicalArmor;
 		return true;
 	}
-	if (Instance.ItemLevel < 1 || Instance.ItemLevel > 20)
+	if (!GridItemLevel::IsArmament(Instance.ItemLevel))
 	{
 		return false;
 	}
@@ -508,8 +509,7 @@ bool UGridItemSubsystem::ResolveDetailedNonArmEquippedAction(
 	FName ActionId, FGridCombatActionDefinition& OutAction) const
 {
 	OutAction = FGridCombatActionDefinition();
-	if (!RootRegistry || !Instance.IsValid() || Instance.ItemLevel < 0 ||
-		Instance.ItemLevel > 20 || Instance.Quantity < 1 ||
+	if (!RootRegistry || !Instance.IsValid() || !GridItemLevel::IsPhysical(Instance.ItemLevel) || Instance.Quantity < 1 ||
 		(SourceHand != EGridEquipmentSlot::MainHand &&
 		 SourceHand != EGridEquipmentSlot::OffHand) ||
 		Instance.EquipmentSlot != SourceHand || ActionId.IsNone())
@@ -697,8 +697,7 @@ bool UGridItemSubsystem::ValidateEquippedAttackSource(
 
 	// Instance.ItemLevel=0 was a legacy format. Never substitute N1 or
 	// silently borrow the character's RPG level. No ammo cost is paid here.
-	if (!Instance.IsValid() || Instance.ItemLevel < 1 ||
-		Instance.ItemLevel > 20 ||
+	if (!Instance.IsValid() || !GridItemLevel::IsArmament(Instance.ItemLevel) ||
 		Instance.AbsorbedEquipmentPhysicalArmor < 0 ||
 		Instance.AbsorbedEquipmentMagicalArmor < 0 ||
 		!ObservedSlotRuntimeObjectId.IsValid() ||

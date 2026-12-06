@@ -1,4 +1,5 @@
 #include "EditorTools/Widgets/SGridEditorObjectInspectorPanel.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 #include "Core/GridRelocationUtils.h"
 
@@ -1344,8 +1345,8 @@ TSharedRef<SWidget> SGridEditorObjectInspectorPanel::BuildItemDefinitionSection(
 			FText::FromString(TEXT("Item Level (physical N1-N20)")),
 			SNew(SSpinBox<int32>)
 				.Value(PhysicalLevel)
-				.MinValue(1).MaxValue(20)
-				.MinSliderValue(1).MaxSliderValue(20)
+				.MinValue(1).MaxValue(GridItemLevel::MaxArmament)
+				.MinSliderValue(1).MaxSliderValue(GridItemLevel::MaxArmament)
 				.Delta(1).MinDesiredWidth(90.f)
 				.OnValueCommitted_Lambda([this](int32 NewLevel, ETextCommit::Type)
 				{
@@ -1686,8 +1687,8 @@ TSharedRef<SWidget> SGridEditorObjectInspectorPanel::BuildReceptacleBehaviorSect
 									Editor->ResolveEditorItemRegistry(), Object->InstanceConfig.ReceptacleInitialContent[InitialIndex]);
 						})
 						.Value(InitialItem.ItemLevel)
-						.MinValue(0).MaxValue(20)
-						.MinSliderValue(0).MaxSliderValue(20)
+						.MinValue(0).MaxValue(GridItemLevel::MaxArmament)
+						.MinSliderValue(0).MaxSliderValue(GridItemLevel::MaxArmament)
 						.Delta(1).MinDesiredWidth(82.f)
 						.ToolTipText(FText::FromString(TEXT("Canonical ARM: N1-N20; unlevelled items: N0.")))
 						.OnValueCommitted_Lambda([this, ObjectId, InitialIndex](int32 NewValue, ETextCommit::Type)

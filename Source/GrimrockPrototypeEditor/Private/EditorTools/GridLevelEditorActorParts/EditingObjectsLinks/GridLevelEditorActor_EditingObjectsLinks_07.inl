@@ -1,4 +1,5 @@
 #include "Core/GridObjectInstanceBehavior.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "EditorTools/GridEditorItemLevelPolicy.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -98,7 +99,7 @@ const UGridItemSubsystem* AGridLevelEditorActor::ResolveEditorItemRegistry()
 
 bool AGridLevelEditorActor::SetSelectedObjectItemLevel(int32 NewItemLevel)
 {
-	if (!LevelAsset || NewItemLevel < 0 || NewItemLevel > 20)
+	if (!LevelAsset || !GridItemLevel::IsPhysical(NewItemLevel))
 	{
 		return false;
 	}

@@ -1,4 +1,5 @@
 #include "SGridItemWorkshop.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 #include "SGridItemWorkshopViewport.h"
 #include "Components/StaticMeshComponent.h"
@@ -295,9 +296,9 @@ TSharedRef<SWidget> SGridItemWorkshop::MakePreviewPane(const TSharedRef<SGridIte
 			]
 			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(6, 0)
 			[
-				SNew(SSlider).StepSize(1.0f / 19.0f)
-				.Value_Lambda([GetLevel]() { return (FMath::Clamp(GetLevel(), 1, 20) - 1) / 19.0f; })
-				.OnValueChanged_Lambda([Queue](float Value) { Queue(1 + FMath::RoundToInt(Value * 19.0f)); })
+				SNew(SSlider).StepSize(1.0f / (GridItemLevel::MaxArmament - 1))
+				.Value_Lambda([GetLevel]() { return GridItemLevel::Progress(FMath::Clamp(GetLevel(), 1, GridItemLevel::MaxArmament)); })
+				.OnValueChanged_Lambda([Queue](float Value) { Queue(1 + FMath::RoundToInt(Value * (GridItemLevel::MaxArmament - 1))); })
 			]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(6, 0)
 			[
@@ -429,7 +430,7 @@ void SGridItemWorkshop::QueueComparisonLevel(int32 Level)
 {
 	if (bShowComparison && Session.GetView().HasLevel())
 	{
-		PendingComparisonLevel = FMath::Clamp(Level, 1, 20);
+		PendingComparisonLevel = FMath::Clamp(Level, 1, GridItemLevel::MaxArmament);
 	}
 }
 
@@ -523,7 +524,7 @@ void SGridItemWorkshop::QueueLevel(int32 Level)
 {
 	if (Session.GetView().HasLevel())
 	{
-		PendingLevel = FMath::Clamp(Level, 1, 20);
+		PendingLevel = FMath::Clamp(Level, 1, GridItemLevel::MaxArmament);
 	}
 }
 

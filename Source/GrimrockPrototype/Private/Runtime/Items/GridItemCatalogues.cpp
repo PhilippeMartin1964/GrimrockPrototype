@@ -1,4 +1,5 @@
 #include "Runtime/Items/GridItemCatalogues.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Items/GridInventoryCategoryTags.h"
 #include "Runtime/Items/GridPuzzleCategoryTags.h"
 
@@ -256,11 +257,11 @@ const FGridWeaponFinish* UGridWeaponVisualCatalogueAsset::FindFinish(FName Finis
 
 const FGridWeaponFinish* UGridWeaponVisualCatalogueAsset::ResolveFinish(const FGridWeaponVisual& Visual, int32 ItemLevel) const
 {
-	if (ItemLevel < 1 || ItemLevel > 20 || Visual.LevelFinishIds.Num() != 5)
+	if (!GridItemLevel::IsArmament(ItemLevel) || Visual.LevelFinishIds.Num() != 5)
 	{
 		return nullptr;
 	}
-	return FindFinish(Visual.LevelFinishIds[(ItemLevel - 1) / 4]);
+	return FindFinish(Visual.LevelFinishIds[(ItemLevel - 1) / (GridItemLevel::MaxArmament / 5)]);
 }
 
 bool FGridWeaponVisual::HasLocalizedProgression() const
@@ -286,7 +287,7 @@ FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const 
 	{
 		Result = *Band;
 	}
-	if (ItemLevel >= 1 && ItemLevel <= 20 && Visual.HasLocalizedProgression() && Visual.IsLocalizedProgressionValid())
+	if (GridItemLevel::IsArmament(ItemLevel) && Visual.HasLocalizedProgression() && Visual.IsLocalizedProgressionValid())
 	{
 		// Keep the band identity but replace its global finish for this profile only.
 		Result.RoughnessScale = 1.f;
@@ -294,7 +295,7 @@ FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const 
 		Result.Tint = FLinearColor::White;
 		Result.ProgressionMaterial = Visual.ProgressionMaterial;
 		Result.ProgressionMaterialSlot = Visual.ProgressionMaterialSlot;
-		const float Alpha = static_cast<float>(ItemLevel - 1) / 19.f;
+		const float Alpha = GridItemLevel::Progress(ItemLevel);
 		Result.BladeRoughnessDelta = Visual.BladeRoughnessDeltaN20 * Alpha;
 		Result.EngravingHighlight = FMath::Lerp(1.f, Visual.EngravingHighlightN20, Alpha);
 	}
@@ -329,14 +330,14 @@ bool UGridWeaponVisualCatalogueAsset::Validate(TArray<FString>& Errors) const
 			bValid = AddError(Errors, FString::Printf(TEXT("Visual catalogue: invalid localized progression for %s"), *Profile.VisualId.ToString()));
 		}
 		const FVector OrnamentScale = Profile.OrnamentTransform.GetScale3D();
-		if (Profile.OrnamentMinimumItemLevel < 0 || Profile.OrnamentMinimumItemLevel > 20 ||
+		if (!GridItemLevel::IsPhysical(Profile.OrnamentMinimumItemLevel) ||
 			(Profile.OrnamentMinimumItemLevel > 0 && (Profile.OrnamentMesh.IsNull() || Profile.WorldMesh.IsNull() ||
 			 Profile.OrnamentTransform.ContainsNaN() || !Profile.OrnamentTransform.GetRotation().IsNormalized() ||
 			 OrnamentScale.X <= 0.0 || OrnamentScale.Y <= 0.0 || OrnamentScale.Z <= 0.0)))
 		{
 			bValid = AddError(Errors, FString::Printf(TEXT("Visual catalogue: invalid opt-in ornament for %s"), *Profile.VisualId.ToString()));
 		}
-		if (Profile.VisualEffectsMinimumItemLevel < 1 || Profile.VisualEffectsMinimumItemLevel > 20 || !Profile.VisualEffects.IsValid())
+		if (!GridItemLevel::IsArmament(Profile.VisualEffectsMinimumItemLevel) || !Profile.VisualEffects.IsValid())
 		{
 			bValid = AddError(Errors, FString::Printf(TEXT("Visual catalogue: invalid persistent Niagara configuration for %s"), *Profile.VisualId.ToString()));
 		}
@@ -442,7 +443,7 @@ bool FGridArmorReserveResolver::TryCompute(
 bool FGridWeaponArchetype::TryResolve(int32 Level, FGridResolvedWeapon& Out) const
 {
 	Out = FGridResolvedWeapon();
-	if (Level < 1 || Level > 20 || !FGridWeaponArchetype::IsValidArchetypeId(ArchetypeId) ||
+	if (!GridItemLevel::IsArmament(Level) || !FGridWeaponArchetype::IsValidArchetypeId(ArchetypeId) ||
 		!DiceCountGrowth.IsValid() || !DiceSidesGrowth.IsValid() || !FlatBonusGrowth.IsValid() ||
 		!PhysicalArmorGrowth.IsValid() || !MagicalArmorGrowth.IsValid())
 	{
@@ -653,7 +654,7 @@ bool UGridWeaponCatalogueAsset::Validate(TArray<FString>& Errors) const
 				}
 			}
 		}
-		for (int32 Level = 1; Level <= 20; ++Level)
+		for (int32 Level = 1; Level <= GridItemLevel::MaxArmament; ++Level)
 		{
 			FGridResolvedWeapon Weapon;
 			if (!Archetype.TryResolve(Level, Weapon))
@@ -668,10 +669,10 @@ bool UGridWeaponCatalogueAsset::Validate(TArray<FString>& Errors) const
 			}
 		}
 	}
-	if (PassiveProfiles != 260)
+	if (PassiveProfiles != 13 * GridItemLevel::MaxArmament)
 	{
 		bValid = AddError(Errors, FString::Printf(
-			TEXT("Weapon catalogue: 260 passive profiles required; found %d"), PassiveProfiles));
+			TEXT("Weapon catalogue: %d passive profiles required; found %d"), 13 * GridItemLevel::MaxArmament, PassiveProfiles));
 	}
 	return bValid;
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Engine/DataAsset.h"
 #include "Runtime/Combat/GridWeaponProgressionTypes.h"
 #include "Runtime/Combat/GridProjectileGeometry.h"
@@ -476,7 +477,7 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 
 	bool HasOrnamentAtLevel(int32 Level) const
 	{
-		return Level >= 1 && Level <= 20 && OrnamentMinimumItemLevel >= 1 &&
+		return GridItemLevel::IsArmament(Level) && OrnamentMinimumItemLevel >= 1 &&
 			Level >= OrnamentMinimumItemLevel && !OrnamentMesh.IsNull();
 	}
 

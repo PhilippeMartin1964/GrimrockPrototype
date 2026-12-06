@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Tests/GridCanonicalRegistryFixture.h"
 #include "GridArmamentLevel05Oracle.h"
 
@@ -52,6 +53,29 @@ bool FGridArmamentLevel05AnchorPreflight::RunTest(const FString&)
     }
     TestEqual(TEXT("All selected source profiles checked"), Checked, 410);
     TestEqual(TEXT("Passive profiles"), Passive, 65);
+    return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridArmamentLevel05RangePolicyTest,
+    "Grimrock.RPG.ARMEMENT.LEVEL05.RangePolicy",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridArmamentLevel05RangePolicyTest::RunTest(const FString&)
+{
+    using namespace GridItemLevel;
+    TestEqual(TEXT("Current active format remains N1-20"), MaxArmament, 20);
+    TestFalse(TEXT("Negative physical level"), IsPhysical(-1));
+    TestTrue(TEXT("N0 is a valid numeric physical level"), IsPhysical(0));
+    TestFalse(TEXT("N0 is not an armament level"), IsArmament(0));
+    for (int32 Level = 1; Level <= MaxArmament; ++Level)
+    {
+        TestTrue(TEXT("Valid physical armament range"), IsArmament(Level) && IsPhysical(Level));
+        TestEqual(TEXT("Progress matches current normalization"), Progress(Level), static_cast<float>(Level - 1) / 19.f);
+    }
+    TestFalse(TEXT("Above maximum is rejected"), IsPhysical(MaxArmament + 1));
+    TestFalse(TEXT("Above maximum is not an armament"), IsArmament(MaxArmament + 1));
+    TestEqual(TEXT("First level neutral"), Progress(1), 0.f);
+    TestEqual(TEXT("Last level full"), Progress(MaxArmament), 1.f);
     return !HasAnyErrors();
 }
 #endif

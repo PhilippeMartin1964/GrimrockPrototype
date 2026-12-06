@@ -1,4 +1,5 @@
 #include "RPG/RPGClassAsset.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 #include "RPG/RPGCharacterRulesLibrary.h"
 
@@ -272,7 +273,7 @@ bool URPGClassAsset::IsValidDefinition() const
 		for (const FRPGStartingEquipmentEntry& Entry : Kit.Items)
 		{
 			if (Entry.ItemId.IsNone() ||
-				Entry.ItemLevel < 0 || Entry.ItemLevel > 20 || Entry.Quantity < 1 ||
+				!GridItemLevel::IsPhysical(Entry.ItemLevel) || Entry.Quantity < 1 ||
 				(Entry.TargetSlot != EGridEquipmentSlot::None && Entry.Quantity != 1))
 			{
 				return false;

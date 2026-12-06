@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Runtime/Items/GridItemSubsystem.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 /** Read-only identity, fixed level and static metadata for contained items. */
 struct FGridReceptacleItemMetadataReadView
@@ -20,7 +21,7 @@ struct FGridReceptacleItemMetadataReadModel
     {
         FGridReceptacleItemMetadataReadView View;
         View.bRegisteredIdentity = Registry && Registry->ContainsItem(ItemId);
-        if (ItemId.IsNone() || ItemLevel < 0 || ItemLevel > 20)
+        if (ItemId.IsNone() || !GridItemLevel::IsPhysical(ItemLevel))
         {
             return View;
         }

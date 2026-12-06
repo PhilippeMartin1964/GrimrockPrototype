@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "UI/UILocalizationText.h"
 
 /** Shared absolute item presentation, independent of any UMG widget. */
@@ -8,7 +9,7 @@ namespace GridItemPresentationText
 {
     inline FText FormatLevel(int32 Level)
     {
-        if (Level < 1 || Level > 20)
+        if (!GridItemLevel::IsArmament(Level))
         {
             return FText::GetEmpty();
         }

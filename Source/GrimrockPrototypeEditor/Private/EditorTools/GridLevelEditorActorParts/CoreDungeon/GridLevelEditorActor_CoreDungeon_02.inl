@@ -23,7 +23,7 @@
 		for (const FGridReceptacleInitialItemConfig& InitialItem : InitialContent)
 		{
 			if (InitialItem.ItemId.IsNone() ||
-				InitialItem.ItemLevel < 0 || InitialItem.ItemLevel > 20 || InitialItem.Quantity < 1)
+				!GridItemLevel::IsPhysical(InitialItem.ItemLevel) || InitialItem.Quantity < 1)
 				return TEXT("ERROR_INVALID_INITIAL_CONTENT");
 		}
 		return TEXT("OK_INITIAL_CONTENT");
@@ -48,7 +48,7 @@
 			if (!LooseItemInstance.ItemId.IsNone()) ++ItemPlacementsUsingDefinitionId;
 			const bool bHasPhysicalFields = LooseItemInstance.InstanceId.IsValid() &&
 				!LooseItemInstance.ItemId.IsNone() && LooseItemInstance.Quantity > 0 &&
-				LooseItemInstance.ItemLevel >= 0 && LooseItemInstance.ItemLevel <= 20;
+				GridItemLevel::IsPhysical(LooseItemInstance.ItemLevel);
 			Result += FString::Printf(TEXT("  Item ObjectId=%s Cell=(%d,%d) ItemId=%s N%d Status=%s\n"),
 				*LooseItemInstance.InstanceId.ToString(), LooseItemInstance.CellX, LooseItemInstance.CellY,
 				*LooseItemInstance.ItemId.ToString(), LooseItemInstance.ItemLevel,

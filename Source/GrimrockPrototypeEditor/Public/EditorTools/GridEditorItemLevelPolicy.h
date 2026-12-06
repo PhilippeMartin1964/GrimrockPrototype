@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Runtime/Items/GridItemSubsystem.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 /** Editor-only validation of NEW authored levels; never touches SaveGame instances. */
 struct FGridEditorItemLevelPolicy
@@ -12,7 +13,7 @@ struct FGridEditorItemLevelPolicy
 	{
 		if (!IsValid(Registry) || !Registry->IsConfigured() ||
 			!Registry->ContainsItem(ItemId) ||
-			PhysicalLevel < 0 || PhysicalLevel > 20)
+			!GridItemLevel::IsPhysical(PhysicalLevel))
 		{
 			return false;
 		}

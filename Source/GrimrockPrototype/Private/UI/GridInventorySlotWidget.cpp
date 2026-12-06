@@ -1,4 +1,5 @@
 #include "UI/GridInventorySlotWidget.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "InputCoreTypes.h"
@@ -252,7 +253,7 @@ FGridItemTooltipView UGridInventorySlotWidget::GetTooltipView() const
 	View.ItemDefinitionId = CachedItem.ItemDefinitionId;
 	View.Icon = CachedIconTexture;
 	View.VisualId = CachedVisualId;
-	View.bHasItemLevel = CachedItem.ItemLevel >= 1 && CachedItem.ItemLevel <= 20;
+	View.bHasItemLevel = GridItemLevel::IsArmament(CachedItem.ItemLevel);
 	View.ItemLevel = View.bHasItemLevel ? CachedItem.ItemLevel : 0;
 	View.DisplayName = GridInventoryItemPresentation::GetDisplayName(CachedItem, Metadata);
 	View.Description = Metadata ? Metadata->Description : FText::GetEmpty();

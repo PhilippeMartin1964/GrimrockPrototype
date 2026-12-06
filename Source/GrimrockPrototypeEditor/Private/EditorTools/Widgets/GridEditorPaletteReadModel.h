@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/GridObjectPaletteAsset.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 
 /** Editor-only, read-only projection from the same canonical registry used
@@ -38,7 +39,7 @@ struct FGridEditorPaletteReadModel
             !Registry->ContainsItem(Entry.ItemId) ||
             Entry.DefaultWorldObjectDefinition ||
             Entry.Icon || Entry.DefaultMonsterDefinition || Entry.DefaultStoryCompanionDefinition ||
-            Entry.DefaultItemLevel < 0 || Entry.DefaultItemLevel > 20)
+            !GridItemLevel::IsPhysical(Entry.DefaultItemLevel))
         {
             return Out; // Invalid canonical identity never uses legacy text/icon.
         }

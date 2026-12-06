@@ -1,4 +1,5 @@
 #include "GridItemWorkshopSession.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 bool FGridItemWorkshopSession::Rebuild()
 {
@@ -50,7 +51,7 @@ bool FGridItemWorkshopSession::Rebuild()
 	if (!PreviousId.IsNone() && Registry->ContainsItem(PreviousId))
 	{
 		Select(PreviousId);
-		if (View.HasLevel() && PreviousLevel >= 1 && PreviousLevel <= 20)
+		if (View.HasLevel() && GridItemLevel::IsArmament(PreviousLevel))
 		{
 			SelectLevel(PreviousLevel);
 		}
@@ -68,7 +69,7 @@ bool FGridItemWorkshopSession::Select(FName Id)
 
 bool FGridItemWorkshopSession::SelectLevel(int32 Level)
 {
-	if (!View.HasLevel() || SelectedId.IsNone() || Level < 1 || Level > 20)
+	if (!View.HasLevel() || SelectedId.IsNone() || !GridItemLevel::IsArmament(Level))
 	{
 		return false;
 	}

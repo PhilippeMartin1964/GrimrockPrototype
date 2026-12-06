@@ -1,4 +1,5 @@
 #include "EditorTools/GridLevelEditorActor.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 #if WITH_EDITOR
 #include "Containers/Ticker.h"

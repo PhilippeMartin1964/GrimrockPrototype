@@ -1,4 +1,5 @@
 #include "Runtime/Monsters/GridMonsterDefinitionAsset.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Monsters/GridMonsterCategoryAsset.h"
 #include "Runtime/Monsters/GridMonsterActor.h"
 #include "Runtime/Monsters/GridMonsterBalanceTypes.h"
@@ -16,7 +17,7 @@ FName FGridMonsterLootEntry::GetResolvedItemDefinitionId() const
 bool FGridMonsterLootEntry::IsValidDefinition() const
 {
 	return !ItemDefinitionId.IsNone() && FMath::IsFinite(DropChance) && DropChance >= 0.0f && DropChance <= 1.0f && MinQuantity > 0 &&
-		MaxQuantity >= MinQuantity && ItemLevel >= 0 && ItemLevel <= 20;
+		MaxQuantity >= MinQuantity && GridItemLevel::IsPhysical(ItemLevel);
 }
 
 void UGridMonsterDefinitionAsset::PostLoad()
