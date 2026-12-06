@@ -202,3 +202,49 @@ bool FGridItemWorkshopSession::ResolveStrike(FName ActionId, bool bHit, bool bCr
 	Out = MoveTemp(Plan);
 	return true;
 }
+
+bool FGridItemWorkshopSession::ResolveDefense(FName Event, FGridWorkshopMediaChannel& Out) const
+{
+	Out = FGridWorkshopMediaChannel();
+	if (!Registry.IsValid() || !View.HasLevel()) return false;
+	const FGridActionPresentation* Profile = Registry->FindEquipmentDefensePresentationForItem(View.Item.ItemId, View.Item.ItemLevel);
+	if (!Profile || !Profile->IsValid()) return false;
+	FGridWorkshopMediaChannel Channel;
+	Channel.PresentationId = Profile->PresentationId;
+	Channel.Event = Event;
+	if (Event == FName(TEXT("Parry")))
+	{
+		Channel.Audio = Profile->ParryAudio;
+		Channel.VFX = Profile->ParryVFX;
+	}
+	else if (Event == FName(TEXT("Block")))
+	{
+		Channel.Audio = Profile->BlockAudio;
+		Channel.VFX = Profile->BlockVFX;
+	}
+	else if (Event == FName(TEXT("MagicalBlock")))
+	{
+		Channel.Audio = Profile->MagicalBlockAudio;
+		Channel.VFX = Profile->MagicalBlockVFX;
+	}
+	else return false;
+	Out = MoveTemp(Channel);
+	return true;
+}
+
+bool FGridItemWorkshopSession::ResolveProjectile(FName ActionId, float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const
+{
+	Out = FGridWorkshopProjectilePlan();
+	FGridResolvedBoundAction Bound;
+	if (!Registry.IsValid() || !View.HasAttackStats() || !View.Item.Weapon.Projectile.bEnabled ||
+		!Registry->ResolveBoundAction(View.Item, ActionId, Bound) || Bound.Action.Kind != EGridActionKind::Attack ||
+		!Bound.Presentation.Projectile.IsValid() || !Bound.Presentation.Projectile.HasMedia() ||
+		!FMath::IsFinite(ContactSeconds) || ContactSeconds < .01f || ContactSeconds > 10.f)
+	{
+		return false;
+	}
+	Out.Cues = Bound.Presentation.Projectile;
+	Out.ContactSeconds = ContactSeconds;
+	Out.bCollision = bCollision;
+	return true;
+}

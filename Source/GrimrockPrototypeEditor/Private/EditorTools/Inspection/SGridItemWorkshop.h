@@ -45,6 +45,12 @@ private:
 	FReply PlayMedia();
 	FReply PlayVFX();
 	FReply PlayStrike();
+	FReply PlayDefense();
+	FReply PlayProjectile();
+	void AdvanceProjectile(float Delta);
+	void EmitCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex,
+		int32 SystemIndex, TStrongObjectPtr<UAudioComponent>& Voice, const TCHAR* Stage);
+	void PreloadCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex, int32 SystemIndex);
 	void AdvanceStrike(float Delta);
 	bool StartAudioVoice(TSoftObjectPtr<USoundBase> Reference, float Volume, float Pitch, TStrongObjectPtr<UAudioComponent>& Voice);
 	void EmitStrikeMedia(bool bImpact);
@@ -77,6 +83,10 @@ private:
 	TStrongObjectPtr<UAudioComponent> ImpactVoice;
 	FGridWorkshopStrikePlan StrikePlan;
 	FGridWorkshopStrikeClock StrikeClock;
+	FGridWorkshopProjectilePlan ProjectilePlan;
+	FGridWorkshopProjectileClock ProjectileClock;
+	float ProjectileContactSeconds = .5f;
+	bool bProjectileCollision = true;
 	TArray<TStrongObjectPtr<UObject>> StrikeAssets;
 	FString StrikeWarnings;
 	bool bStrikeHit = true;

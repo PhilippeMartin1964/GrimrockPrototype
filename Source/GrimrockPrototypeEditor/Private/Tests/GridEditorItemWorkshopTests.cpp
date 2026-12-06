@@ -180,6 +180,48 @@ bool FGridEditorItemWorkshopStrikeTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopDefenseProjectileTest,
+	"Grimrock.Editor.Items.Inspection.Playback.DefenseProjectile",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopDefenseProjectileTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	if (!TestTrue(TEXT("Production registry"), Session.Rebuild())) return false;
+	FGridWorkshopMediaChannel Defense;
+	if (!TestTrue(TEXT("Main-gauche"), Session.Select(TEXT("Weapon_MainGauche_01"))) ||
+		!TestTrue(TEXT("Native parry"), Session.ResolveDefense(TEXT("Parry"), Defense))) return false;
+	TestTrue(TEXT("Parry audio and VFX exist"), !Defense.Audio.Sounds.IsEmpty() && !Defense.VFX.Systems.IsEmpty());
+	TestTrue(TEXT("Defense is not an attack binding"), Defense.ActionId.IsNone());
+	if (!TestTrue(TEXT("Passive shield"), Session.Select(TEXT("Weapon_RoundShield_01"))) ||
+		!TestTrue(TEXT("Native block"), Session.ResolveDefense(TEXT("Block"), Defense))) return false;
+	TestEqual(TEXT("Four native shield contacts"), Defense.Audio.Sounds.Num(), 4);
+	TestFalse(TEXT("Unknown defense cue refused"), Session.ResolveDefense(TEXT("Invalid"), Defense));
+	TestTrue(TEXT("Rejected cue clears media"), Defense.Audio.Sounds.IsEmpty() && Defense.VFX.Systems.IsEmpty());
+	FGridWorkshopProjectilePlan Plan;
+	if (!TestTrue(TEXT("Production bow"), Session.Select(TEXT("Weapon_RecurveBow_01"))) ||
+		!TestTrue(TEXT("Projectile cues"), Session.ResolveProjectile(TEXT("Attack_RecurveBow_01"), .5f, true, Plan))) return false;
+	TestTrue(TEXT("Native three stages"), !Plan.Cues.ReleaseVFX.Systems.IsEmpty() &&
+		!Plan.Cues.CollisionVFX.Systems.IsEmpty() && !Plan.Cues.StopVFX.Systems.IsEmpty());
+	FGridWorkshopProjectileClock Clock;
+	Clock.Start();
+	TestFalse(TEXT("No premature contact"), Clock.Advance(Plan, .05f));
+	int32 Contacts = 0;
+	for (int32 I = 0; I < 20; ++I) Contacts += Clock.Advance(Plan, .05f) ? 1 : 0;
+	TestEqual(TEXT("Exactly one terminal event"), Contacts, 1);
+	TestFalse(TEXT("Clock ends"), Clock.bRunning);
+	Clock.Start();
+	Clock.Stop();
+	TestFalse(TEXT("Cancelled flight does not emit terminal cue"), Clock.Advance(Plan, 1.f));
+	TestTrue(TEXT("Stop without collision"), Session.ResolveProjectile(TEXT("Attack_RecurveBow_01"), .5f, false, Plan));
+	TestFalse(TEXT("No simulated collision"), Plan.bCollision);
+	TestFalse(TEXT("Invalid time refused"), Session.ResolveProjectile(TEXT("Attack_RecurveBow_01"), -1.f, true, Plan));
+	TestFalse(TEXT("Invalid plan cleared"), Plan.Cues.HasMedia());
+	if (!TestTrue(TEXT("Melee sword"), Session.Select(TEXT("Weapon_StraightSword_01")))) return false;
+	TestFalse(TEXT("No projectile invented for melee"), Session.ResolveProjectile(TEXT("Attack_StraightSword_01"), .5f, true, Plan));
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopOrbitTest,
 	"Grimrock.Editor.Items.Inspection.Orbit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

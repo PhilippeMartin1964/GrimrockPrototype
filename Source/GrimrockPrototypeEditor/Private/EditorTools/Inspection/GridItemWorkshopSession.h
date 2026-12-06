@@ -87,6 +87,31 @@ struct FGridWorkshopStrikeClock
 	}
 };
 
+/** Scripted cues only; no physical flight or gameplay transaction. */
+struct FGridWorkshopProjectilePlan
+{
+	FGridProjectileActionPresentation Cues;
+	float ContactSeconds = 0.f;
+	bool bCollision = true;
+};
+
+struct FGridWorkshopProjectileClock
+{
+	float Elapsed = 0.f;
+	bool bRunning = false;
+
+	void Start() { Elapsed = 0.f; bRunning = true; }
+	void Stop() { Elapsed = 0.f; bRunning = false; }
+	bool Advance(const FGridWorkshopProjectilePlan& Plan, float Delta)
+	{
+		if (!bRunning) return false;
+		Elapsed = FMath::Min(Plan.ContactSeconds, Elapsed + FMath::Clamp(Delta, 0.f, .10f));
+		if (Elapsed < Plan.ContactSeconds) return false;
+		bRunning = false;
+		return true;
+	}
+};
+
 /** Session-only registry projection; no world, physical instance or asset writes. */
 class FGridItemWorkshopSession
 {
@@ -98,6 +123,8 @@ public:
 	void ClearSelection();
 	bool ResolveStrike(FName ActionId, bool bHit, bool bCritical, EGridAttackImpactSurface Surface,
 		bool bDelayed, FGridWorkshopStrikePlan& Out) const;
+	bool ResolveDefense(FName Event, FGridWorkshopMediaChannel& Out) const;
+	bool ResolveProjectile(FName ActionId, float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const;
 	void GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const;
 	void Filter(const FString& Search, EGridWorkshopFilter Mode, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const;
 

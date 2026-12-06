@@ -255,6 +255,7 @@ void SGridItemWorkshop::Tick(const FGeometry& Geometry, double Time, float Delta
 		}
 	}
 	AdvanceStrike(Delta);
+	AdvanceProjectile(Delta);
 	if (PendingComparisonLevel != INDEX_NONE)
 	{
 		const int32 Level = PendingComparisonLevel;
@@ -645,6 +646,49 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 				PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld; })
 			.OnClicked(this, &SGridItemWorkshop::PlayStrike)
 		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+		[
+			SNew(SButton).Text(LOCTEXT("PlayDefense", "Simuler la défense sélectionnée (médias seuls)"))
+			.IsEnabled_Lambda([this]()
+			{
+				return SelectedMedia && SelectedMedia->ActionId.IsNone() &&
+					PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
+			})
+			.OnClicked(this, &SGridItemWorkshop::PlayDefense)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ProjectileTitle", "Projectile — médias départ/contact/arrêt (sans vol physique)"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(LOCTEXT("ProjectileTime", "Délai de contact simulé (s)"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SSpinBox<float>).MinValue(.01f).MaxValue(10.f).MinSliderValue(.1f).MaxSliderValue(2.f)
+			.Value_Lambda([this]() { return ProjectileContactSeconds; })
+			.OnValueChanged_Lambda([this](float V) { StopMedia(); ProjectileContactSeconds = V; })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SCheckBox)
+			.IsChecked_Lambda([this]() { return bProjectileCollision ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+			.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); bProjectileCollision = State == ECheckBoxState::Checked; })
+			[
+				SNew(STextBlock).Text(LOCTEXT("ProjectileContact", "Avec collision avant arrêt"))
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("PlayProjectile", "Rejouer les événements du projectile"))
+			.IsEnabled_Lambda([this]()
+			{
+				return SelectedMedia && SelectedMedia->Event == FName(TEXT("ProjectileRelease")) &&
+					PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
+			})
+			.OnClicked(this, &SGridItemWorkshop::PlayProjectile)
+		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return MediaStatus; })
@@ -735,6 +779,8 @@ void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channe
 void SGridItemWorkshop::StopMedia()
 {
 	StrikeClock.Stop();
+	ProjectileClock.Stop();
+	ProjectilePlan = FGridWorkshopProjectilePlan();
 	StrikePlan = FGridWorkshopStrikePlan();
 	StrikeWarnings.Reset();
 	if (ImpactVoice.IsValid())
@@ -904,6 +950,111 @@ void SGridItemWorkshop::AdvanceStrike(float Delta)
 	MediaStatus = FText::FromString(FString::Printf(TEXT("%.2f / %.2f s | Contact %.2f s | %s%s"),
 		StrikeClock.Elapsed, StrikePlan.EndSeconds, StrikePlan.ImpactSeconds,
 		StrikeClock.bRunning ? TEXT("Lecture") : TEXT("Frappe terminée (médias en fin de lecture)"), *StrikeWarnings));
+}
+
+void SGridItemWorkshop::PreloadCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex, int32 SystemIndex)
+{
+	if (Audio.Sounds.IsValidIndex(AudioIndex))
+	{
+		if (USoundBase* Asset = Audio.Sounds[AudioIndex].LoadSynchronous()) StrikeAssets.Emplace(Asset);
+	}
+	if (VFX.Systems.IsValidIndex(SystemIndex))
+	{
+		if (UNiagaraSystem* Asset = VFX.Systems[SystemIndex].LoadSynchronous()) StrikeAssets.Emplace(Asset);
+	}
+}
+
+void SGridItemWorkshop::EmitCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex,
+	int32 SystemIndex, TStrongObjectPtr<UAudioComponent>& Voice, const TCHAR* Stage)
+{
+	if (!Audio.Sounds.IsValidIndex(AudioIndex))
+	{
+		StrikeWarnings += FString::Printf(TEXT("\n%s : audio non configuré"), Stage);
+	}
+	else if (!StartAudioVoice(Audio.Sounds[AudioIndex], Audio.VolumeMultiplier, FMath::Lerp(Audio.PitchMin, Audio.PitchMax, .5f), Voice))
+	{
+		StrikeWarnings += FString::Printf(TEXT("\n%s : audio indisponible"), Stage);
+	}
+	if (!VFX.Systems.IsValidIndex(SystemIndex))
+	{
+		StrikeWarnings += FString::Printf(TEXT("\n%s : VFX non configuré"), Stage);
+	}
+	else if (!PreviewViewport->PlayEventVFX(VFX, SystemIndex, false, false))
+	{
+		StrikeWarnings += FString::Printf(TEXT("\n%s : VFX indisponible"), Stage);
+	}
+}
+
+FReply SGridItemWorkshop::PlayDefense()
+{
+	StopMedia();
+	FGridWorkshopMediaChannel Channel;
+	if (!SelectedMedia || !SelectedMedia->ActionId.IsNone() || !PreviewViewport.IsValid() ||
+		PreviewResult != EGridItemPreviewResult::Ready || !GEditor || GEditor->PlayWorld ||
+		!Session.ResolveDefense(SelectedMedia->Event, Channel) || Channel.PresentationId != SelectedMedia->PresentationId)
+	{
+		MediaStatus = LOCTEXT("DefenseUnavailable", "Défense non résolue.");
+		return FReply::Handled();
+	}
+	const int32 AudioIndex = MediaVariant - 1;
+	const int32 SystemIndex = VFXVariant - 1;
+	if ((!Channel.Audio.Sounds.IsEmpty() && !Channel.Audio.Sounds.IsValidIndex(AudioIndex)) ||
+		(!Channel.VFX.Systems.IsEmpty() && !Channel.VFX.Systems.IsValidIndex(SystemIndex)))
+	{
+		MediaStatus = LOCTEXT("DefenseVariantInvalid", "Variante de défense hors limites.");
+		return FReply::Handled();
+	}
+	PreloadCue(Channel.Audio, Channel.VFX, AudioIndex, SystemIndex);
+	EmitCue(Channel.Audio, Channel.VFX, AudioIndex, SystemIndex, MediaAudio, *Channel.Event.ToString());
+	MediaStatus = FText::FromString(FString::Printf(TEXT("Défense : %s — démonstration, réserve physique %d / magique %d ; aucune absorption calculée.%s"),
+		*Channel.Event.ToString(), Session.GetView().GetNominalPhysicalArmor(), Session.GetView().GetNominalMagicalArmor(), *StrikeWarnings));
+	return FReply::Handled();
+}
+
+FReply SGridItemWorkshop::PlayProjectile()
+{
+	StopMedia();
+	if (!SelectedMedia || !PreviewViewport.IsValid() || PreviewResult != EGridItemPreviewResult::Ready ||
+		!GEditor || GEditor->PlayWorld || !Session.ResolveProjectile(SelectedMedia->ActionId, ProjectileContactSeconds, bProjectileCollision, ProjectilePlan))
+	{
+		MediaStatus = LOCTEXT("ProjectileUnavailable", "Projectile non résolu.");
+		return FReply::Handled();
+	}
+	const auto& Cues = ProjectilePlan.Cues;
+	PreloadCue(Cues.ReleaseAudio, Cues.ReleaseVFX, 0, 0);
+	if (ProjectilePlan.bCollision) PreloadCue(Cues.CollisionAudio, Cues.CollisionVFX, 0, 0);
+	PreloadCue(FGridAudioVariants(), Cues.StopVFX, 0, 0);
+	ProjectileClock.Start();
+	EmitCue(Cues.ReleaseAudio, Cues.ReleaseVFX, 0, 0, MediaAudio, TEXT("Release"));
+	MediaStatus = FText::FromString(FString(TEXT("Départ — aperçu des médias, sans vol physique")) + StrikeWarnings);
+	return FReply::Handled();
+}
+
+void SGridItemWorkshop::AdvanceProjectile(float Delta)
+{
+	if (!ProjectileClock.bRunning) return;
+	if (!PreviewViewport.IsValid() || !GEditor || GEditor->PlayWorld)
+	{
+		StopMedia();
+		return;
+	}
+	if (!ProjectileClock.Advance(ProjectilePlan, Delta)) return;
+	const auto& Cues = ProjectilePlan.Cues;
+	if (ProjectilePlan.bCollision)
+	{
+		EmitCue(Cues.CollisionAudio, Cues.CollisionVFX, 0, 0, ImpactVoice, TEXT("Collision"));
+	}
+	// Stop is a VFX-only authored cue. Do not invent a stop sound.
+	if (!Cues.StopVFX.Systems.IsEmpty() && !PreviewViewport->PlayEventVFX(Cues.StopVFX, 0, false, false))
+	{
+		StrikeWarnings += TEXT("\nStop : VFX indisponible");
+	}
+	else if (Cues.StopVFX.Systems.IsEmpty())
+	{
+		StrikeWarnings += TEXT("\nStop : VFX non configuré");
+	}
+	MediaStatus = FText::FromString(FString(ProjectilePlan.bCollision ? TEXT("Collision puis arrêt") : TEXT("Arrêt sans collision")) +
+		TEXT(" — médias seuls") + StrikeWarnings);
 }
 
 void SGridItemWorkshop::OnBeginPIE(bool)
