@@ -1515,3 +1515,12 @@ Les variantes visuelles passent par `ArchetypeId` et par les assets d’archéty
 - État du code : `FinishCombat(Victory)` existe, mais la recharge n'y est pas encore ; `IsPartyAtRest` n'est **pas** du repos. La sauvegarde disque et les chemins de dégâts de surfaces/restauration d'alliés requièrent revue.
 - Ce commit ne change **aucun gameplay** et ne valide aucun test Unreal. Les phases d'exécution seront RPG-SHIELD02.2 (fin de combat), .3 (repos), .4 (chemins de dégâts/restauration), .5 (persistance).
 - Source de vérité : [RPG_Shields_Protection_Contract_v0_2.md](../Rules/RPG_Shields_Protection_Contract_v0_2.md) ; v0.1 conservée avec renvoi historique.
+
+---
+
+## 2026-12-06 — ARMEMENT-LEVEL05 : cinq niveaux d'armement
+
+- Décision propriétaire : ARM N1–N5, niveau physique fixe ; rareté indépendante, uniques nommés conservés. N0 non ARM et niveau personnage inchangés. Pas de multiplicateur WD de rareté ni de forge qui monte le niveau.
+- Conserver 82 archétypes, 22 ARM matérialisés, 14 onglets du classeur vérifié. Ancres statistiques candidates 1/6/10/15/20 ; migration par bande, avec différence de caractéristiques intermédiaires explicitement assumée et à recetter.
+- Protéger les sauvegardes v27 et les données natives ; pas de conversion implicite ni de runtime intermédiaire incohérent. Reporter dorure et suite d'INSPECTION02 jusqu'au nouveau socle.
+- Contrat cible : [ARMEMENT-LEVEL05](Armement/ARMEMENT_LEVEL05_SPECIFICATION.md). Le runtime N1–20 reste autoritaire avant la bascule.

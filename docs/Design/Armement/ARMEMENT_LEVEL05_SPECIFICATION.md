@@ -1,0 +1,105 @@
+# ARMEMENT-LEVEL05 — Cinq niveaux physiques d'armement
+
+**Décision fonctionnelle approuvée le 06.12.2026.** Base Git `6f3d6b0c598cdc40a7e127ac21b10da7b9ffcd90` : SilentTask et LocalAuto SUCCESS. Le propriétaire valide le passage de vingt à cinq niveaux et confirme la séparation niveau / rareté / identité unique. Ce document définit la cible et le premier lot documentaire ; le runtime reste N1–N20 jusqu'à une bascule validée. Ne pas interpréter le présent document comme une migration déjà exécutée.
+
+## 1. Invariants et périmètre
+
+- ARM : cinq niveaux entiers physiques N1–N5 ; non ARM : N0 inchangé. Le niveau des personnages, leur XP et les autres progressions ne sont pas modifiés.
+- Un niveau d'armement est fixé à la création de l'instance. Forge, runes, alchimie, réparation et affixes ne font pas monter ce niveau.
+- Les cinq raretés existantes restent indépendantes du niveau : Commun (#92999F), Rare (#42A75B), Épique (#368DDF), Légendaire (#9B59D0), Unique (#D4A23A). Le dernier libellé est une catégorie narrative, pas un sixième niveau ni une garantie de puissance. Une arme Commune N5 et une Rare N1 sont légitimes. Aucun multiplicateur WD automatique de rareté. Les nombres d'affixes et chasses du classeur restent des propositions existantes ; ne pas les implémenter ici.
+- Les objets uniques nommés conservent leur identité, archétype de base, niveau fixe, pouvoir propre et acquisition. Leur niveau ne dérive pas du nom ou de la rareté ; les douze concepts UNI001–UNI012 du classeur restent des concepts tant qu'ils ne sont pas matérialisés. Ne pas créer de nouvelles définitions ni de bonus inventés.
+- Conserver les 82 ArchetypeId, 48 définitions concrètes dont 22 ARM, la possession unique, ItemId, RuntimeObjectId, les quatre catalogues et DA_ItemSystem. UGridItemSubsystem::ResolveItem reste l'unique point de lecture. Aucun second registre, aucune table de 410 DataAssets, aucun nouveau mesh ni changement de politique de main, PA, portée, classe, type de dégâts, projectile ou action.
+- Suspendre la suite d'ARMEMENT-INSPECTION02.3B.7 (dorure) et 02.4A/B jusqu'au nouveau socle. Ne pas perdre les matériaux/masques et la recette artistique locale. Les paramètres effectifs de rugosité/gravures existants restent fonctionnels dans la version N1–20 de transition.
+
+## 2. Source éditoriale vérifiée
+
+Classeur source : [ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_20_ARMEMENT01_2.xlsx](../ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_20_ARMEMENT01_2.xlsx), blob Git `c89e0b1a6c14956820b5d8f2fcb765d239768d71` au SHA de base. Lecture du ZIP/XML interne via les octets fournis par GitHub : 14 onglets (les documents historiques en annoncent 12), 82 lignes d'archétypes (4–85), 1640 profils (4–1643), 22 colonnes A:V dans la table de niveaux. Les colonnes M:N:O (nombre de dés, faces officielles, constante) sont l'autorité des dégâts ; E/F/L/U sont les projections, Q/R/S les cibles et écarts. G/H sont les protections, I/J/K les PA/portée/poids. Les dés légaux restent d4/d6/d8/d10/d12/d20 ; 260 profils passifs historiques n'ont pas de dés offensifs. La courbe de cibles utilise k1=0,11 et k2=0,016 sur le niveau historique ; elle ne régénère pas les dés.
+
+Le classeur cible garde les 14 onglets, les formats, références, unités et textes approuvés. Un seul fichier éditorial courant (renommage vers Niveaux_1_5 après recette ; l'ancien reste dans Git). Pendant préparation, le candidat est explicitement non autoritaire. Ne pas substituer un classeur condensé ou des valeurs inventées.
+
+| Onglet | Travail LEVEL05.2 |
+| --- | --- |
+| Lisez-moi | N1–5, 410 profils, 14 onglets, lien de provenance |
+| Catalogue | 82 identités et valeurs N1 inchangées ; réparer les liens vers la table de profils |
+| Niveaux 1-20 | Renommer Niveaux 1-5, 410 lignes, colonnes existantes et provenance historique explicite |
+| Raretés | Conserver les 5 catégories et codes ; exemples de niveau valides |
+| Classes | Préserver les six classes et leurs affinités |
+| Améliorations | Conserver le niveau immuable et les recettes, revoir uniquement exemples/seuils ARM |
+| Uniques | 12 concepts, préserver noms/pouvoirs/acquisition ; convertir le niveau natif avec la règle de migration |
+| Paramètres | Maximum ARM 5 ; cibles historiques remappées, pas de simple remplacement de 20 dans la formule |
+| Implémentation UE5 | Contrat actuel et cible, ne pas restaurer les pipelines retirés |
+| Affixes | Préserver le contenu et le statut proposé |
+| Pénalités de niveau | Proposition non approuvée : ne plus comparer directement niveau ARM N1–5 et niveau personnage ; suspendre les exemples et recalibrer séparément |
+| Contrat synthèse | Actualiser les règles de niveau et distinguer anciennes propositions / contrat courant |
+| Narratif | Préserver intégralement (82 archétypes, textes et statuts) |
+| Dimensions 3D | Préserver intégralement les gabarits, formats et statuts |
+
+## 3. Base mécanique de conversion
+
+Séparer deux fonctions : (a) la sélection de cinq profils de référence dans la source ; (b) la conversion d'un niveau historique d'une instance ou d'un placement. Elles ne sont pas des fallbacks runtime.
+
+| Nouveau niveau | Finition | Ancien niveau de référence des stats (candidat initial) | Ancienne bande à migrer |
+| --- | --- | ---: | --- |
+| 1 | Brut | 1 | 1–4 |
+| 2 | Soigné | 6 | 5–8 |
+| 3 | Gravé | 10 | 9–12 |
+| 4 | Magistral | 15 | 13–16 |
+| 5 | Mythique | 20 | 17–20 |
+
+Les ancres sont la proposition acceptée comme point de départ du chantier, pas un équilibrage final. Prélever chaque profil de dés et protections à l'identique, sans arrondir/interpoler les faces, sans multiplier le WD. Les anciens niveaux 1 et 20 gardent leurs profils respectifs. La conversion regroupe les niveaux historiques par bande (`1 + (OldLevel - 1) / 4`, division entière sur une valeur validée 1..20). Elle peut augmenter ou diminuer les caractéristiques d'un objet intermédiaire ; ne pas promettre la parité exacte d'un N2–19. N0 non ARM est inchangé ; valeurs invalides refusées, jamais clampées. Après bascule, aucune conversion dans ResolveItem ; N6–20 refusés. Les références de seuil historiques sont converties explicitement ; tester notamment le glint des catalyseurs N17 → N5 et les seuils d'ornement, pas la création d'effets nouveaux.
+
+Exemple réel lu dans l'onglet de niveaux (ARM014, lignes 264, 269, 273, 278, 283) :
+
+| Nouveau N | Ancien N | Jet | Min | Max | Moyenne |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 1 | 1 | 1d4 + 2 | 3 | 6 | 4,5 |
+| 2 | 6 | 1d4 + 8 | 9 | 12 | 10,5 |
+| 3 | 10 | 1d8 + 12 | 13 | 20 | 16,5 |
+| 4 | 15 | 1d12 + 22 | 23 | 34 | 28,5 |
+| 5 | 20 | 2d10 + 33 | 35 | 53 | 44 |
+
+L'épée conserve 2 PA, portée 1, poids 1,4 kg et armures nulles. La moyenne N5/N1 est ~9,78 ; c'est l'amplitude existante, non un nouvel objectif d'équilibrage. Examiner les sauts de puissance, la hiérarchie des familles, les résistances/armures, PV des monstres et la cadence de butin avant validation de la cible. Le test d'oracle doit couvrir tous les profils, pas seulement ARM014. Attendus structurels : 82×5=410 profils, dont 65 passifs (13 archétypes, sous réserve du contrôle de passivité de toutes les lignes), 22×5=110 profils jouables. Les 60 archétypes non matérialisés restent non jouables.
+
+Le catalogue natif existant repose sur cinq règles de croissance par archétype et exceptions absolues. Recalculer les règles sur cinq points en conservant exactement les profils du nouveau XLSX validé ; ne pas réintroduire les anciennes structures retirées. Choisir la représentation la plus simple après contrôle de la capacité des règles actuelles. Aucun calcul de croissance depuis le classeur à l'exécution.
+
+## 4. Progression artistique ARM014
+
+Les cinq FinishId existants deviennent une correspondance directe N1..5, au lieu de quatre niveaux par bande. Les valeurs finales déjà authorées peuvent être conservées au niveau 5 ; renommer proprement les champs N20 vers N5 avec protection de la migration native (pas de perte de valeur sérialisée, pas de doublon permanent). Coefficient alpha=(N−1)/4, unique, dérivé du niveau physique. N1 conserve strictement le matériau original ; même mesh, masques, UV et MID par instance.
+
+| N | Alpha | Rugosité delta | Gravures x | Dorure cible (à raccorder) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 0 | 0 | 1 | 0 |
+| 2 | 0,25 | -0,075 | 1,1875 | 0,25 |
+| 3 | 0,5 | -0,150 | 1,375 | 0,5 |
+| 4 | 0,75 | -0,225 | 1,5625 | 0,75 |
+| 5 | 1 | -0,300 | 1,75 | 1 |
+
+Rugosité (11/11), gravures (9/9), combinaison (7/7) déclarées validées en N1–20 ; catalogue combiné `6f3d6b0c` validé Windows. Dorure : recette native propriétaire 10/10, valeur finale choisie 1,0. Les modifications natives de dorure ne sont pas publiées au SHA de base, le troisième canal n'est pas encore raccordé en C++. Préserver ces modifications utilisateur ; publication native séparée si elles sont encore locales. La dorure décorative ne constitue pas une rareté ou un pouvoir. Les cinq grades restent à tester sous les éclairages Studio/Torche/Donjon et dans le jeu.
+
+## 5. Persistance et bascule atomique
+
+Le runtime actuel applique un contrôle exact de SaveVersion v27. Un entier 1..5 v27 n'a pas le même sens que 1..5 après conversion ; une conversion implicite à chaque lecture, un clamp ou un fallback sur ancien catalogue est donc interdit. Ne jamais remplacer les sauvegardes personnelles v27 ou les deux Readables protégés.
+
+Préparer un convertisseur explicite sur copies isolées avec marqueur/version du nouveau format (v28 proposé, à confirmer après inventaire des lecteurs exact-match). Énumérer chaque objet réellement possédé : inventaires, équipements, curseur, raccourcis par référence, monde courant et niveaux non chargés, réceptacles, transit PIT, projectiles, états des monstres et toutes les références d'instance concernées. Conserver quantité, GUID, ItemId, position, propriétaire, état mutable, alias et redirections légitimes. Convertir une seule fois, refuser les incohérences ; ne pas déduire les niveaux de la rareté. Pour les réserves d'armure d'équipement, ne pas les recharger implicitement : conserver la proportion restante ou la valeur plafonnée selon contrat validé après inspection du code ; le choix final doit être explicite et testé. Préserver les sauvegardes d'origine, comparer leurs SHA-256 avant/après, créer un nouveau slot distinct après recette sur copie et vérifier Save → quitter → Continue. Pas de lecteur legacy général ni de coexistence permanente de deux autorités. Les scripts de migration temporaires sont retirés après preuve et clôture, sauf outil de conversion réellement nécessaire aux sauvegardes protégées.
+
+Les placements L_Dungeon et autres .umap, DataAssets de niveau, presets de départ, contenus de réceptacles et drops doivent être inventoriés avant modification native. Utiliser les outils UE5.5.4, sauvegarder uniquement les packages effectivement concernés ; pas d'exclusion systématique de L_Dungeon, pas de modification de L_MainMenu non liée. Réaliser la conversion de schéma et des données dans un lot de bascule cohérent testé avec les assets cibles, sans publier un état intermédiaire rendant le jeu inutilisable. Préflight sans écriture, manifestes avant/après, contrôle de résolution pour chaque référence. Préserver le checkout utilisateur et le worktree permanent de validation.
+
+## 6. Plan de livraison
+
+| Lot | Livrable | Porte |
+| --- | --- | --- |
+| LEVEL05.1 | Contrat et décision, inventaire structurel du vrai XLSX, correspondance initiale | Validation documentaire et agent Windows |
+| LEVEL05.2 | Candidat XLSX N1–5, 410 profils vérifiés, formules/liens/14 onglets conservés, rapport des écarts et balance | Relecture mécanique du candidat ; aucun remplacement prématuré |
+| LEVEL05.3 | Préflight de conversion et tests du modèle cible, constante centrale du niveau ARM, contrôle des références et des sauvegardes | Les tests N1–20 de l'existant restent valides jusqu'à la bascule |
+| LEVEL05.4 | Bascule cohérente C++ + catalogues et packages natifs concernés, migration explicite des copies v27, publication du classeur cible | Build Editor/Shipping, Grimrock, validation native, Save/Continue |
+| LEVEL05.5 | Atelier, Examiner, tooltips, outils de placement, labels et sélecteurs N1–5 (intégrer à la bascule si nécessaires à l'intégrité du runtime) | Contrat UMG/localisation, GPU et PIE |
+| LEVEL05.6 | Recette globale : 410 profils, 110 jouables, 5 grades, loot, combat, réceptacles, monde, save, cook/package | SHA exact des validations Windows, preuve native et recette propriétaire |
+| INSPECTION02 | Reprise ARM014 dorure N5, garde/pommeau/poignée selon besoin, puis laboratoire 02.4A/B | Recette artistique des cinq niveaux, puis audiovisuel |
+
+Les jalons techniques ne sont pas des commits arbitraires par fichier. Respecter AGENTS.md : master exclusivement, parent/diff vérifiés, un commit par lot cohérent réversible, deux statuts Windows SUCCESS avant le lot technique suivant. Les statuts GPU/PIE et cook sont distincts. Aucune modification du moteur UE. Les nouveaux textes UI passent par UI.csv → ST_UI → WBP et le workflow localisé. Supprimer les anciennes constantes/règles/champs réellement devenus inutiles, après conversion native vérifiée. Ne pas transformer le chantier en audit général.
+
+**Tests minimum de la cible :** résolution exacte des 410 profils depuis oracle XLSX indépendant, identités et passivité, vrais dés et moyennes, limites ARM N0/N6 refusées, non ARM N0, déterminisme, absence de mutation mécanique par rareté/effets, tous les niveaux historiques 1..20 vers bande attendue, distinction v27/nouveau format, idempotence du convertisseur, maintien des GUID, réserves non rechargées, protection des originaux, sources de loot/placements/réceptacles, cinq grades et MID indépendants, parité atelier/Examiner/runtime, thresholds, tests UI/GPU/PIE et packaging.
+
+## 7. Situation du premier lot
+
+Les données structurées du classeur source sont inspectées via le connecteur GitHub ; aucune édition XLSX ni écriture native réalisée. Le fichier binaire n'a pas encore pu être transféré vers l'environnement d'édition de classeur ; conserver la version Git intacte et obtenir les octets exacts avant LEVEL05.2. Le fichier du projet indexé sous le même nom n'a pas de chemin autorisé de matérialisation. La dorure locale est préservée. Le contrat courant de résolution N1–20 reste en vigueur jusqu'au lot de bascule.

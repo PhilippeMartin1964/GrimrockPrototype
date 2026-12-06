@@ -1,5 +1,7 @@
 # ARMEMENT-INSPECTION02 — Plan d’implémentation détaillé
 
+> **06.12.2026 — décision ARMEMENT-LEVEL05 :** la progression N1–N20 documentée ci-dessous reste celle du runtime courant, mais la cible approuvée devient N1–N5, rareté indépendante. La suite artistique 02.3B.7 et le laboratoire 02.4A/B sont suspendus jusqu'au nouveau socle. Voir [contrat et plan LEVEL05](ARMEMENT_LEVEL05_SPECIFICATION.md). Les preuves historiques ne sont pas réécrites.
+
 **Version 1.0 — plan approuvé pour lancement, 26.11.2026**
 GrimrockPrototype · UE 5.5.4 · Visual Studio 2026 · master uniquement
 Base documentaire et code : `c6915461f3ec56b476ccf3803796411f2c0086be`.
