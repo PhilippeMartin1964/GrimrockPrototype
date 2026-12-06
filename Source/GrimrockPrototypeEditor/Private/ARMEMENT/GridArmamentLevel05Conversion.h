@@ -9,6 +9,28 @@ namespace GridArmamentLevel05Conversion
     inline constexpr int32 SourceLevels[] = {1, 6, 10, 15, 20};
     inline constexpr int32 TargetLevelCount = UE_ARRAY_COUNT(SourceLevels);
 
+    // Explicit migration from the historical authoring format only.
+    // Zero is reserved for non-armaments (or disabled optional thresholds).
+    // Failed conversions leave the destination unchanged.
+    inline bool TryMapSourceLevel(bool bArmament, int32 OldLevel, int32& OutLevel)
+    {
+        if (!bArmament)
+        {
+            if (OldLevel != 0)
+            {
+                return false;
+            }
+            OutLevel = 0;
+            return true;
+        }
+        if (OldLevel < 1 || OldLevel > 20)
+        {
+            return false;
+        }
+        OutLevel = 1 + (OldLevel - 1) / 4;
+        return true;
+    }
+
     // Preserve exact integer values, choosing the existing rule representation
     // with the fewest absolute exceptions. Ties retain the first candidate.
     inline FGridWeaponIntegerGrowthRule FitGrowth(const int32 (&Values)[TargetLevelCount])
