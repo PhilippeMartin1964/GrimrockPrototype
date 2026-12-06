@@ -123,6 +123,32 @@ struct FGridWorkshopMediaChannel
 	}
 };
 
+/** Relative changes to a selected native VFX channel; the source and its asset references stay intact. */
+struct FGridWorkshopVFXTrial
+{
+	FVector Offset = FVector::ZeroVector;
+	FRotator Rotation = FRotator::ZeroRotator;
+	float Scale = 1.f;
+	TOptional<FName> Socket;
+
+	bool IsActive() const
+	{
+		return Offset != FVector::ZeroVector || Rotation != FRotator::ZeroRotator || Scale != 1.f || Socket.IsSet();
+	}
+	FGridVFXVariants Project(const FGridVFXVariants& Source) const
+	{
+		FGridVFXVariants Result = Source;
+		if (!Source.Systems.IsEmpty())
+		{
+			Result.LocationOffset += Offset;
+			Result.RotationOffset += Rotation;
+			Result.Scale *= Scale;
+			if (Socket.IsSet()) Result.SocketName = Socket.GetValue();
+		}
+		return Result;
+	}
+};
+
 /** One scripted strike: no combat transaction, damage or invented media. */
 struct FGridWorkshopStrikePlan
 {

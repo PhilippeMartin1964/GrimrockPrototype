@@ -18,6 +18,7 @@
 #include "UObject/Package.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SNullWidget.h"
 #include "Widgets/Input/SSearchBox.h"
@@ -962,6 +963,105 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeProjectileVariantControls()
 		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("StopVFXVariant", "Arrêt : Niagara"), &FGridWorkshopProjectileVariants::StopVFX)];
 }
 
+void SGridItemWorkshop::ResetMediaTrial()
+{
+	StopMedia();
+	MediaVFXTrial = FGridWorkshopVFXTrial();
+	MediaVolume = SelectedMedia ? SelectedMedia->Audio.VolumeMultiplier : 1.f;
+	MediaPitch = SelectedMedia ? FMath::Lerp(SelectedMedia->Audio.PitchMin, SelectedMedia->Audio.PitchMax, .5f) : 1.f;
+}
+
+bool SGridItemWorkshop::CanTryMediaVFX() const
+{
+	return SelectedMedia && !SelectedMedia->VFX.Systems.IsEmpty() &&
+		PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
+}
+
+FText SGridItemWorkshop::MediaTrialDetails() const
+{
+	if (!SelectedMedia) return FText::GetEmpty();
+	const auto& Source = SelectedMedia->VFX;
+	const auto Proposed = MediaVFXTrial.Project(Source);
+	return FText::FromString(FString::Printf(TEXT("Écoute isolée : volume %.3f / pitch %.3f\nNiagara proposé : position %s cm | rotation %s ° | échelle %s | socket %s"),
+		MediaVolume, MediaPitch, *Proposed.LocationOffset.ToCompactString(), *Proposed.RotationOffset.ToCompactString(),
+		*Proposed.Scale.ToCompactString(), *Proposed.SocketName.ToString()));
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
+{
+	const auto Field = [this](const FText& Label, float Min, float Max, TFunction<float()> Read, TFunction<void(float)> Write) -> TSharedRef<SWidget>
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(Label)]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SSpinBox<float>).MinValue(Min).MaxValue(Max).Delta(.01f)
+				.IsEnabled(this, &SGridItemWorkshop::CanTryMediaVFX)
+				.Value_Lambda([Read]() { return Read(); })
+				.OnValueChanged_Lambda([this, Write](float Value) { StopMedia(); Write(Value); })
+			]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SButton).Text(LOCTEXT("ResetMediaTrialField", "Reset"))
+				.IsEnabled(this, &SGridItemWorkshop::CanTryMediaVFX)
+				.OnClicked_Lambda([this, Write, Min]() { StopMedia(); Write(Min > 0.f ? 1.f : 0.f); return FReply::Handled(); })
+			];
+	};
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("MediaTrialTitle", "Essai du canal sélectionné — médias isolés uniquement. Les séquences conservent leurs profils natifs."))
+		]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialX", "Delta X (cm)"), -2000.f, 2000.f, [this]() { return float(MediaVFXTrial.Offset.X); }, [this](float V) { MediaVFXTrial.Offset.X = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialY", "Delta Y (cm)"), -2000.f, 2000.f, [this]() { return float(MediaVFXTrial.Offset.Y); }, [this](float V) { MediaVFXTrial.Offset.Y = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialZ", "Delta Z (cm)"), -2000.f, 2000.f, [this]() { return float(MediaVFXTrial.Offset.Z); }, [this](float V) { MediaVFXTrial.Offset.Z = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialPitch", "Delta Pitch (°)"), -180.f, 180.f, [this]() { return float(MediaVFXTrial.Rotation.Pitch); }, [this](float V) { MediaVFXTrial.Rotation.Pitch = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialYaw", "Delta Yaw (°)"), -180.f, 180.f, [this]() { return float(MediaVFXTrial.Rotation.Yaw); }, [this](float V) { MediaVFXTrial.Rotation.Yaw = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialRoll", "Delta Roll (°)"), -180.f, 180.f, [this]() { return float(MediaVFXTrial.Rotation.Roll); }, [this](float V) { MediaVFXTrial.Rotation.Roll = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialScale", "Échelle relative (×)"), .01f, 10.f, [this]() { return MediaVFXTrial.Scale; }, [this](float V) { MediaVFXTrial.Scale = V; })]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("MediaTrialSocket", "Socket d'attache (attaque attachée au mesh uniquement)"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SEditableTextBox)
+			.IsEnabled_Lambda([this]() { return CanTryMediaVFX() && SelectedMedia->VFX.bAttachToHeldItem && SelectedMedia->Event == FName(TEXT("Attack")); })
+			.Text_Lambda([this]()
+			{
+				return SelectedMedia ? FText::FromName(MediaVFXTrial.Socket.IsSet() ? MediaVFXTrial.Socket.GetValue() : SelectedMedia->VFX.SocketName) : FText::GetEmpty();
+			})
+			.OnTextCommitted_Lambda([this](const FText& Value, ETextCommit::Type)
+			{
+				if (!CanTryMediaVFX() || !SelectedMedia->VFX.bAttachToHeldItem || SelectedMedia->Event != FName(TEXT("Attack"))) return;
+				StopMedia();
+				const FName Socket(*Value.ToString().TrimStartAndEnd());
+				if (Socket == SelectedMedia->VFX.SocketName) MediaVFXTrial.Socket.Reset();
+				else MediaVFXTrial.Socket = Socket;
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("ResetMediaSocket", "Restaurer socket"))
+			.IsEnabled_Lambda([this]() { return CanTryMediaVFX() && MediaVFXTrial.Socket.IsSet(); })
+			.OnClicked_Lambda([this]() { StopMedia(); MediaVFXTrial.Socket.Reset(); return FReply::Handled(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(this, &SGridItemWorkshop::MediaTrialDetails)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("ResetMediaTrial", "Restaurer audio et Niagara du canal"))
+			.IsEnabled_Lambda([this]() { return SelectedMedia && GEditor && !GEditor->PlayWorld; })
+			.OnClicked_Lambda([this]() { ResetMediaTrial(); return FReply::Handled(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("MediaTrialHint", "Rejouer après chaque modification. Un socket inexistant refuse le lancement. Aucun paramètre interne Niagara ni fichier source modifié."))
+		];
+}
+
 TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 {
 	return SNew(SVerticalBox)
@@ -1007,31 +1107,25 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(LOCTEXT("MediaVolume", "Volume (multiplicateur)"))
+			SNew(STextBlock).Text(LOCTEXT("MediaVolume", "Volume proposé — écoute isolée (multiplicateur)"))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SSpinBox<float>).MinValue(0.f).MaxValue(10.f).MinSliderValue(0.f).MaxSliderValue(2.f)
 			.Value_Lambda([this]() { return MediaVolume; })
-			.OnValueChanged_Lambda([this](float Value)
-			{
-				MediaVolume = Value;
-				if (MediaAudio.IsValid()) MediaAudio->SetVolumeMultiplier(Value);
-			})
+			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld; })
+			.OnValueChanged_Lambda([this](float Value) { StopMedia(); MediaVolume = Value; })
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(LOCTEXT("MediaPitch", "Pitch (multiplicateur)"))
+			SNew(STextBlock).Text(LOCTEXT("MediaPitch", "Pitch proposé — écoute isolée (multiplicateur)"))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SSpinBox<float>).MinValue(.01f).MaxValue(10.f).MinSliderValue(.5f).MaxSliderValue(2.f)
 			.Value_Lambda([this]() { return MediaPitch; })
-			.OnValueChanged_Lambda([this](float Value)
-			{
-				MediaPitch = Value;
-				if (MediaAudio.IsValid()) MediaAudio->SetPitchMultiplier(Value);
-			})
+			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld; })
+			.OnValueChanged_Lambda([this](float Value) { StopMedia(); MediaPitch = Value; })
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
@@ -1059,6 +1153,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 			.Value_Lambda([this]() { return VFXVariant; })
 			.OnValueChanged_Lambda([this](int32 Value) { StopMedia(); VFXVariant = Value; })
 			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->VFX.Systems.IsEmpty(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+		[
+			MakeMediaTrialControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
@@ -1309,8 +1407,7 @@ void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channe
 	StrikeAttackVariant = 1;
 	StrikeImpactVariant = StrikeAttackVFX = StrikeImpactVFX = 1;
 	ProjectileVariants = FGridWorkshopProjectileVariants();
-	MediaVolume = SelectedMedia ? SelectedMedia->Audio.VolumeMultiplier : 1.f;
-	MediaPitch = SelectedMedia ? FMath::Lerp(SelectedMedia->Audio.PitchMin, SelectedMedia->Audio.PitchMax, .5f) : 1.f;
+	ResetMediaTrial();
 }
 
 void SGridItemWorkshop::StopMedia()
@@ -1393,12 +1490,12 @@ FReply SGridItemWorkshop::PlayVFX()
 	StopMedia();
 	if (!SelectedMedia || !PreviewViewport.IsValid() || PreviewResult != EGridItemPreviewResult::Ready ||
 		!GEditor || GEditor->PlayWorld ||
-		!PreviewViewport->PlayEventVFX(SelectedMedia->VFX, VFXVariant - 1, SelectedMedia->Event == FName(TEXT("Attack"))))
+		!PreviewViewport->PlayEventVFX(MediaVFXTrial.Project(SelectedMedia->VFX), VFXVariant - 1, SelectedMedia->Event == FName(TEXT("Attack"))))
 	{
 		MediaStatus = LOCTEXT("VFXUnavailable", "Effet non disponible (asset, socket, scène ou PIE).");
 		return FReply::Handled();
 	}
-	MediaStatus = LOCTEXT("VFXStarted", "Effet lancé sur la vue A — aperçu isolé.");
+	MediaStatus = MediaVFXTrial.IsActive() ? LOCTEXT("VFXTrialStarted", "Effet lancé sur la vue A — proposition locale.") : LOCTEXT("VFXStarted", "Effet lancé sur la vue A — aperçu isolé.");
 	return FReply::Handled();
 }
 
@@ -1751,7 +1848,7 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 
 void SGridItemWorkshop::OnBeginPIE(bool)
 {
-	StopMedia();
+	ResetMediaTrial();
 	if (FinishTrial.IsActive())
 	{
 		FinishTrial.ResetAll();

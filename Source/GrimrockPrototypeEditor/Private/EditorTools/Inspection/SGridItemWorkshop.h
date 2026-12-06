@@ -40,6 +40,10 @@ private:
 	void UpdateAssets();
 	TSharedRef<SWidget> MakeMediaControls();
 	TSharedRef<SWidget> MakeFinishTrialControls();
+	TSharedRef<SWidget> MakeMediaTrialControls();
+	void ResetMediaTrial();
+	bool CanTryMediaVFX() const;
+	FText MediaTrialDetails() const;
 	bool CanTryFinish(EGridWorkshopFinishField Field) const;
 	FText FinishTrialDetails(EGridWorkshopFinishField Field) const;
 	void SetFinishTrial(EGridWorkshopFinishField Field, float Value);
@@ -147,6 +151,7 @@ private:
 	int32 VFXVariant = 1;
 	float MediaVolume = 1.f;
 	float MediaPitch = 1.f;
+	FGridWorkshopVFXTrial MediaVFXTrial;
 	FText MediaStatus;
 	FDelegateHandle BeginPIEHandle;
 	TArray<TSharedPtr<FGridWorkshopEntry>> Filtered;

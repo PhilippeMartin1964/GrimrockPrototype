@@ -66,6 +66,45 @@ bool FGridEditorItemWorkshopSelectionTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopMediaTrialTest,
+	"Grimrock.Editor.Items.Inspection.Trial.LocalMedia",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopMediaTrialTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	if (!TestTrue(TEXT("Canonical pilot"), Session.Rebuild() && Session.Select(TEXT("Weapon_StraightSword_01")))) return false;
+	TArray<TSharedPtr<FGridWorkshopMediaChannel>> Channels;
+	TArray<FName> Unresolved;
+	Session.GetMediaChannels(Channels, Unresolved);
+	const auto* Attack = Channels.FindByPredicate([](const auto& Row) { return Row->Event == FName(TEXT("ImpactHit")) && !Row->VFX.Systems.IsEmpty(); });
+	if (!TestTrue(TEXT("Real VFX channel"), Attack != nullptr)) return false;
+	const FGridVFXVariants Source = (*Attack)->VFX;
+	FGridWorkshopVFXTrial Trial;
+	TestFalse(TEXT("Neutral by default"), Trial.IsActive());
+	Trial.Offset = FVector(10., -5., 20.);
+	Trial.Rotation = FRotator(12., 24., 36.);
+	Trial.Scale = 1.5f;
+	Trial.Socket = FName(TEXT("TrialSocket"));
+	const FGridVFXVariants Proposed = Trial.Project(Source);
+	TestTrue(TEXT("Native systems retained"), Proposed.Systems == Source.Systems);
+	TestTrue(TEXT("Attachment policy retained"), Proposed.bAttachToHeldItem == Source.bAttachToHeldItem);
+	TestTrue(TEXT("Local position"), Proposed.LocationOffset.Equals(Source.LocationOffset + Trial.Offset));
+	TestTrue(TEXT("Local rotation"), Proposed.RotationOffset.Equals(Source.RotationOffset + Trial.Rotation));
+	TestTrue(TEXT("Local scale"), Proposed.Scale.Equals(Source.Scale * 1.5));
+	TestEqual(TEXT("Local socket"), Proposed.SocketName, FName(TEXT("TrialSocket")));
+	TestTrue(TEXT("Source untouched"), (*Attack)->VFX.LocationOffset.Equals(Source.LocationOffset) &&
+		(*Attack)->VFX.RotationOffset.Equals(Source.RotationOffset) && (*Attack)->VFX.Scale.Equals(Source.Scale) &&
+		(*Attack)->VFX.SocketName == Source.SocketName);
+	TestTrue(TEXT("Active trial"), Trial.IsActive());
+	Trial = FGridWorkshopVFXTrial();
+	const auto Reset = Trial.Project(Source);
+	TestFalse(TEXT("Reset inactive"), Trial.IsActive());
+	TestTrue(TEXT("Reset exact native transform"), Reset.LocationOffset.Equals(Source.LocationOffset) &&
+		Reset.RotationOffset.Equals(Source.RotationOffset) && Reset.Scale.Equals(Source.Scale) && Reset.SocketName == Source.SocketName);
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopFinishTrialTest,
 	"Grimrock.Editor.Items.Inspection.Trial.LocalFinish",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
