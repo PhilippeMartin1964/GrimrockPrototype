@@ -13,7 +13,7 @@
 #include "UObject/StrongObjectPtr.h"
 #include "UObject/UnrealType.h"
 
-/** X.64: explicit Editor-only conversion of a v27 byte snapshot.
+/** X.64: explicit Editor-only repair of a byte snapshot in the current prototype format.
  * The source byte array never changes. No live save slots or file I/O.
  */
 namespace GridEditorAlchemySaveCopy
@@ -72,9 +72,9 @@ namespace GridEditorAlchemySaveCopy
         }
         auto* Save = Cast<UGrimrockPartySaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes));
         if (!IsValid(Save) || Save->GetClass() != UGrimrockPartySaveGame::StaticClass() ||
-            Save->SaveVersion != 27)
+            Save->SaveVersion != UGrimrockPartySaveGame::CurrentSaveVersion)
         {
-            Error = TEXT("Input is not an exact Grimrock v27 save");
+            Error = TEXT("Input is not a save in the current Grimrock prototype format");
             return nullptr;
         }
         if (!Save->IsCompatible())

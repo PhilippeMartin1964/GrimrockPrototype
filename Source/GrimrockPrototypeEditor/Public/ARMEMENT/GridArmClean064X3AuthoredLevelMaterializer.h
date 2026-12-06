@@ -1,13 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Items/GridItemDefinitionAsset.h"
 
 /**
  * ARM-CLEAN06.4X.3: Editor-only conversion policy for a freshly authored
  * world placement. A historical ARM N0 means "inherit this SOURCE'S real
  * DefaultWeaponItemLevel", never silently invent N1. Explicit ARM levels
- * remain N1-N20; real non-ARM items remain N0.
+ * remain N1-N5; real non-ARM items remain N0.
  *
  * This does not consult any legacy DataAsset or catalogue at runtime.
  * The one-shot Editor converter supplies the audited historical source
@@ -24,7 +25,7 @@ struct FGridArmClean064X3AuthoredLevelMaterializer
         bOutInheritedFromSource = false;
 
         if (!IsValid(Canonical) || Canonical->ItemId.IsNone() ||
-            AuthoredLevel < 0 || AuthoredLevel > 20)
+            AuthoredLevel < 0 || AuthoredLevel > GridItemLevel::MaxArmament)
         {
             return false;
         }
@@ -38,7 +39,7 @@ struct FGridArmClean064X3AuthoredLevelMaterializer
             }
             const int32 Fixed = AuthoredLevel == 0
                 ? SourceDefaultWeaponLevel : AuthoredLevel;
-            if (Fixed < 1 || Fixed > 20)
+            if (Fixed < 1 || Fixed > GridItemLevel::MaxArmament)
             {
                 return false;
             }

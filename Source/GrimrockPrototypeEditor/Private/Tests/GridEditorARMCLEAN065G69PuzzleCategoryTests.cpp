@@ -83,7 +83,7 @@ bool FGridEditorPuzzleCategoryPreviewTest::RunTest(const FString& Parameters)
         if (bArm) ++Arms;
         if (Type)
             TestTrue(TEXT("Exact category from proven binary commit"), Source->Tags.Contains(ForType(*Type)));
-        for (int32 Level = bArm ? 1 : 0; Level <= (bArm ? 20 : 0); ++Level)
+        for (int32 Level = bArm ? 1 : 0; Level <= (bArm ? 5 : 0); ++Level)
         {
             FGridResolvedItem Item;
             if (!Registry->ResolveItem(Source->ItemId, Level, Item) || !Item.IsValid())
@@ -99,7 +99,7 @@ bool FGridEditorPuzzleCategoryPreviewTest::RunTest(const FString& Parameters)
             ++Checked;
         }
     }
-    TestEqual(TEXT("All 466 item/level resolutions"), Checked, 466);
+    TestEqual(TEXT("All 136 item/level resolutions"), Checked, 136);
     TestEqual(TEXT("22 ARM"), Arms, 22);
     TestEqual(TEXT("Native category migration must remain complete"), NativeTagged, 26);
     for (const auto& Pair : ExpectedCategories())

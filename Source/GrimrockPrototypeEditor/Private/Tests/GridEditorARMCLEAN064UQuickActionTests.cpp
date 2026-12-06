@@ -81,7 +81,7 @@ bool FGridClean064UQuickActionMigration::RunTest(const FString&)
                 FGridCombatActionDefinition Invalid;
                 TestFalse(TEXT("Invalid level must be rejected"),
                     Resolver->ResolveDetailedNonArmAction(
-                        Item->ItemId, 21, Saved.ActionId, Invalid));
+                        Item->ItemId, 6, Saved.ActionId, Invalid));
                 TestFalse(TEXT("Unbound identity must never borrow this action"),
                     Resolver->ResolveDetailedNonArmAction(
                         NAME_None, 0, Saved.ActionId, Invalid));

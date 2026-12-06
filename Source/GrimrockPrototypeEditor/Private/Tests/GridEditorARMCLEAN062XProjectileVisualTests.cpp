@@ -57,7 +57,7 @@ bool FGridClean062XProjectileVisualSafety::RunTest(const FString&)
     }
     FGridResolvedItem Invalid;
     TestFalse(TEXT("Invalid physical weapon level cannot project visuals"),
-        Registry.Registry->ResolveItem(TEXT("Weapon_Dart_01"), 21, Invalid));
+        Registry.Registry->ResolveItem(TEXT("Weapon_Dart_01"), 6, Invalid));
     TestFalse(TEXT("Unknown weapon cannot acquire visual projectile"),
         Registry.Registry->ResolveItem(TEXT("UnknownProjectileVisual"), 1, Invalid));
     return !HasAnyErrors();

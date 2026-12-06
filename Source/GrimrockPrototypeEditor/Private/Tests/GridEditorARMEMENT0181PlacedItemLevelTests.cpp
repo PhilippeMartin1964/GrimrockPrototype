@@ -153,13 +153,13 @@ bool FARMEMENT0181EditorTest::RunTest(const FString&)
     Editor->LastSelectedObjectId = Id;
     TestEqual(TEXT("Canonical placement starts at explicit N1"),
         Fixture.Level->LooseItemInstances[0].ItemLevel, 1);
-    TestTrue(TEXT("Set authored fixed level 9"), Editor->SetSelectedObjectItemLevel(9));
-    TestEqual(TEXT("Authored placement saves level 9"), Fixture.Level->LooseItemInstances[0].ItemLevel, 9);
-    TestFalse(TEXT("Level 21 rejected"), Editor->SetSelectedObjectItemLevel(21));
+    TestTrue(TEXT("Set authored fixed level 3"), Editor->SetSelectedObjectItemLevel(3));
+    TestEqual(TEXT("Authored placement saves level 3"), Fixture.Level->LooseItemInstances[0].ItemLevel, 3);
+    TestFalse(TEXT("Level 6 rejected"), Editor->SetSelectedObjectItemLevel(6));
     TestFalse(TEXT("Negative level rejected"), Editor->SetSelectedObjectItemLevel(-1));
-    TestEqual(TEXT("Rejected writes keep level 9"), Fixture.Level->LooseItemInstances[0].ItemLevel, 9);
+    TestEqual(TEXT("Rejected writes keep level 3"), Fixture.Level->LooseItemInstances[0].ItemLevel, 3);
     TestFalse(TEXT("Registered ARM cannot reset to historical N0"), Editor->SetSelectedObjectItemLevel(0));
-    TestEqual(TEXT("Rejected zero preserves N9"), Fixture.Level->LooseItemInstances[0].ItemLevel, 9);
+    TestEqual(TEXT("Rejected zero preserves N3"), Fixture.Level->LooseItemInstances[0].ItemLevel, 3);
 
     const FProperty* LevelProperty = FGridLooseItemInstance::StaticStruct()->FindPropertyByName(TEXT("ItemLevel"));
     TestTrue(TEXT("LevelAsset stores an authored UPROPERTY ItemLevel"), LevelProperty &&
@@ -177,7 +177,7 @@ bool FARMEMENT0181PickupTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Runtime dagger fixture loaded"), Fixture.Ready())) return false;
     const FGuid DefaultId = Fixture.Place(0, 0, 1);
     const FGuid InvalidId = Fixture.Place(1, 1, 0);
-    const FGuid FixedId = Fixture.Place(1, 0, 9);
+    const FGuid FixedId = Fixture.Place(1, 0, 3);
     Fixture.Runtime->RebuildRuntimeObjects();
     // Use public world actors and the authoritative persisted runtime read model.
     // SpawnedItemEntries is deliberately private and must stay encapsulated.
@@ -185,7 +185,7 @@ bool FARMEMENT0181PickupTest::RunTest(const FString&)
     AGridItemActor* DefaultActor = ARMEMENT0181::FindWorldActor(Fixture.World, DefaultId);
     AGridItemActor* FixedActor = ARMEMENT0181::FindWorldActor(Fixture.World, FixedId);
     if (!TestNotNull(TEXT("Default item spawned"), DefaultActor) ||
-        !TestNotNull(TEXT("Level 9 item spawned"), FixedActor)) return false;
+        !TestNotNull(TEXT("Level 3 item spawned"), FixedActor)) return false;
 
     if (!TestTrue(TEXT("Runtime state captured"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
     const FGridLevelRuntimeState* Saved = Fixture.Runtime->FindRuntimeStateForCurrentLevel();
@@ -193,22 +193,22 @@ bool FARMEMENT0181PickupTest::RunTest(const FString&)
     const FGridRuntimeItemState* Default = Saved->Items.Find(DefaultId);
     const FGridRuntimeItemState* Fixed = Saved->Items.Find(FixedId);
     if (!TestNotNull(TEXT("Default level snapshot exists"), Default) ||
-        !TestNotNull(TEXT("Level 9 snapshot exists"), Fixed)) return false;
+        !TestNotNull(TEXT("Level 3 snapshot exists"), Fixed)) return false;
     TestEqual(TEXT("Explicit N1 preserved"), Default->ItemLevel, 1);
-    TestEqual(TEXT("Level 9 materialized unchanged"), Fixed->ItemLevel, 9);
-    TestEqual(TEXT("Saved world item retains level 9"), Fixed->ItemLevel, 9);
+    TestEqual(TEXT("Level 3 materialized unchanged"), Fixed->ItemLevel, 3);
+    TestEqual(TEXT("Saved world item retains level 3"), Fixed->ItemLevel, 3);
 
     AGrimrockPartyPawn* Party = Fixture.CreateParty();
     if (!TestNotNull(TEXT("Pickup pawn exists"), Party)) return false;
     if (!TestTrue(TEXT("Cell pickup of default-level dagger"), Fixture.Runtime->TryPickupItemAtCell(0, 0, Party))) return false;
-    if (!TestTrue(TEXT("Clicked-actor pickup of level 9 dagger"), Fixture.Runtime->TryPickupItemActor(FixedActor, Party))) return false;
+    if (!TestTrue(TEXT("Clicked-actor pickup of level 3 dagger"), Fixture.Runtime->TryPickupItemActor(FixedActor, Party))) return false;
 
     const FGridItemInstance* DefaultItem = ARMEMENT0181::FindInBag(Party->PartyInventoryComponent, DefaultId);
     const FGridItemInstance* FixedItem = ARMEMENT0181::FindInBag(Party->PartyInventoryComponent, FixedId);
     if (!TestNotNull(TEXT("Default dagger entered the bag"), DefaultItem) ||
-        !TestNotNull(TEXT("Level 9 dagger entered the bag"), FixedItem)) return false;
+        !TestNotNull(TEXT("Level 3 dagger entered the bag"), FixedItem)) return false;
     TestEqual(TEXT("Explicit N1 survives pickup"), DefaultItem->ItemLevel, 1);
-    TestEqual(TEXT("Pickup retains exact authored level"), FixedItem->ItemLevel, 9);
+    TestEqual(TEXT("Pickup retains exact authored level"), FixedItem->ItemLevel, 3);
     TestEqual(TEXT("Fixed dagger original identity unchanged"), FixedItem->RuntimeObjectId, FixedId);
     TestTrue(TEXT("Pickup removes the actor from the world"),
         ARMEMENT0181::FindWorldActor(Fixture.World, FixedId) == nullptr);
@@ -226,11 +226,11 @@ bool FARMEMENT0181DropTest::RunTest(const FString&)
     FGridItemInstance WorldItem;
     WorldItem.RuntimeObjectId = FGuid::NewGuid();
     WorldItem.ItemDefinitionId = TEXT("Weapon_Dagger_01");
-    WorldItem.ItemLevel = 13;
+    WorldItem.ItemLevel = 4;
     WorldItem.Quantity = 1;
     WorldItem.OwnerType = EGridItemOwnerType::World;
 
-    if (!TestTrue(TEXT("Drop fixed level 13 item"), Fixture.Runtime->TryDropItemInstanceAtCell(
+    if (!TestTrue(TEXT("Drop fixed level 4 item"), Fixture.Runtime->TryDropItemInstanceAtCell(
         WorldItem, 0, 0, EGridEdge::None, FVector::ZeroVector))) return false;
     AGridItemActor* DroppedActor = ARMEMENT0181::FindWorldActor(Fixture.World, WorldItem.RuntimeObjectId);
     if (!TestNotNull(TEXT("Dropped item exists"), DroppedActor)) return false;
@@ -239,17 +239,17 @@ bool FARMEMENT0181DropTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Dropped state exists"), Saved)) return false;
     const FGridRuntimeItemState* ItemState = Saved->Items.Find(WorldItem.RuntimeObjectId);
     if (!TestNotNull(TEXT("Dropped item is saved"), ItemState)) return false;
-    TestEqual(TEXT("World entry and snapshot retain level 13"), ItemState->ItemLevel, 13);
+    TestEqual(TEXT("World entry and snapshot retain level 4"), ItemState->ItemLevel, 4);
     const FProperty* LevelProperty = FGridRuntimeItemState::StaticStruct()->FindPropertyByName(TEXT("ItemLevel"));
     TestTrue(TEXT("ItemLevel is persisted with SaveGame"), LevelProperty && LevelProperty->HasAnyPropertyFlags(CPF_SaveGame));
 
-    // Simulate an externally loaded save specifying level 17 for an item
-    // originally dropped at 13. Restore must apply the saved value (not the
+    // Simulate an externally loaded save specifying level 5 for an item
+    // originally dropped at 4. Restore must apply the saved value (not the
     // world entry's old value or the definition's default).
     FGridLevelRuntimeState* LoadedState = Fixture.Runtime->GetOrCreateRuntimeStateForCurrentLevel();
     FGridRuntimeItemState* LoadedItem = LoadedState ? LoadedState->Items.Find(WorldItem.RuntimeObjectId) : nullptr;
     if (!TestNotNull(TEXT("Saved item can be rehydrated"), LoadedItem)) return false;
-    LoadedItem->ItemLevel = 17;
+    LoadedItem->ItemLevel = 5;
 
     if (!TestTrue(TEXT("Restore world state succeeds"), Fixture.Runtime->ApplyCurrentLevelRuntimeState())) return false;
     AGridItemActor* RestoredActor = ARMEMENT0181::FindWorldActor(Fixture.World, WorldItem.RuntimeObjectId);
@@ -258,14 +258,14 @@ bool FARMEMENT0181DropTest::RunTest(const FString&)
     const FGridLevelRuntimeState* RestoredState = Fixture.Runtime->FindRuntimeStateForCurrentLevel();
     const FGridRuntimeItemState* RestoredItem = RestoredState ? RestoredState->Items.Find(WorldItem.RuntimeObjectId) : nullptr;
     if (!TestNotNull(TEXT("Restored snapshot available"), RestoredItem)) return false;
-    TestEqual(TEXT("Restore uses the persisted level instead of world default"), RestoredItem->ItemLevel, 17);
+    TestEqual(TEXT("Restore uses the persisted level instead of world default"), RestoredItem->ItemLevel, 5);
 
     AGrimrockPartyPawn* Party = Fixture.CreateParty();
     if (!TestNotNull(TEXT("Pickup pawn exists"), Party)) return false;
     if (!TestTrue(TEXT("Pickup after restoring the save"), Fixture.Runtime->TryPickupItemActor(RestoredActor, Party))) return false;
     const FGridItemInstance* InventoryItem = ARMEMENT0181::FindInBag(Party->PartyInventoryComponent, WorldItem.RuntimeObjectId);
     if (!TestNotNull(TEXT("Restored item is owned by inventory"), InventoryItem)) return false;
-    TestEqual(TEXT("Item level preserved from restored save to inventory"), InventoryItem->ItemLevel, 17);
+    TestEqual(TEXT("Item level preserved from restored save to inventory"), InventoryItem->ItemLevel, 5);
     return true;
 }
 

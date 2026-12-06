@@ -106,8 +106,8 @@ bool FGridUIEventHUD0111SaveSchemaTest::RunTest(const FString& Parameters)
 {
 	(void)Parameters;
 
-	TestEqual(TEXT("Gameplay timestamp opens exact-match SaveGame v27"),
-		UGrimrockPartySaveGame::CurrentSaveVersion, 27);
+	TestEqual(TEXT("Gameplay timestamp opens exact-match SaveGame v28"),
+		UGrimrockPartySaveGame::CurrentSaveVersion, 28);
 
 	const FProperty* Property =
 		UGrimrockPartySaveGame::StaticClass()->FindPropertyByName(TEXT("GameplayElapsedSeconds"));

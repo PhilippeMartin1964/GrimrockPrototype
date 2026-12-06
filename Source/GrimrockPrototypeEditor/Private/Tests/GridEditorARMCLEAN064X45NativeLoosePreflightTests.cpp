@@ -48,7 +48,7 @@ namespace ARMCLEAN064X45
             if (!Item.InstanceId.IsValid() || Seen.Contains(Item.InstanceId) ||
                 !Level.IsValidCoord(Item.CellX, Item.CellY) ||
                 Item.ItemId.IsNone() || Item.Quantity < 1 ||
-                Item.ItemLevel < 0 || Item.ItemLevel > 20 ||
+                Item.ItemLevel < 0 || Item.ItemLevel > 5 ||
                 Item.LocalOffset.ContainsNaN() || !FMath::IsFinite(Item.LocalYaw))
             {
                 OutError = TEXT("Invalid GUID, placement, quantity or canonical physical level.");

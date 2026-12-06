@@ -38,7 +38,7 @@ bool AGrimrockPartyPawn::EquipHeldItem(FName ItemDefinitionId)
 }
 
 // X.42: the selected equipped instance is the only place where ARM
-// ItemLevel N1-N20 is known. Resolve its complete visual without ever
+// ItemLevel N1-N5 is known. Resolve its complete visual without ever
 // loading or inheriting a historical DA_Weapon.
 bool AGrimrockPartyPawn::EquipHeldItemFromInstance(const FGridItemInstance& Item)
 {
@@ -225,7 +225,7 @@ void AGrimrockPartyPawn::SyncHeldVisualFromSelectedCharacterEquipment()
 
 	if (HeldItemActor)
 	{
-		// Only this path has the actual equipped instance and its N1-N20 level.
+		// Only this path has the actual equipped instance and its N1-N5 level.
 		// A registered ARM may not take its held mesh from DA_Weapon_* copies.
 		if (UWorld* World = GetWorld())
 		{

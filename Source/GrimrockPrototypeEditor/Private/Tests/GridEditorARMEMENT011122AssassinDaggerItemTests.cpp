@@ -91,8 +91,8 @@ bool FARMEMENT011122Definition::RunTest(const FString&)
     TestTrue(TEXT("Canonical equipped mesh exists"),
         Item.EquippedMesh.LoadSynchronous() != nullptr);
     FGridResolvedItem Invalid;
-    TestFalse(TEXT("No N21 level from historical catalogue"),
-        Fixture.Registry->ResolveItem(Item.ItemId, 21, Invalid));
+    TestFalse(TEXT("No N6 level from historical catalogue"),
+        Fixture.Registry->ResolveItem(Item.ItemId, 6, Invalid));
     return !HasAnyErrors();
 }
 #endif // WITH_DEV_AUTOMATION_TESTS

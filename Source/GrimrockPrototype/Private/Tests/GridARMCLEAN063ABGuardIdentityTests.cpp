@@ -28,13 +28,13 @@ bool FGridClean063ABGuardIdentity::RunTest(const FString&)
 		TEXT("Weapon_MainGauche_01"), TEXT("Weapon_StraightSword_01"),
 		TEXT("Weapon_RoundShield_01"), TEXT("Weapon_HolyAegis_01")
 	};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName Id : Ids)
 	{
 		for (const int32 Level : Levels)
 		{
 			FGridResolvedItem Definition;
-			if (!TestTrue(TEXT("Actual production N1/N20 resolves"),
+			if (!TestTrue(TEXT("Actual production N1/N5 resolves"),
 				Registry->ResolveItem(Id, Level, Definition))) return false;
 			FGridItemInstance OffHand;
 			OffHand.RuntimeObjectId = FGuid::NewGuid();

@@ -54,8 +54,8 @@ bool FGridClean062WRejectInvalidThrow::RunTest(const FString&)
     FGridResolvedItem Rejected;
     TestFalse(TEXT("N0 cannot synthesize thrown ARM N1"),
         Registry.Registry->ResolveItem(TEXT("Weapon_ThrowingKnife_01"), 0, Rejected));
-    TestFalse(TEXT("N21 cannot synthesize thrown ARM"),
-        Registry.Registry->ResolveItem(TEXT("Weapon_ThrowingKnife_01"), 21, Rejected));
+    TestFalse(TEXT("N6 cannot synthesize thrown ARM"),
+        Registry.Registry->ResolveItem(TEXT("Weapon_ThrowingKnife_01"), 6, Rejected));
     TestFalse(TEXT("Missing item cannot acquire a projectile"),
         Registry.Registry->ResolveItem(TEXT("Unknown_Throw_Weapon"), 1, Rejected));
     FGridResolvedItem Sword;

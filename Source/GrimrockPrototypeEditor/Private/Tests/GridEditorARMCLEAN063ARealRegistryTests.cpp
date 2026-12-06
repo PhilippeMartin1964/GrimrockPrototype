@@ -83,7 +83,7 @@ bool FGridClean063ARealRegistry::RunTest(const FString&)
 		TestNotNull(FString::Printf(TEXT("Original attack presentation %s remains authored"), *ProfileId.ToString()),
 			Root->ActionPresentationCatalogue->Find(ProfileId));
 	}
-	TestEqual(TEXT("All N1-N20 weapon archetypes persisted"),
+	TestEqual(TEXT("All N1-N5 weapon archetypes persisted"),
 		Root->WeaponCatalogue->Archetypes.Num(), 82);
 
 	TStrongObjectPtr<UGameInstance> GameInstance(NewObject<UGameInstance>());
@@ -126,39 +126,39 @@ bool FGridClean063ARealRegistry::RunTest(const FString&)
 		const FName ItemId(*Row.ItemDefinitionId);
 		TestTrue(TEXT("Each official ARM is known to the one runtime registry"),
 			Items->ContainsItem(ItemId));
-		FGridResolvedItem N1, N20;
+		FGridResolvedItem N1, N5;
 		if (!TestTrue(TEXT("Persisted ARM resolves at N1"),
 				Items->ResolveItem(ItemId, 1, N1)) ||
-			!TestTrue(TEXT("Persisted ARM resolves at N20"),
-				Items->ResolveItem(ItemId, 20, N20)))
+			!TestTrue(TEXT("Persisted ARM resolves at N5"),
+				Items->ResolveItem(ItemId, 5, N5)))
 		{
 			return false;
 		}
-		TestEqual(TEXT("Same immutable ItemId at both levels"), N20.ItemId, ItemId);
-		TestEqual(TEXT("One and only one armament archetype identity"), N20.ArchetypeId,
+		TestEqual(TEXT("Same immutable ItemId at both levels"), N5.ItemId, ItemId);
+		TestEqual(TEXT("One and only one armament archetype identity"), N5.ArchetypeId,
 			FName(*Row.ArchetypeId));
 		TestEqual(TEXT("Weight belongs to item identity, not a mutable level"),
-			N20.WeightKg, N1.WeightKg);
+			N5.WeightKg, N1.WeightKg);
 		// BuildKind is a production label, not evidence of the actual
 		// authored hand policy. That policy was measured from the UE asset.
-		TestEqual(TEXT("Real authored hand policy remains stable from N1 to N20"),
-			N20.Weapon.HandPolicy, N1.Weapon.HandPolicy);
+		TestEqual(TEXT("Real authored hand policy remains stable from N1 to N5"),
+			N5.Weapon.HandPolicy, N1.Weapon.HandPolicy);
 		TestTrue(TEXT("Canonical weapon accepts its authored equipment hand"),
-			N20.Weapon.CanEquipInHand(Row.IsPassive()
+			N5.Weapon.CanEquipInHand(Row.IsPassive()
 				? EGridEquipmentSlot::OffHand : EGridEquipmentSlot::MainHand));
 		TestFalse(TEXT("Canonical armament never equips outside a hand slot"),
-			N20.Weapon.CanEquipInHand(EGridEquipmentSlot::None));
+			N5.Weapon.CanEquipInHand(EGridEquipmentSlot::None));
 		if (Row.IsPassive())
 		{
 			++PassiveCount;
-			TestTrue(TEXT("Passive ARM has no authored attack"), N20.AvailableActions.IsEmpty());
+			TestTrue(TEXT("Passive ARM has no authored attack"), N5.AvailableActions.IsEmpty());
 			continue;
 		}
 		++AttackCount;
 		FGridResolvedBoundAction Bound;
 		if (!TestTrue(TEXT("Real registered action and presentation resolve"),
 			Items->ResolveBoundAttackForHand(
-				ItemId, 20, FName(*Row.AttackId), EGridEquipmentSlot::MainHand, Bound)))
+				ItemId, 5, FName(*Row.AttackId), EGridEquipmentSlot::MainHand, Bound)))
 		{
 			return false;
 		}
@@ -166,16 +166,16 @@ bool FGridClean063ARealRegistry::RunTest(const FString&)
 			Bound.Action.Effects.IsEmpty() && Bound.Action.WeaponDamagePercent == 0);
 		TestEqual(TEXT("No substituted action identity"), Bound.ActionId,
 			FName(*Row.AttackId));
-		TestTrue(TEXT("N20 canonical weapon dice produce a complete attack"),
-			N20.Weapon.DamageDice.IsValid() &&
-			N20.Weapon.DamageDice.GetMaximumDamage() > 0 &&
-			N20.Weapon.ActionPointCost > 0 &&
-			N20.Weapon.RangeCells > 0);
+		TestTrue(TEXT("N5 canonical weapon dice produce a complete attack"),
+			N5.Weapon.DamageDice.IsValid() &&
+			N5.Weapon.DamageDice.GetMaximumDamage() > 0 &&
+			N5.Weapon.ActionPointCost > 0 &&
+			N5.Weapon.RangeCells > 0);
 		// Same identity gate used by the live equipment action enumerator.
 		FGridItemInstance Equipped;
 		Equipped.RuntimeObjectId = FGuid::NewGuid();
 		Equipped.ItemDefinitionId = ItemId;
-		Equipped.ItemLevel = 20;
+		Equipped.ItemLevel = 5;
 		Equipped.Quantity = 1;
 		Equipped.OwnerType = EGridItemOwnerType::EquipmentSlot;
 		Equipped.OwnerGuid = FGuid::NewGuid();
@@ -193,7 +193,7 @@ bool FGridClean063ARealRegistry::RunTest(const FString&)
 		// conversion. No persisted fields, media order or timings may be lost.
 		FGridPlayerAttackPresentationProfile FirstNativePresentation;
 		bool bHasFirstNativePresentation = false;
-		for (const int32 Level : {1, 20})
+		for (const int32 Level : {1, 5})
 		{
 			Equipped.ItemLevel = Level;
 			FGridPlayerAttackRequest Request;
@@ -215,7 +215,7 @@ bool FGridClean063ARealRegistry::RunTest(const FString&)
 				}
 				else
 				{
-					TestTrue(TEXT("N1 and N20 maintain identical runtime attack presentation"),
+					TestTrue(TEXT("N1 and N5 maintain identical runtime attack presentation"),
 						FGridPlayerAttackPresentationProfile::StaticStruct()->CompareScriptStruct(
 							&Actual, &FirstNativePresentation, 0));
 				}

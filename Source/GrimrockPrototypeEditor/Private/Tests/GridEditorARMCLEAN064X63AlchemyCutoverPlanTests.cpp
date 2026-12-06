@@ -66,8 +66,8 @@ bool FGridEditorARMCLEAN064X63AlchemyJointProjection::RunTest(const FString&)
         TestEqual(TEXT("Alchemy does not occupy an equipment hand"), Item.NonArmEquipmentSlots.Num(), 0);
         TestTrue(TEXT("No copied armor profile on alchemy item"), !Item.bIsArmament);
         FGridCombatActionDefinition Invalid;
-        TestFalse(TEXT("N21 alchemy is not a real physical instance"),
-            Fixture.Registry->ResolveDetailedNonArmAction(Id, 21, ActionId, Invalid));
+        TestFalse(TEXT("N6 alchemy is not a real physical instance"),
+            Fixture.Registry->ResolveDetailedNonArmAction(Id, 6, ActionId, Invalid));
         for (int32 J = 0; J < 4; ++J)
         {
             const FName OtherId = GridEditorAlchemyActionIdentity::Item(J);
@@ -92,7 +92,7 @@ bool FGridEditorARMCLEAN064X63SavedElixirIdentity::RunTest(const FString&)
 {
     namespace Identity = GridEditorAlchemyActionIdentity;
     TStrongObjectPtr<UGrimrockPartySaveGame> Save(NewObject<UGrimrockPartySaveGame>());
-    TestEqual(TEXT("Old schema is still v27"), Save->SaveVersion, 27);
+    TestEqual(TEXT("Input has the current prototype schema"), Save->SaveVersion, UGrimrockPartySaveGame::CurrentSaveVersion);
     Save->PartyInventoryState.SelectedCharacterIndex = 0;
     Save->PartyInventoryState.ActiveCharacters.SetNum(2);
     Save->PartyInventoryState.CharacterPool.SetNum(2);
@@ -143,9 +143,9 @@ bool FGridEditorARMCLEAN064X63SavedElixirIdentity::RunTest(const FString&)
     TestEqual(TEXT("Four exact replacements"), Count, 4);
     TestTrue(TEXT("Compare every reflected party field against four planned ID changes"),
         FGridPartyInventoryState::StaticStruct()->CompareScriptStruct(&Working, &Expected, 0));
-    TestTrue(TEXT("Input v27 save remains unchanged"),
+    TestTrue(TEXT("Input current-schema save remains unchanged"),
         FGridPartyInventoryState::StaticStruct()->CompareScriptStruct(&Save->PartyInventoryState, &Original, 0));
-    TestEqual(TEXT("Version unchanged"), Save->SaveVersion, 27);
+    TestEqual(TEXT("Version unchanged"), Save->SaveVersion, UGrimrockPartySaveGame::CurrentSaveVersion);
     TestEqual(TEXT("Dungeon coordinates unchanged"), Save->PartyCellX, 7);
     TestEqual(TEXT("Gameplay clock unchanged"), Save->GameplayElapsedSeconds, 123.5);
     TestTrue(TEXT("Repeat conversion is idempotent"), Identity::ConvertPartyCopy(Working, Count, Error));

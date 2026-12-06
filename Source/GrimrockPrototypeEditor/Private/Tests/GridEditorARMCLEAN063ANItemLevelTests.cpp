@@ -30,17 +30,17 @@ bool FGridClean063ANAuthoring::RunTest(const FString&)
 	const FName Sword(TEXT("Weapon_StraightSword_01"));
 	const FName Ammo(TEXT("Item_Arrows_01"));
 	const FName Unknown(TEXT("Legacy_Editor_063AN"));
-	for (int32 Authored : {1, 20})
+	for (int32 Authored : {1, 5})
 	{
-		TestTrue(TEXT("Canonical ARM permits actual N1-N20"),
+		TestTrue(TEXT("Canonical ARM permits actual N1-N5"),
 			FGridEditorItemLevelPolicy::CanAuthorItemLevel(Registry.Get(), Sword, Authored));
 		FGridResolvedItem Canonical;
 		TestTrue(TEXT("Same fixed level resolves in actual canonical system"),
 			Registry->ResolveItem(Sword, Authored, Canonical) && Canonical.bIsArmament &&
 			Canonical.ItemLevel == Authored);
 	}
-	TestFalse(TEXT("N21 never accepted"),
-		FGridEditorItemLevelPolicy::CanAuthorItemLevel(Registry.Get(), Sword, 21));
+	TestFalse(TEXT("N6 never accepted"),
+		FGridEditorItemLevelPolicy::CanAuthorItemLevel(Registry.Get(), Sword, 6));
 	TestFalse(TEXT("ARM N0 is not an inherited default"),
 		FGridEditorItemLevelPolicy::CanAuthorItemLevel(Registry.Get(), Sword, 0));
 	TestTrue(TEXT("Canonical ammo permits only true N0"),
@@ -81,25 +81,25 @@ bool FGridClean063ANAuthoring::RunTest(const FString&)
 		Loose.ItemLevel = 1;
 		Editor->LastSelectedObjectId = Loose.InstanceId;
 		TestTrue(TEXT("Actor can author explicit canonical ARM"),
-			Editor->SetSelectedObjectItemLevel(20));
-		TestEqual(TEXT("Loose item fixed N20 persisted"), Loose.ItemLevel, 20);
+			Editor->SetSelectedObjectItemLevel(5));
+		TestEqual(TEXT("Loose item fixed N5 persisted"), Loose.ItemLevel, 5);
 		TestFalse(TEXT("Actor cannot restore obsolete default sentinel"),
 			Editor->SetSelectedObjectItemLevel(0));
-		TestEqual(TEXT("Loose item physical N20 remains"), Loose.ItemLevel, 20);
+		TestEqual(TEXT("Loose item physical N5 remains"), Loose.ItemLevel, 5);
 		TestFalse(TEXT("Repeated invalid N0 rejected before mutation"),
 			Editor->SetSelectedObjectItemLevel(0));
-		TestEqual(TEXT("Rejected edit preserves prior loose item authoring"), Loose.ItemLevel, 20);
+		TestEqual(TEXT("Rejected edit preserves prior loose item authoring"), Loose.ItemLevel, 5);
 
 		FGridItemSpawnInstance& Spawn = Level->ItemSpawns.AddDefaulted_GetRef();
 		Spawn.SpawnId = FGuid::NewGuid();
 		Spawn.ItemId = Sword;
 		Spawn.ItemLevel = 1;
 		Editor->LastSelectedObjectId = Spawn.SpawnId;
-		TestTrue(TEXT("Generator uses same canonical authored gate"), Editor->SetSelectedObjectItemLevel(13));
-		TestEqual(TEXT("Generator stores its N13"), Spawn.ItemLevel, 13);
+		TestTrue(TEXT("Generator uses same canonical authored gate"), Editor->SetSelectedObjectItemLevel(4));
+		TestEqual(TEXT("Generator stores its N4"), Spawn.ItemLevel, 4);
 		Spawn.ItemId = Ammo;
 		TestFalse(TEXT("Ammo generator rejects invented N1"), Editor->SetSelectedObjectItemLevel(1));
-		TestEqual(TEXT("Rejected generator edit does not overwrite prior authored level"), Spawn.ItemLevel, 13);
+		TestEqual(TEXT("Rejected generator edit does not overwrite prior authored level"), Spawn.ItemLevel, 4);
 		TestTrue(TEXT("Ammo generator may set the real N0"), Editor->SetSelectedObjectItemLevel(0));
 		TestEqual(TEXT("Ammo generator N0 persisted"), Spawn.ItemLevel, 0);
 	}

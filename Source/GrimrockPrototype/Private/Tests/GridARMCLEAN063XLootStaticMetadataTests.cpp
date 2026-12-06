@@ -25,7 +25,7 @@ bool FGridClean063XLootMetadata::RunTest(const FString&)
 	}
 	const FName Arms[] = {TEXT("Weapon_StraightSword_01"), TEXT("Weapon_ThrowingKnife_01"),
 		TEXT("Weapon_GreatAxe_01"), TEXT("Weapon_RoundShield_01")};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName Id : Arms)
 	{
 		for (const int32 Level : Levels)

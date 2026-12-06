@@ -269,7 +269,7 @@ void UGridPartyInventoryComponent::LogSelectedCharacterEquipmentStatBonusDiagnos
 			}
 
 			// Use the same per-instance projection as ComputeCharacterEquipmentStatBonus.
-			// This includes canonical nominal armor at the actual N1-N20 level.
+			// This includes canonical nominal armor at the actual N1-N5 level.
 			const FGridEquipmentStatBonus Bonus = GetEquipmentBonusesForInstance(Item);
 			if (!Bonus.HasAnyBonus())
 			{

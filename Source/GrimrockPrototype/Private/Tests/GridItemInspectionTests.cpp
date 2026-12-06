@@ -127,7 +127,7 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 		{
 			++Armaments;
 			TestEqual(TEXT("ARM default is N1"), View.Item.ItemLevel, 1);
-			for (int32 N = 1; N <= 20; ++N)
+			for (int32 N = 1; N <= 5; ++N)
 			{
 				FGridResolvedItem Canonical;
 				if (TestTrue(TEXT("Exact level resolves"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Id, N, View)) &&
@@ -142,7 +142,7 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 				}
 			}
 			TestFalse(TEXT("ARM N0 is refused"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Id, 0, View));
-			TestFalse(TEXT("ARM N21 is refused"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Id, 21, View));
+			TestFalse(TEXT("ARM N6 is refused"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Id, 6, View));
 		}
 		else
 		{
@@ -154,7 +154,7 @@ bool FGridItemInspectionResolveTest::RunTest(const FString&)
 		TestFalse(TEXT("Invalid selection does not keep a previous image"), View.HasMeshReference());
 	}
 	TestEqual(TEXT("Twenty-two materialized ARM"), Armaments, 22);
-	TestEqual(TEXT("440 exact ARM resolutions"), ArmamentLevels, 440);
+	TestEqual(TEXT("110 exact ARM resolutions"), ArmamentLevels, 110);
 	TestEqual(TEXT("26 non-ARM definitions"), NonArmaments, 26);
 	AddInfo(FString::Printf(TEXT("Approved missing examination meshes: %d"), DeferredMeshes));
 
@@ -211,7 +211,7 @@ bool FGridItemInspectionCapabilitiesTest::RunTest(const FString&)
 		TestFalse(TEXT("Invalid reserve is not presented"), View.bHasPhysicalReserve);
 		TestEqual(TEXT("Failed reserve clears previous physical amount"), View.PhysicalReserve.RemainingPhysicalArmor, 0);
 	}
-	TestTrue(TEXT("Simulated shield resolves independently"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Shield.ItemDefinitionId, 20, View));
+	TestTrue(TEXT("Simulated shield resolves independently"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Shield.ItemDefinitionId, 5, View));
 	TestFalse(TEXT("Simulation never shows actual remaining reserve"), View.bHasPhysicalReserve);
 
 	if (TestTrue(TEXT("Stone resolves at N0"), FGridItemInspectionReadModel::ResolveDefault(Fixture.Registry.Get(), TEXT("Stone"), View)))
@@ -266,9 +266,9 @@ bool FGridItemInspectionPresentationTest::RunTest(const FString&)
 	}
 	const FName Sword(TEXT("Weapon_StraightSword_01"));
 	FGridItemInspectionView View;
-	if (!TestTrue(TEXT("N17 inspection"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Sword, 17, View)) ||
-		!TestTrue(TEXT("N17 preview ready"), First->ApplyPreview(View) == EGridItemPreviewResult::Ready) ||
-		!TestTrue(TEXT("Same runtime N17"), Runtime->InitializeFromItemInstance(MakePhysicalItem(Sword, 17), Fixture.Registry.Get())))
+	if (!TestTrue(TEXT("N5 inspection"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Sword, 5, View)) ||
+		!TestTrue(TEXT("N5 preview ready"), First->ApplyPreview(View) == EGridItemPreviewResult::Ready) ||
+		!TestTrue(TEXT("Same runtime N5"), Runtime->InitializeFromItemInstance(MakePhysicalItem(Sword, 5), Fixture.Registry.Get())))
 	{
 		return false;
 	}
@@ -351,22 +351,22 @@ bool FGridItemInspectionLifecycleTest::RunTest(const FString&)
 		return false;
 	}
 	FGridItemInspectionView View;
-	if (!TestTrue(TEXT("N17 catalyst resolves"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), TEXT("Weapon_FireWand_01"), 17, View)))
+	if (!TestTrue(TEXT("N5 catalyst resolves"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), TEXT("Weapon_FireWand_01"), 5, View)))
 	{
 		return false;
 	}
 	TestTrue(TEXT("Ordinary game world is refused"), WrongHost->ApplyPreview(View) == EGridItemPreviewResult::InvalidHost);
 	TestNull(TEXT("No gameplay mesh created"), WrongHost->GetPreviewMesh()->GetStaticMesh());
-	if (!TestTrue(TEXT("N17 preview ready"), Preview->ApplyPreview(View) == EGridItemPreviewResult::Ready))
+	if (!TestTrue(TEXT("N5 preview ready"), Preview->ApplyPreview(View) == EGridItemPreviewResult::Ready))
 	{
 		return false;
 	}
-	TestEqual(TEXT("N17 config carries the existing persistent effect"), Preview->GetPreviewEffects()->GetConfiguredEffectCount(), 1);
+	TestEqual(TEXT("N5 config carries the existing persistent effect"), Preview->GetPreviewEffects()->GetConfiguredEffectCount(), 1);
 	TWeakObjectPtr<UNiagaraComponent> Previous(Preview->GetPreviewEffects()->GetEffectComponent(0));
-	if (TestTrue(TEXT("N16 catalyst resolves"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), TEXT("Weapon_FireWand_01"), 16, View)))
+	if (TestTrue(TEXT("N4 catalyst resolves"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), TEXT("Weapon_FireWand_01"), 4, View)))
 	{
-		TestTrue(TEXT("N16 preview ready"), Preview->ApplyPreview(View) == EGridItemPreviewResult::Ready);
-		TestEqual(TEXT("N16 has no persistent effect"), Preview->GetPreviewEffects()->GetConfiguredEffectCount(), 0);
+		TestTrue(TEXT("N4 preview ready"), Preview->ApplyPreview(View) == EGridItemPreviewResult::Ready);
+		TestEqual(TEXT("N4 has no persistent effect"), Preview->GetPreviewEffects()->GetConfiguredEffectCount(), 0);
 		TestTrue(TEXT("Former effect is no longer registered"), !Previous.IsValid() || !Previous->IsRegistered());
 	}
 	Preview->ClearPreview();
@@ -402,12 +402,12 @@ bool FGridItemInspectionOrnamentTest::RunTest(const FString&)
 	FGridWeaponVisual Profile;
 	Profile.WorldMesh = View.Item.WorldMesh;
 	Profile.OrnamentMesh = View.Item.WorldMesh; // fixture only; no production ornament authored
-	TestFalse(TEXT("Existing default is disabled"), Profile.HasOrnamentAtLevel(20));
+	TestFalse(TEXT("Existing default is disabled"), Profile.HasOrnamentAtLevel(5));
 	Profile.OrnamentMinimumItemLevel = 5;
 	TestFalse(TEXT("Below threshold"), Profile.HasOrnamentAtLevel(4));
 	TestTrue(TEXT("Exact threshold"), Profile.HasOrnamentAtLevel(5));
-	TestTrue(TEXT("N20"), Profile.HasOrnamentAtLevel(20));
-	TestFalse(TEXT("N21"), Profile.HasOrnamentAtLevel(21));
+	TestTrue(TEXT("N5"), Profile.HasOrnamentAtLevel(5));
+	TestFalse(TEXT("N6"), Profile.HasOrnamentAtLevel(6));
 	TestFalse(TEXT("N0"), Profile.HasOrnamentAtLevel(0));
 
 	if (!TestTrue(TEXT("Baseline ready"), A->ApplyPreview(View) == EGridItemPreviewResult::Ready))
@@ -688,7 +688,7 @@ bool FGridItemExaminationRouteTest::RunTest(const FString&)
 	Live.OwnerGuid = FGuid::NewGuid();
 	TestFalse(TEXT("Changed owner refused"), UGridInventoryWidget::IsSameExaminationSource(Original, Live));
 	Live = Original;
-	Live.ItemLevel = 6;
+	Live.ItemLevel = 4;
 	TestFalse(TEXT("Changed physical level refused"), UGridInventoryWidget::IsSameExaminationSource(Original, Live));
 	TestFalse(TEXT("Empty slot refused"), UGridInventoryWidget::IsSameExaminationSource(Original, FGridItemInstance()));
 	return !HasAnyErrors();

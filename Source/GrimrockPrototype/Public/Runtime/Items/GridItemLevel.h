@@ -5,7 +5,7 @@
 /** Physical item levels only. Character progression and dice are independent. */
 namespace GridItemLevel
 {
-    inline constexpr int32 MaxArmament = 20;
+    inline constexpr int32 MaxArmament = 5;
 
     // Numeric range only; the canonical registry must still validate identity/kind.
     constexpr bool IsArmament(int32 Level) { return Level >= 1 && Level <= MaxArmament; }

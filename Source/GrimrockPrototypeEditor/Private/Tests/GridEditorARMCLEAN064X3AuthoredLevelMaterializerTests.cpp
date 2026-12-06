@@ -35,9 +35,9 @@ bool FGridArmClean064X3AuthoredLevelRules::RunTest(const FString&)
     int32 Level = INDEX_NONE;
     bool bInherited = false;
 
-    if (!TestTrue(TEXT("Authored ARM N0 uses actual historical N7"),
-        Try(Weapon.Get(), 0, 7, Level, bInherited)) ||
-        !TestEqual(TEXT("Inherited ARM physical level exactly N7"), Level, 7) ||
+    if (!TestTrue(TEXT("Authored ARM N0 uses actual historical N3"),
+        Try(Weapon.Get(), 0, 3, Level, bInherited)) ||
+        !TestEqual(TEXT("Inherited ARM physical level exactly N3"), Level, 3) ||
         !TestTrue(TEXT("N0 inheritance is explicitly reported"), bInherited))
     {
         return false;
@@ -51,10 +51,10 @@ bool FGridArmClean064X3AuthoredLevelRules::RunTest(const FString&)
         return false;
     }
 
-    if (!TestTrue(TEXT("Explicit ARM N20 remains N20"),
-        Try(Weapon.Get(), 20, 3, Level, bInherited)) ||
-        !TestEqual(TEXT("Explicit N20 value"), Level, 20) ||
-        !TestFalse(TEXT("Explicit N20 was not inherited"), bInherited))
+    if (!TestTrue(TEXT("Explicit ARM N5 remains N5"),
+        Try(Weapon.Get(), 5, 3, Level, bInherited)) ||
+        !TestEqual(TEXT("Explicit N5 value"), Level, 5) ||
+        !TestFalse(TEXT("Explicit N5 was not inherited"), bInherited))
     {
         return false;
     }
@@ -82,11 +82,11 @@ bool FGridArmClean064X3AuthoredLevelRules::RunTest(const FString&)
     };
 
     if (!MustReject(TEXT("ARM N0 cannot inherit nonexistent N0"), Weapon.Get(), 0, 0) ||
-        !MustReject(TEXT("ARM N0 cannot inherit N21"), Weapon.Get(), 0, 21) ||
-        !MustReject(TEXT("ARM level N21 rejected"), Weapon.Get(), 21, 1) ||
+        !MustReject(TEXT("ARM N0 cannot inherit N6"), Weapon.Get(), 0, 6) ||
+        !MustReject(TEXT("ARM level N6 rejected"), Weapon.Get(), 6, 1) ||
         !MustReject(TEXT("ARM negative level rejected"), Weapon.Get(), -1, 1) ||
         !MustReject(TEXT("Non-ARM level N1 rejected"), Generic.Get(), 1, 1) ||
-        !MustReject(TEXT("Non-ARM level N20 rejected"), Generic.Get(), 20, 1) ||
+        !MustReject(TEXT("Non-ARM level N5 rejected"), Generic.Get(), 5, 1) ||
         !MustReject(TEXT("Null canonical definition rejected"), nullptr, 0, 1))
     {
         return false;

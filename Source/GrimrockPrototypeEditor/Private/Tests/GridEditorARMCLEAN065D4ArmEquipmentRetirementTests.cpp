@@ -70,15 +70,15 @@ bool FGridEditorARMCLEAN065D4ArmExtraStats::RunTest(const FString&)
         TestFalse(TEXT("No duplicate ARM ID in the canonical production manifest"),
             Ids.Contains(ItemId));
         Ids.Add(ItemId);
-        FGridResolvedItem N1, N20;
+        FGridResolvedItem N1, N5;
         if (!TestTrue(TEXT("Real canonical ARM resolves at both levels"),
-            Fixture.Resolve(ItemId, 1, N1) && Fixture.Resolve(ItemId, 20, N20)))
+            Fixture.Resolve(ItemId, 1, N1) && Fixture.Resolve(ItemId, 5, N5)))
             return false;
-        TestTrue(TEXT("Native N1 and N20 armament identities match"),
-            N1.bIsArmament && N20.bIsArmament &&
-            N1.ItemId == ItemId && N20.ItemId == ItemId &&
+        TestTrue(TEXT("Native N1 and N5 armament identities match"),
+            N1.bIsArmament && N5.bIsArmament &&
+            N1.ItemId == ItemId && N5.ItemId == ItemId &&
             N1.ArchetypeId == FName(*Row.ArchetypeId) &&
-            N20.ArchetypeId == N1.ArchetypeId);
+            N5.ArchetypeId == N1.ArchetypeId);
     }
     TestEqual(TEXT("Every production ARM identity inspected"), Ids.Num(), 22);
     TestEqual(TEXT("Canonical ItemSystem remains read-only"),

@@ -114,7 +114,7 @@ bool FGridEditorARMCLEAN064X64SaveCopy::RunTest(const FString&)
     FIdentityGuard Guard;
     TStrongObjectPtr<UGridPartyInventoryComponent> Inventory(NewObject<UGridPartyInventoryComponent>());
     TStrongObjectPtr<UGrimrockPartySaveGame> Save(NewObject<UGrimrockPartySaveGame>());
-    if (!TestTrue(TEXT("Valid character creation and v27 snapshot"), MakeFixture(*Inventory.Get(), *Save.Get())))
+    if (!TestTrue(TEXT("Valid character creation and current-schema snapshot"), MakeFixture(*Inventory.Get(), *Save.Get())))
         return false;
     FString Error;
     FText Validation;
@@ -129,7 +129,7 @@ bool FGridEditorARMCLEAN064X64SaveCopy::RunTest(const FString&)
         !TestFalse(TEXT("Nonempty archive"), Input.IsEmpty())) return false;
     const TArray<uint8> Original = Input;
     TStrongObjectPtr<UGrimrockPartySaveGame> Expected(Copy::LoadExact(Input, Error));
-    if (!TestNotNull(TEXT("Original binary accepted by actual v27 loader"), Expected.Get())) return false;
+    if (!TestNotNull(TEXT("Original binary accepted by actual current-schema loader"), Expected.Get())) return false;
     if (!TestEqual(TEXT("Active character count"), Expected->PartyInventoryState.ActiveCharacters.Num(), 2) ||
         !TestEqual(TEXT("Reserve character count"), Expected->PartyInventoryState.CharacterPool.Num(), 2)) return false;
     for (int32 I = 0; I < 4; ++I)
@@ -141,13 +141,13 @@ bool FGridEditorARMCLEAN064X64SaveCopy::RunTest(const FString&)
     TArray<uint8> Converted;
     int32 Count = INDEX_NONE;
     const bool bConverted = Copy::Convert(Input, Converted, Count, Error);
-    if (!TestTrue(*FString::Printf(TEXT("Actual v27 binary converts: %s"), *Error), bConverted)) return false;
+    if (!TestTrue(*FString::Printf(TEXT("Actual current-schema binary converts: %s"), *Error), bConverted)) return false;
     TestEqual(TEXT("Four bindings, two active and two reserve"), Count, 4);
     TestTrue(TEXT("Original bytes unchanged"), Input == Original);
     TStrongObjectPtr<UGrimrockPartySaveGame> Loaded(Copy::LoadExact(Converted, Error));
     if (!TestNotNull(TEXT("Converted binary accepted by same real loader"), Loaded.Get())) return false;
     TestTrue(TEXT("Every other reflected saved field retained"), Copy::SameSaveProperties(*Expected.Get(), *Loaded.Get(), Error));
-    TestEqual(TEXT("Version remains 27"), Loaded->SaveVersion, 27);
+    TestEqual(TEXT("Current version is preserved"), Loaded->SaveVersion, UGrimrockPartySaveGame::CurrentSaveVersion);
     TestEqual(TEXT("World time kept"), Loaded->GameplayElapsedSeconds, 247.5);
     TestEqual(TEXT("Position kept"), Loaded->PartyCellX, 12);
     TestTrue(TEXT("Portrait order kept"), Loaded->PartyPortraitOrder == Save->PartyPortraitOrder);
@@ -164,7 +164,7 @@ bool FGridEditorARMCLEAN064X64SaveCopy::RunTest(const FString&)
     TestFalse(TEXT("Empty input refused"), Copy::Convert(Empty, Again, Count, Error));
     TestTrue(TEXT("Failure returns no candidate"), Again.IsEmpty());
 
-    // Wrong source identity is structurally accepted by the v27 archive
+    // Wrong source identity is structurally accepted by the current-schema archive
     // reader but is ambiguous for this migration and must be refused.
     Save->PartyInventoryState.CharacterPool[1].CombatHotbarSlots[2].SourceDefinitionId = TEXT("Unknown");
     TArray<uint8> Bad;
@@ -190,7 +190,7 @@ bool FGridEditorARMCLEAN064X64SaveCopy::RunTest(const FString&)
     TestFalse(TEXT("Uninitialized level variable state refuses encoding"),
         Copy::EncodeChecked(*Save.Get(), Partial, Error));
     TestTrue(TEXT("No partial bytes can be passed to LoadGameFromMemory"), Partial.IsEmpty());
-    AddInfo(TEXT("[ARM-CLEAN06.4X64] UE v27 archive copy, exact action remapping and independent reload; original bytes preserved."));
+    AddInfo(TEXT("[ARM-CLEAN06.4X64] UE current-schema archive copy, exact action remapping and independent reload; original bytes preserved."));
     return !HasAnyErrors();
 }
 
@@ -297,7 +297,7 @@ bool FGridEditorARMCLEAN064X66ColdNativeSave::RunTest(const FString&)
     FString Error;
     TArray<uint8> Bytes, Converted;
     const bool bEncoded = Copy::EncodeChecked(*Save.Get(), Bytes, Error);
-    if (!TestTrue(*FString::Printf(TEXT("Encode native v27: %s"), *Error), bEncoded)) return false;
+    if (!TestTrue(*FString::Printf(TEXT("Encode native current-schema: %s"), *Error), bEncoded)) return false;
     const auto Original = Bytes;
     FResolver::ResetRuntimeCache();
     int32 Count = INDEX_NONE;
@@ -317,7 +317,7 @@ bool FGridEditorARMCLEAN064X66ColdNativeSave::RunTest(const FString&)
         FResolver::ResolveRaceById(Restored.RaceId) == Race);
     TestTrue(TEXT("Portrait preserved"), Restored.Portrait.ToSoftObjectPath() == Variant.Portrait.ToSoftObjectPath());
     FRPGAttributePointBalance Balance;
-    TestTrue(TEXT("Native v27 budget retains strict rules"), FRPGAttributePointService::TryGetBalance(Restored, Balance));
+    TestTrue(TEXT("Native current-schema budget retains strict rules"), FRPGAttributePointService::TryGetBalance(Restored, Balance));
     auto Invalid = Restored;
     Invalid.Attributes.Strength = 99;
     TestFalse(TEXT("Genuinely invalid attribute still rejected"), FRPGAttributePointService::TryGetBalance(Invalid, Balance));
@@ -340,7 +340,7 @@ bool FGridEditorARMCLEAN065ReadableSaveRepair::RunTest(const FString&)
         Repair::LoadMappings(Mappings, Error))) { AddError(Error); return false; }
     TStrongObjectPtr<UGridPartyInventoryComponent> Inventory(NewObject<UGridPartyInventoryComponent>());
     TStrongObjectPtr<UGrimrockPartySaveGame> Save(NewObject<UGrimrockPartySaveGame>());
-    if (!TestTrue(TEXT("Valid v27 fixture"), MakeFixture(*Inventory.Get(), *Save.Get()))) return false;
+    if (!TestTrue(TEXT("Valid current-schema fixture"), MakeFixture(*Inventory.Get(), *Save.Get()))) return false;
     auto& First = Save->PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item;
     auto& Second = Save->PartyInventoryState.CharacterPool[0].InventorySlots[0].Item;
     First.ReadableContentId = Mappings[0].Asset->ReadableContentId;
@@ -370,10 +370,10 @@ bool FGridEditorARMCLEAN065ReadableSaveRepair::RunTest(const FString&)
         First.ReadableContentAsset.Get() == Mappings[0].Asset && Second.ReadableContentAsset.Get() == Mappings[1].Asset);
     TestEqual(TEXT("Existing title override retained"), First.ReadTitleOverride.ToString(), FString(TEXT("Preserve existing override")));
     TArray<uint8> Bytes;
-    if (!TestTrue(TEXT("Real v27 encoding with repaired pointers"), Copy::EncodeChecked(*Save.Get(), Bytes, Error)))
+    if (!TestTrue(TEXT("Real current-schema encoding with repaired pointers"), Copy::EncodeChecked(*Save.Get(), Bytes, Error)))
         return false;
     TStrongObjectPtr<UGrimrockPartySaveGame> Reload(Copy::LoadExact(Bytes, Error));
-    if (!TestNotNull(TEXT("Real v27 reload"), Reload.Get())) return false;
+    if (!TestNotNull(TEXT("Real current-schema reload"), Reload.Get())) return false;
     TestTrue(TEXT("Both pointers survive real archive serialization"),
         Reload->PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item.ReadableContentAsset.Get() == Mappings[0].Asset &&
         Reload->PartyInventoryState.CharacterPool[0].InventorySlots[0].Item.ReadableContentAsset.Get() == Mappings[1].Asset);

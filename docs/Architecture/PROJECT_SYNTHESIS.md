@@ -33,7 +33,7 @@ modèle Core/Runtime au lieu de créer une seconde autorité.
 6. Event → Command reste le bus gameplay ; Logic et Lua y reviennent.
 7. C++ porte règles, transactions, validations et read models.
 8. Blueprint/UMG porte composition, assets, style et présentation.
-9. Pendant le prototype, le Save **v27 exact-match** est le contrat courant. Les redirections et alias protègent les références existantes.
+9. Pendant le prototype, le Save **v28 exact-match** est le contrat courant et une ancienne partie nécessite un nouveau départ. Les redirections et alias protègent les références existantes.
 10. Git conserve l'historique ; les documents de migration ne sont pas des
     contrats courants.
 

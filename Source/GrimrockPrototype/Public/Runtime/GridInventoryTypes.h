@@ -298,11 +298,11 @@ struct FGridItemInstance
 	FName ItemDefinitionId = NAME_None;
 
 	/**
-	 * ARMEMENT01.5: immutable loot-template level (1..20); 0 means Legacy.
+	 * Immutable physical level: N1-N5 for armaments, N0 for other items.
 	 * Serialized as part of FGridItemInstance in inventory, equipment,
 	 * cursor and SaveGame. Not derived from the character's RPG level.
 	 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Weapon Catalogue", meta = (ClampMin = "0", ClampMax = "20"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item|Weapon Catalogue", meta = (ClampMin = "0", ClampMax = "5"))
 	int32 ItemLevel = 0;
 
 	/**

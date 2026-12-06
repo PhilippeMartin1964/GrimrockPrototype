@@ -7,7 +7,7 @@ class UGridItemSubsystem;
 struct FGridItemInstance;
 struct FGridResolvedItem;
 
-/** Read-only presentation for the registered physical levels N1–N20. */
+/** Read-only presentation for the registered physical levels N1–N5. */
 class GRIMROCKPROTOTYPE_API FGridWeaponTooltipProjection
 {
 public:

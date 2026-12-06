@@ -116,8 +116,8 @@ bool FARMEMENT0191TwoHandsKitTest::RunTest(const FString&)
 	const FName DaggerId(TEXT("Weapon_Dagger_01"));
 	FGridResolvedItem Bow, Dagger;
 	if (!TestNotNull(TEXT("Canonical starting-kit registry"), Registry) ||
-		!TestTrue(TEXT("Physical short bow N9 resolves"),
-			Registry->ResolveItem(BowId, 9, Bow)) ||
+		!TestTrue(TEXT("Physical short bow N3 resolves"),
+			Registry->ResolveItem(BowId, 3, Bow)) ||
 		!TestTrue(TEXT("Physical dagger N1 resolves"),
 			Registry->ResolveItem(DaggerId, 1, Dagger)) ||
 		!TestTrue(TEXT("Bow is canonical two-handed ARM"),
@@ -128,7 +128,7 @@ bool FARMEMENT0191TwoHandsKitTest::RunTest(const FString&)
 	URPGClassAsset* Class = ARMEMENT0191::MakeClass();
 	URPGRaceAsset* Race = ARMEMENT0191::MakeRace();
 	FRPGStartingEquipmentKit& Kit = ARMEMENT0191::AddKit(Class, TEXT("Ranger_Archer"), true);
-	ARMEMENT0191::AddCanonicalEntry(Kit, BowId, 9, EGridEquipmentSlot::OffHand);
+	ARMEMENT0191::AddCanonicalEntry(Kit, BowId, 3, EGridEquipmentSlot::OffHand);
 	ARMEMENT0191::AddCanonicalEntry(Kit, DaggerId, 1, EGridEquipmentSlot::None);
 	UGridPartyInventoryComponent* Inventory = Fixture.MakeInventory();
 	if (!TestNotNull(TEXT("World-bound canonical inventory"), Inventory)) return false;
@@ -148,7 +148,7 @@ bool FARMEMENT0191TwoHandsKitTest::RunTest(const FString&)
 	TestTrue(TEXT("Two-handed bow reserves both hands"), Inventory->IsTwoHandedEquipped(0));
 	const FGridCharacterEquipmentState& Gear = State.ActiveEquipment[0];
 	TestEqual(TEXT("Bow stored in canonical MainHand"), Gear.MainHand.ItemDefinitionId, BowId);
-	TestEqual(TEXT("Bow is N9"), Gear.MainHand.ItemLevel, 9);
+	TestEqual(TEXT("Bow is N3"), Gear.MainHand.ItemLevel, 3);
 	TestFalse(TEXT("Virtual OffHand has no duplicate physical object"), Gear.OffHand.IsValid());
 	TestEqual(TEXT("Only one physical bow"), ARMEMENT0191::CountPhysicalItem(Inventory, BowId), 1);
 	TestEqual(TEXT("Dagger granted once to bag"), ARMEMENT0191::CountPhysicalItem(Inventory, DaggerId), 1);
@@ -244,7 +244,7 @@ bool FARMEMENT0191RollbackTest::RunTest(const FString&)
 	const FName ShieldId(TEXT("Weapon_RoundShield_01"));
 	FGridResolvedItem Bow, Dagger, Shield;
 	if (!TestNotNull(TEXT("Canonical kit registry"), Registry) ||
-		!TestTrue(TEXT("Physical bow N9 resolves"), Registry->ResolveItem(BowId, 9, Bow)) ||
+		!TestTrue(TEXT("Physical bow N3 resolves"), Registry->ResolveItem(BowId, 3, Bow)) ||
 		!TestTrue(TEXT("Physical dagger N1 resolves"), Registry->ResolveItem(DaggerId, 1, Dagger)) ||
 		!TestTrue(TEXT("Physical shield N1 resolves"), Registry->ResolveItem(ShieldId, 1, Shield)) ||
 		!TestTrue(TEXT("All rejected-kit items are authored ARM entries"),
@@ -255,7 +255,7 @@ bool FARMEMENT0191RollbackTest::RunTest(const FString&)
 
 	URPGClassAsset* Class = ARMEMENT0191::MakeClass();
 	FRPGStartingEquipmentKit& Kit = ARMEMENT0191::AddKit(Class, TEXT("Conflicting"), true);
-	ARMEMENT0191::AddCanonicalEntry(Kit, BowId, 9, EGridEquipmentSlot::MainHand);
+	ARMEMENT0191::AddCanonicalEntry(Kit, BowId, 3, EGridEquipmentSlot::MainHand);
 	ARMEMENT0191::AddCanonicalEntry(Kit, ShieldId, 1, EGridEquipmentSlot::OffHand);
 	UGridPartyInventoryComponent* Inventory = Fixture.MakeInventory();
 	if (!TestNotNull(TEXT("World-bound canonical inventory"), Inventory)) return false;

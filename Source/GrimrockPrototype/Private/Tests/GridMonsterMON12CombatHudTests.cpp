@@ -1451,13 +1451,13 @@ bool FGridMonsterMON1287InventoryThrowableTest::RunTest(const FString& Parameter
 	const FName KnifeId(TEXT("Weapon_ThrowingKnife_01"));
 	FGridResolvedItem Knife;
 	if (!TestTrue(TEXT("Physical N7 knife resolves a specialized policy"),
-		Scope.Registry->ResolveItem(KnifeId, 7, Knife) && Knife.Weapon.Projectile.bEnabled))
+		Scope.Registry->ResolveItem(KnifeId, 2, Knife) && Knife.Weapon.Projectile.bEnabled))
 		return false;
 
 	auto& Source = Inventory->PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item;
 	const FGuid BagGuid = FGuid::NewGuid();
 	Source.ItemDefinitionId = KnifeId;
-	Source.ItemLevel = 7;
+	Source.ItemLevel = 2;
 	Source.RuntimeObjectId = BagGuid;
 	Source.OwnerGuid = Inventory->PartyInventoryState.ActiveCharacters[0].CharacterId;
 	Inventory->PartyInventoryState.ActiveCharacters[0].Attributes.Strength = 20;
@@ -1472,13 +1472,13 @@ bool FGridMonsterMON1287InventoryThrowableTest::RunTest(const FString& Parameter
 		TestEqual(TEXT("Refused launch preserves the bag identity"), Source.RuntimeObjectId, BagGuid);
 		TestEqual(TEXT("Refused launch preserves the bag quantity"), Source.Quantity, 1);
 	}
-	Source.ItemLevel = 7;
+	Source.ItemLevel = 2;
 
 	AGridThrownItemActor* Projectile = Fixture.Party->TryLaunchInventoryItemForAttack(0, KnifeId, Target, Cell);
 	if (!TestNotNull(TEXT("Registered bag item prepares a recoverable projectile"), Projectile))
 		return false;
 	TestEqual(TEXT("Projectile uses the source ItemId"), Projectile->ThrownItemInstance.ItemDefinitionId, KnifeId);
-	TestEqual(TEXT("The physical level is retained"), Projectile->ThrownItemInstance.ItemLevel, 7);
+	TestEqual(TEXT("The physical level is retained"), Projectile->ThrownItemInstance.ItemLevel, 2);
 	TestEqual(TEXT("One unit is prepared"), Projectile->ThrownItemInstance.Quantity, 1);
 	TestEqual(TEXT("The prepared unit has world ownership"), Projectile->ThrownItemInstance.OwnerType, EGridItemOwnerType::World);
 	TestNotEqual(TEXT("Prepared projectile identity differs from the bag item"), Projectile->ThrownItemInstance.RuntimeObjectId, BagGuid);

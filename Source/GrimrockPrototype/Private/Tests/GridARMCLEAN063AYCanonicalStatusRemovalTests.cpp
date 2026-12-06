@@ -206,8 +206,8 @@ bool FGridClean063AYStatusProjection::RunTest(const FString&)
     Modified.Action.Effects[0].Kind = EGridEffectKind::Heal;
     TestFalse(TEXT("Heal not projected as RemoveStatus"), TryProject(Modified));
 
-    const auto Invalid = FGridQuickItemUseReadModel::Resolve(F.Registry, F.Make(21));
-    TestTrue(TEXT("N21 identity remains known"), Invalid.bRegisteredIdentity);
+    const auto Invalid = FGridQuickItemUseReadModel::Resolve(F.Registry, F.Make(6));
+    TestTrue(TEXT("N6 identity remains known"), Invalid.bRegisteredIdentity);
     TestFalse(TEXT("Invalid level has no executable action"), Invalid.bResolved);
     // AX self-healing remains a separate, supported projection.
     return !HasAnyErrors();

@@ -37,10 +37,10 @@ bool FARMEMENTLOT026Throwing::RunTest(const FString&)
     int32 ValidSources = 0;
     for (const FSource& Source : Sources)
     {
-        FGridResolvedItem N1, N20;
-        if (!TestTrue(TEXT("N1/N20 canonical thrown source"),
+        FGridResolvedItem N1, N5;
+        if (!TestTrue(TEXT("N1/N5 canonical thrown source"),
             Fixture.Resolve(FName(Source.Item), 1, N1) &&
-            Fixture.Resolve(FName(Source.Item), 20, N20))) continue;
+            Fixture.Resolve(FName(Source.Item), 5, N5))) continue;
         ++ValidSources;
         TestTrue(TEXT("Exactly the three approved specialized projectile identities"),
             N1.bIsArmament && N1.ArchetypeId == FName(Source.Arm) &&
@@ -60,10 +60,10 @@ bool FARMEMENTLOT026Throwing::RunTest(const FString&)
         TestTrue(TEXT("Recoverable thrown attack consumes exactly one source"),
             Attack.IsValid() && Attack.Action.bRangedAttack &&
             Attack.Action.SourceItemQuantityCost == 1);
-        TestTrue(TEXT("N20 does not invent a different projectile authority"),
-            N20.Weapon.Projectile.bEnabled &&
-            N20.ArchetypeId == N1.ArchetypeId &&
-            N20.VisualId == N1.VisualId);
+        TestTrue(TEXT("N5 does not invent a different projectile authority"),
+            N5.Weapon.Projectile.bEnabled &&
+            N5.ArchetypeId == N1.ArchetypeId &&
+            N5.VisualId == N1.VisualId);
     }
     TestEqual(TEXT("Exactly three real specialized thrown weapons"), ValidSources, 3);
     FGridResolvedItem Wrong;

@@ -57,7 +57,7 @@ namespace ARMEMENT014
 			Weapon.DamageDiceN1.FlatBonus = 1;
 			Weapon.FlatBonusGrowth.StepAmount = 1;
 			FGridWeaponGrowthException& Exception = Weapon.FlatBonusGrowth.Exceptions.AddDefaulted_GetRef();
-			Exception.ItemLevel = 8;
+			Exception.ItemLevel = 2;
 			Exception.Value = 11;
 		}
 		return Catalogue;
@@ -82,8 +82,8 @@ bool FGridARMEMENT014ProfileTest::RunTest(const FString&)
 	P.DamageDice.DiceSides = 5;
 	TestFalse(TEXT("Noncanonical d5 rejected"), P.IsValidProfile());
 	P = ARMEMENT014::MakeProfile(TEXT("ARM001"), 4);
-	P.ItemLevel = 21;
-	TestFalse(TEXT("Level above 20 rejected"), P.IsValidProfile());
+	P.ItemLevel = 6;
+	TestFalse(TEXT("Level above 5 rejected"), P.IsValidProfile());
 	P = ARMEMENT014::MakeProfile(TEXT("ARM001"), 4);
 	P.WeightKg = -1.0f;
 	TestFalse(TEXT("Negative weight rejected"), P.IsValidProfile());
@@ -96,13 +96,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridARMEMENT014PassiveTest,
 
 bool FGridARMEMENT014PassiveTest::RunTest(const FString&)
 {
-	FGridWeaponLevelProfile Shield = ARMEMENT014::MakeProfile(TEXT("ARM072"), 7, true);
+	FGridWeaponLevelProfile Shield = ARMEMENT014::MakeProfile(TEXT("ARM072"), 3, true);
 	TestTrue(TEXT("Shield profile valid without dice"), Shield.IsValidProfile());
 	FGridAttackDefinition Attack;
 	TestFalse(TEXT("Passive shield never authors a fake attack"), Shield.TryBuildAttackDefinition(Attack));
 	Shield.DamageDice.DiceSides = 4;
 	TestFalse(TEXT("0d4 fake passive is invalid"), Shield.IsValidProfile());
-	Shield = ARMEMENT014::MakeProfile(TEXT("ARM072"), 7, true);
+	Shield = ARMEMENT014::MakeProfile(TEXT("ARM072"), 3, true);
 	Shield.ActionPointCost = 2;
 	TestFalse(TEXT("Passive with action cost is invalid"), Shield.IsValidProfile());
 	return true;
@@ -131,7 +131,7 @@ bool FGridARMEMENT014CatalogueTest::RunTest(const FString&)
 		if (!TestNotNull(TEXT("Every expected archetype exists"), Archetype))
 			return false;
 		const bool bAttack = Ordinal < 70;
-		for (int32 Level = 1; Level <= 20; ++Level)
+		for (int32 Level = 1; Level <= 5; ++Level)
 		{
 			FGridResolvedWeapon Profile;
 			if (!TestTrue(TEXT("Every physical level resolves"), Archetype->TryResolve(Level, Profile)))
@@ -141,7 +141,7 @@ bool FGridARMEMENT014CatalogueTest::RunTest(const FString&)
 			TestEqual(TEXT("Physical protection"), Profile.PhysicalArmor, bAttack ? 0 : 2);
 			TestEqual(TEXT("Number of dice"), Profile.DamageDice.DiceCount, bAttack ? 2 : 0);
 			TestEqual(TEXT("Die size"), Profile.DamageDice.DiceSides, bAttack ? 8 : 0);
-			const int32 ExpectedBonus = bAttack ? (Level == 8 ? 11 : Level) : 0;
+			const int32 ExpectedBonus = bAttack ? (Level == 2 ? 11 : Level) : 0;
 			TestEqual(TEXT("Flat bonus, including absolute level-eight exception"), Profile.DamageDice.FlatBonus, ExpectedBonus);
 			TestEqual(TEXT("Minimum damage"), Profile.DamageDice.GetMinimumDamage(), bAttack ? 2 + ExpectedBonus : 0);
 			TestEqual(TEXT("Maximum damage"), Profile.DamageDice.GetMaximumDamage(), bAttack ? 16 + ExpectedBonus : 0);
@@ -150,9 +150,9 @@ bool FGridARMEMENT014CatalogueTest::RunTest(const FString&)
 		}
 		FGridResolvedWeapon Invalid;
 		TestFalse(TEXT("No N0 weapon profile"), Archetype->TryResolve(0, Invalid));
-		TestFalse(TEXT("No N21 weapon profile"), Archetype->TryResolve(21, Invalid));
+		TestFalse(TEXT("No N6 weapon profile"), Archetype->TryResolve(6, Invalid));
 	}
-	TestEqual(TEXT("1640 resolved profiles"), NumProfiles, 1640);
+	TestEqual(TEXT("410 resolved profiles"), NumProfiles, 410);
 	TestNull(TEXT("Unknown identity is refused"), Catalogue->Find(TEXT("ARM099")));
 	return true;
 }
@@ -184,7 +184,7 @@ bool FGridARMEMENT014InvalidCatalogueTest::RunTest(const FString&)
 	Exceptions.Add(Duplicate);
 	CheckInvalid(TEXT("Duplicate level exception rejected"), *Catalogue);
 	Catalogue = ARMEMENT014::MakeCatalogue();
-	Catalogue->Archetypes[0].FlatBonusGrowth.Exceptions[0].ItemLevel = 21;
+	Catalogue->Archetypes[0].FlatBonusGrowth.Exceptions[0].ItemLevel = 6;
 	CheckInvalid(TEXT("Out-of-range level exception rejected"), *Catalogue);
 	Catalogue = ARMEMENT014::MakeCatalogue();
 	Catalogue->Archetypes[0].FlatBonusGrowth.StepEveryLevels = 0;

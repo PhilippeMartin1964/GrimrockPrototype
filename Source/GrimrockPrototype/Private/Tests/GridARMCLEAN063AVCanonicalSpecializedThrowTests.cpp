@@ -109,11 +109,11 @@ namespace ARMCLEAN063AV
     {
     for (const FName Id : Ids)
     {
-        for (const int32 Level : {1, 20})
+        for (const int32 Level : {1, 5})
         {
             const FGridItemInstance Instance = F.Make(Id, Level);
             FGridResolvedItem Resolved;
-            if (!Test.TestTrue(TEXT("Real N1/N20 ARM resolves"), F.Registry->ResolveItem(Id, Level, Resolved)))
+            if (!Test.TestTrue(TEXT("Real N1/N5 ARM resolves"), F.Registry->ResolveItem(Id, Level, Resolved)))
                 return false;
             if (!Test.TestTrue(TEXT("Specialized policy is really authored"), Resolved.bIsArmament &&
                 Resolved.Weapon.Projectile.bEnabled)) return false;
@@ -153,7 +153,7 @@ namespace ARMCLEAN063AV
     if (FCString::Strcmp(Scenario, TEXT("Projectile")) == 0 ||
         FCString::Strcmp(Scenario, TEXT("Landing")) == 0)
     {
-    const FGridItemInstance Valid = F.Make(Ids[0], 20);
+    const FGridItemInstance Valid = F.Make(Ids[0], 5);
     const FGridItemInstance BeforeLaunch = Valid;
     const FVector Start = F.Runtime->GetCellCenterWorld(0, 0, 100.0f);
     const FVector Velocity(1200.0f, 0.0f, 100.0f);
@@ -174,7 +174,7 @@ namespace ARMCLEAN063AV
     Test.TestEqual(TEXT("Projectile retains its GUID"), Projectile->ThrownItemInstance.RuntimeObjectId, Valid.RuntimeObjectId);
     Test.TestTrue(TEXT("Pointerless ARM projectile has complete canonical presentation"),
         Projectile->ResolvedWorldPresentation.IsValid());
-    Test.TestEqual(TEXT("Projectile keeps the physical N20 level"),
+    Test.TestEqual(TEXT("Projectile keeps the physical N5 level"),
         Projectile->WorldItemLevel, Valid.ItemLevel);
     Test.TestTrue(TEXT("Flight mesh is still the dedicated projectile mesh"),
         Projectile->MeshComponent->GetStaticMesh() == CanonicalFlightSource.ProjectileMesh.LoadSynchronous());
@@ -216,7 +216,7 @@ namespace ARMCLEAN063AV
     {
     const FVector Start = F.Runtime->GetCellCenterWorld(0, 0, 100.0f);
     const FVector Velocity(1200.0f, 0.0f, 100.0f);
-    for (const int32 Invalid : {0, 21})
+    for (const int32 Invalid : {0, 6})
     {
         const FGridItemInstance Bad = F.Make(Ids[0], Invalid);
         const auto Flight =
@@ -244,16 +244,16 @@ namespace ARMCLEAN063AV
     Test.TestNull(TEXT("Unknown item without old definition cannot spawn"),
         F.Runtime->SpawnThrownItemProjectile(Unknown, Start, Velocity, 0, 0));
     Test.TestFalse(TEXT("Unknown item without old definition has no throw gate"),
-        FGridPhysicalThrowStrengthReadModel::Resolve(F.Registry, Unknown, 20).bResolved);
+        FGridPhysicalThrowStrengthReadModel::Resolve(F.Registry, Unknown, 5).bResolved);
 
-    FGridItemInstance Oversized = F.Make(Ids[0], 20);
+    FGridItemInstance Oversized = F.Make(Ids[0], 5);
     Oversized.Quantity = 2;
     Test.TestNull(TEXT("One physical projectile cannot carry two armaments"),
         F.Runtime->SpawnThrownItemProjectile(Oversized, Start, Velocity, 0, 0));
     Test.TestFalse(TEXT("Unknown identity cannot resolve Strength with matching old asset"),
-        FGridPhysicalThrowStrengthReadModel::Resolve(F.Registry, Unknown, 20).bResolved);
+        FGridPhysicalThrowStrengthReadModel::Resolve(F.Registry, Unknown, 5).bResolved);
     const auto LegacyGate =
-        FGridPhysicalThrowStrengthReadModel::Resolve(nullptr, Unknown, 20);
+        FGridPhysicalThrowStrengthReadModel::Resolve(nullptr, Unknown, 5);
     Test.TestFalse(TEXT("Worldless item has no registered identity"), LegacyGate.bRegisteredIdentity);
     Test.TestEqual(TEXT("Worldless source has no speed scale"),
         LegacyGate.SpeedScale, 0.0f);
@@ -366,7 +366,7 @@ bool FGridClean065D3GenericArmFlight::RunTest(const FString&)
     {
         const auto* Arm = Cast<UGridArmamentDefinitionAsset>(D.Get());
         if (!Arm) continue;
-        for (int32 N : {1,20})
+        for (int32 N : {1,5})
         {
             FGridResolvedItem Item;
             auto Instance = F.Make(Arm->ItemId, N);
@@ -458,7 +458,7 @@ bool FGridClean065G59InFlightTravel::RunTest(const FString&)
     AGrimrockPartyPawn* Party = F.World->SpawnActor<AGrimrockPartyPawn>();
     if (!TestNotNull(TEXT("Party"), Party)) return false;
     Party->SetGridStart(F.Runtime, 0, 0, EGridEdge::North);
-    FGridItemInstance Item = F.Make(TEXT("Weapon_ThrowingKnife_01"), 20);
+    FGridItemInstance Item = F.Make(TEXT("Weapon_ThrowingKnife_01"), 5);
     Item.ReadableContentId = TEXT("FixtureFlightRead");
     Item.ReadTitleOverride = FText::FromString(TEXT("Flight text"));
     Item.bLightsEnabled = false;
@@ -469,7 +469,7 @@ bool FGridClean065G59InFlightTravel::RunTest(const FString&)
     const FGridLevelRuntimeState* Saved = F.Runtime->FindRuntimeStateForCurrentLevel();
     const FGridRuntimeItemState* Row = Saved ? Saved->Items.Find(Item.RuntimeObjectId) : nullptr;
     if (!TestNotNull(TEXT("Original GUID in source snapshot"), Row)) return false;
-    TestEqual(TEXT("Exact N20"), Row->ItemLevel, 20);
+    TestEqual(TEXT("Exact N5"), Row->ItemLevel, 5);
     TestEqual(TEXT("Readable metadata preserved"), Row->ReadableContentId, Item.ReadableContentId);
     TestFalse(TEXT("Pickup does not inherit flight mesh scale"), Row->bHasWorldMeshTransform);
     TestFalse(TEXT("Current light state preserved"), Row->bLightsEnabled);
@@ -488,7 +488,7 @@ bool FGridClean065G59InFlightTravel::RunTest(const FString&)
         if (!IsValid(Actor) || Actor->IsActorBeingDestroyed() || Actor->GetRuntimeObjectId() != Item.RuntimeObjectId) continue;
         ++Pickups;
         TestFalse(TEXT("Reload yields pickup, not projectile"), Actor->IsA<AGridThrownItemActor>());
-        TestEqual(TEXT("Restored N20"), Actor->WorldItemLevel, 20);
+        TestEqual(TEXT("Restored N5"), Actor->WorldItemLevel, 5);
         TestEqual(TEXT("Restored actual ItemId"), Actor->ItemDefinitionId, Item.ItemDefinitionId);
         TestEqual(TEXT("Restored readable metadata"), Actor->ReadableContentId, Item.ReadableContentId);
         TestFalse(TEXT("Restored light state"), Actor->AreItemLightsEnabled());
@@ -505,7 +505,7 @@ bool FGridClean065G60ImpactRetry::RunTest(const FString&)
 {
     ARMCLEAN063AV::FFixture F;
     if (!TestTrue(TEXT("Canonical runtime"), F.Ready())) return false;
-    const FGridItemInstance Item = F.Make(TEXT("Weapon_ThrowingKnife_01"), 20);
+    const FGridItemInstance Item = F.Make(TEXT("Weapon_ThrowingKnife_01"), 5);
     const FVector Target = F.Runtime->GetCellCenterWorld(0, 0, 100.f);
     AGridThrownItemActor* Projectile = F.Runtime->SpawnThrownItemProjectile(
         Item, Target, FVector(1200,0,100), 0,0);
@@ -524,7 +524,7 @@ bool FGridClean065G60ImpactRetry::RunTest(const FString&)
     if (!TestTrue(TEXT("Failed landing retains actor"), IsValid(Projectile) && !Projectile->IsActorBeingDestroyed())) return false;
     TestFalse(TEXT("Failed landing is not completed conversion"), Projectile->HasCompletedImpactConversion());
     TestEqual(TEXT("Original physical GUID retained"), Projectile->GetRuntimeObjectId(), Item.RuntimeObjectId);
-    TestEqual(TEXT("Original N20 retained"), Projectile->WorldItemLevel, 20);
+    TestEqual(TEXT("Original N5 retained"), Projectile->WorldItemLevel, 5);
     TestTrue(TEXT("Failure schedules actual retry timer"),
         F.World->GetTimerManager().TimerExists(Projectile->ExpirationTimerHandle));
     for (FGridLevelCellData& Cell : F.Runtime->LevelAsset->Cells)
@@ -540,7 +540,7 @@ bool FGridClean065G60ImpactRetry::RunTest(const FString&)
         if (!IsValid(Actor) || Actor->IsActorBeingDestroyed() || Actor->GetRuntimeObjectId() != Item.RuntimeObjectId) continue;
         ++Count;
         TestFalse(TEXT("Retry yields recoverable pickup"), Actor->IsA<AGridThrownItemActor>());
-        TestEqual(TEXT("Retry preserves physical N20"), Actor->WorldItemLevel, 20);
+        TestEqual(TEXT("Retry preserves physical N5"), Actor->WorldItemLevel, 5);
     }
     TestEqual(TEXT("Exactly one physical item after retry"), Count, 1);
     return !HasAnyErrors();

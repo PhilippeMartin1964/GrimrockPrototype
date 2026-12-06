@@ -60,7 +60,7 @@ bool FGridEditorClean064X28PointerlessPalette::RunTest(const FString&)
 	Arm.EntryId = TEXT("X28_Arm");
 	Arm.PaletteCategory = TEXT("Items");
 	Arm.ItemId = TEXT("Weapon_Dagger_01");
-	Arm.DefaultItemLevel = 20;
+	Arm.DefaultItemLevel = 5;
 	FGridObjectPaletteEntry& Ammo = Palette->Entries[1];
 	Ammo.EntryId = TEXT("X28_Ammo");
 	Ammo.PaletteCategory = TEXT("Items");
@@ -84,7 +84,7 @@ bool FGridEditorClean064X28PointerlessPalette::RunTest(const FString&)
 		return false;
 	}
 	FGridResolvedItem ExpectedArm, ExpectedAmmo;
-	if (!TestTrue(TEXT("Registered N20 ARM exists"),
+	if (!TestTrue(TEXT("Registered N5 ARM exists"),
 			Registry->ResolveItem(Arm.ItemId, Arm.DefaultItemLevel, ExpectedArm)) ||
 		!TestTrue(TEXT("Registered N0 ammo exists"),
 			Registry->ResolveItem(Ammo.ItemId, Ammo.DefaultItemLevel, ExpectedAmmo)))
@@ -113,7 +113,7 @@ bool FGridEditorClean064X28PointerlessPalette::RunTest(const FString&)
 		const FGridLooseItemInstance& Placed = Level->LooseItemInstances[0];
 		bOk &= TestEqual(TEXT("Placed ARM ItemId"), Placed.ItemId,
 			Arm.ItemId);
-		bOk &= TestEqual(TEXT("Placed ARM level N20"), Placed.ItemLevel, 20);
+		bOk &= TestEqual(TEXT("Placed ARM level N5"), Placed.ItemLevel, 5);
 		bOk &= TestNull(TEXT("Placed ARM does not store an old definition"),
 			FGridLooseItemInstance::StaticStruct()->FindPropertyByName(TEXT("ItemDefinition")));
 		bOk &= TestTrue(TEXT("Placed ARM has stable GUID"), Placed.InstanceId.IsValid());
@@ -137,11 +137,11 @@ bool FGridEditorClean064X28PointerlessPalette::RunTest(const FString&)
 		Editor->LastSelectedObjectId = Level->LooseItemInstances[0].InstanceId;
 		bOk &= TestTrue(TEXT("Re-select same canonical ARM"),
 			Editor->ApplyPaletteEntry(Arm.EntryId));
-		Level->LooseItemInstances[0].ItemLevel = 12;
+		Level->LooseItemInstances[0].ItemLevel = 3;
 		bOk &= TestTrue(TEXT("Edit selected canonical item"),
 			Editor->ApplyEditedSelectedObject());
-		bOk &= TestEqual(TEXT("Authored N12 survived the edit"),
-			Level->LooseItemInstances[0].ItemLevel, 12);
+		bOk &= TestEqual(TEXT("Authored N3 survived the edit"),
+			Level->LooseItemInstances[0].ItemLevel, 3);
 		bOk &= TestNull(TEXT("Edited ARM is still pointerless"),
 			FGridLooseItemInstance::StaticStruct()->FindPropertyByName(TEXT("ItemDefinition")));
 		const FName Sword(TEXT("Weapon_StraightSword_01"));
@@ -150,8 +150,8 @@ bool FGridEditorClean064X28PointerlessPalette::RunTest(const FString&)
 		bOk &= TestTrue(TEXT("Apply subsequent metadata edit"), Editor->ApplyEditedSelectedObject());
 		bOk &= TestEqual(TEXT("Metadata cannot restore stale palette identity"),
 			Level->LooseItemInstances[0].ItemId, Sword);
-		bOk &= TestEqual(TEXT("Metadata preserves N12 after explicit ID change"),
-			Level->LooseItemInstances[0].ItemLevel, 12);
+		bOk &= TestEqual(TEXT("Metadata preserves N3 after explicit ID change"),
+			Level->LooseItemInstances[0].ItemLevel, 3);
 		bOk &= TestTrue(TEXT("Restore test item ID explicitly"),
 			Editor->SetSelectedObjectItemDefinitionId(Arm.ItemId));
 	}
@@ -180,7 +180,7 @@ bool FGridEditorClean064X28PointerlessPalette::RunTest(const FString&)
 		bOk &= TestFalse(TEXT("Metadata apply rejects old-backed palette source"),
 			Editor->ApplyEditedSelectedObject());
 		bOk &= TestEqual(TEXT("Rejection preserves GUID"), First.InstanceId, PreviousId);
-		bOk &= TestEqual(TEXT("Rejection preserves authored N12"), First.ItemLevel, 12);
+		bOk &= TestEqual(TEXT("Rejection preserves authored N3"), First.ItemLevel, 3);
 		bOk &= TestTrue(TEXT("Restore valid palette selection"), Editor->ApplyPaletteEntry(OriginalArm.EntryId));
 		bOk &= TestNull(TEXT("Old pointer authoring API removed"),
 			Editor->FindFunction(TEXT("SetSelectedObjectItemDefinitionAsset")));

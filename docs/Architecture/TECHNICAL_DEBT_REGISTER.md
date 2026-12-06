@@ -133,7 +133,7 @@ Player Level Editor / publication
 
 ## 16. Contrats courants à ne pas rouvrir
 
-- SaveGame **v27 exact-match** ;
+- SaveGame **v28 exact-match** ;
 - `LastAcknowledgedLevel` supprimé ;
 - Skills : `FRPGSkillPointService`, pas de monnaie persistée ;
 - Talents : transaction MON15 + `FGridSkillsPageService`, pas de façade `FRPGTalentRuntimeService` ;

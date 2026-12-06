@@ -202,7 +202,7 @@ struct FGridItemTooltipEquipmentComparison
     UPROPERTY(BlueprintReadOnly, Category="Inventory|Tooltip")
     bool bGlobalEquipmentScenario = false;
 
-    /** N1-N20 comparison, independent of generic equipment deltas. */
+    /** N1-N5 comparison, independent of generic equipment deltas. */
     UPROPERTY(BlueprintReadOnly, Category="Inventory|Tooltip")
     TArray<FGridWeaponTooltipComparisonFact> WeaponFacts;
 };
@@ -336,7 +336,7 @@ struct FGridItemTooltipView
 	UPROPERTY(BlueprintReadOnly, Category = "Inventory|Tooltip")
 	TArray<FGridItemTooltipEquipmentComparison> EquipmentComparisons;
 
-    /** Real N1-N20 weapon stats, separate from definition-only bonuses. */
+    /** Real N1-N5 weapon stats, separate from definition-only bonuses. */
     UPROPERTY(BlueprintReadOnly, Category="Inventory|Tooltip")
     FGridWeaponTooltipPresentation WeaponProfile;
 };

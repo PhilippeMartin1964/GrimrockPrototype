@@ -37,7 +37,7 @@ struct FGridWorldPickupIdentityReadModel
                 return NAME_None;
             }
 
-            // Preserve the persisted physical level: armaments N1-N20,
+            // Preserve the persisted physical level: armaments N1-N5,
             // ammunition and other non-ARM N0.
             const FGridReceptacleItemMetadataReadView Physical =
                 FGridWorldItemLevelReadModel::ResolvePersistedInstance(

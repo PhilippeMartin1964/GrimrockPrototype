@@ -94,12 +94,12 @@ namespace
 			Details.EditCategory(TEXT("Armament"), FText::GetEmpty(), ECategoryPriority::Important);
 
 			UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
-			FGridResolvedItem N1, N20;
+			FGridResolvedItem N1, N5;
 			FString Error;
-			if (GridEditorArmamentPreview::Resolve(Root, Item, N1, N20, Error))
+			if (GridEditorArmamentPreview::Resolve(Root, Item, N1, N5, Error))
 			{
 				AddReadOnlyLine(Overview, FText::FromString(TEXT("Profil N1")), FText::FromString(FormatWeaponLevel(N1)));
-				AddReadOnlyLine(Overview, FText::FromString(TEXT("Profil N20")), FText::FromString(FormatWeaponLevel(N20)));
+				AddReadOnlyLine(Overview, FText::FromString(TEXT("Profil N5")), FText::FromString(FormatWeaponLevel(N5)));
 			}
 			else
 			{

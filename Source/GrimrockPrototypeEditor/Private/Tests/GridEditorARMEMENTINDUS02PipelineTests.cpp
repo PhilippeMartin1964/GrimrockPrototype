@@ -106,24 +106,24 @@ bool FWeaponPipelineWorkbookContracts::RunTest(const FString&)
     {
         if (Row.ProductionState != TEXT("Active")) continue;
         ++Active;
-        FGridResolvedItem N1, N20;
+        FGridResolvedItem N1, N5;
         if (!TestTrue(*FString::Printf(TEXT("%s N1 canonical workbook row"), *Row.ArchetypeId),
             Canonical.Registry->ResolveItem(FName(Row.ItemDefinitionId), 1, N1)))
             continue;
-        if (!TestTrue(*FString::Printf(TEXT("%s N20 canonical workbook row"), *Row.ArchetypeId),
-            Canonical.Registry->ResolveItem(FName(Row.ItemDefinitionId), 20, N20)))
+        if (!TestTrue(*FString::Printf(TEXT("%s N5 canonical workbook row"), *Row.ArchetypeId),
+            Canonical.Registry->ResolveItem(FName(Row.ItemDefinitionId), 5, N5)))
             continue;
         ++Checked;
-        TestTrue(TEXT("Both profiles are ARM weapons"), N1.bIsArmament && N20.bIsArmament);
+        TestTrue(TEXT("Both profiles are ARM weapons"), N1.bIsArmament && N5.bIsArmament);
         TestEqual(TEXT("One authored archetype identity"), N1.ArchetypeId, FName(Row.ArchetypeId));
-        TestEqual(TEXT("Archetype remains stable across 20 levels"), N20.ArchetypeId, N1.ArchetypeId);
-        TestTrue(TEXT("N1/N20 weight finite and physical"),
+        TestEqual(TEXT("Archetype remains stable across five levels"), N5.ArchetypeId, N1.ArchetypeId);
+        TestTrue(TEXT("N1/N5 weight finite and physical"),
             FMath::IsFinite(N1.WeightKg) && N1.WeightKg >= 0.f &&
-            FMath::IsFinite(N20.WeightKg) && N20.WeightKg >= 0.f);
+            FMath::IsFinite(N5.WeightKg) && N5.WeightKg >= 0.f);
         TestEqual(TEXT("Passive N1 still has no dice"), !N1.Weapon.DamageDice.bEnabled, Row.IsPassive());
-        TestEqual(TEXT("Passive N20 still has no dice"), !N20.Weapon.DamageDice.bEnabled, Row.IsPassive());
+        TestEqual(TEXT("Passive N5 still has no dice"), !N5.Weapon.DamageDice.bEnabled, Row.IsPassive());
     }
-    TestEqual(TEXT("All active rows resolved N1 and N20"), Checked, Active);
+    TestEqual(TEXT("All active rows resolved N1 and N5"), Checked, Active);
     TestTrue(TEXT("Full production manifest contains 22 authored ARM"), Active == 22);
     return !HasAnyErrors();
 }

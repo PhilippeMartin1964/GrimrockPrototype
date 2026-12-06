@@ -109,7 +109,7 @@ bool FGridClean063ATSavedRehydration::RunTest(const FString&)
 		Fixture.Registry->ResolveItem(ArrowId, 0, ArrowMeta))) return false;
 
 	const FGridItemInstance Sword =
-		Fixture.Make(SwordId, 20, 1);
+		Fixture.Make(SwordId, 5, 1);
 	const FGridItemInstance Arrows =
 		Fixture.Make(ArrowId, 0, FMath::Min(3, ArrowMeta.MaxStack));
 	Fixture.Put(0, Sword);
@@ -139,15 +139,15 @@ bool FGridClean063ATSavedRehydration::RunTest(const FString&)
 	TestEqual(TEXT("Saved GUID preserved"), Fixture.Inventory->
 		PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item.RuntimeObjectId,
 		BeforeSword.RuntimeObjectId);
-	TestEqual(TEXT("Saved N20 preserved"), Fixture.Inventory->
-		PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item.ItemLevel, 20);
+	TestEqual(TEXT("Saved N5 preserved"), Fixture.Inventory->
+		PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item.ItemLevel, 5);
 	const FGridItemInstance& RehydratedSword = Fixture.Inventory->
 		PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item;
 	TestTrue(TEXT("All durable item fields preserved on rehydrate"),
 		FGridItemInstance::StaticStruct()->CompareScriptStruct(&RehydratedSword, &BeforeSword, 0));
 	FGridResolvedItem ExpectedSword;
-	if (!TestTrue(TEXT("Canonical N20 sword metadata resolves"),
-		Fixture.Registry->ResolveItem(SwordId, 20, ExpectedSword))) return false;
+	if (!TestTrue(TEXT("Canonical N5 sword metadata resolves"),
+		Fixture.Registry->ResolveItem(SwordId, 5, ExpectedSword))) return false;
 	const FGridResolvedItem SwordMetadata = GridInventoryItemPresentation::Resolve(Fixture.Registry, RehydratedSword);
 	TestTrue(TEXT("Rehydrated name and mass come from canonical definition"), SwordMetadata.IsValid() &&
 		GridInventoryItemPresentation::GetDisplayName(RehydratedSword, &SwordMetadata).EqualTo(ExpectedSword.DisplayName) &&
@@ -160,7 +160,7 @@ bool FGridClean063ATSavedRehydration::RunTest(const FString&)
 		PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item.bLightsEnabled);
 	TestEqual(TEXT("Arrow stays N0"), Fixture.Inventory->
 		PartyInventoryState.ActiveCharacters[0].InventorySlots[1].Item.ItemLevel, 0);
-	TestTrue(TEXT("Canonical N20 sword can equip with no old definition"),
+	TestTrue(TEXT("Canonical N5 sword can equip with no old definition"),
 		Fixture.Inventory->CanEquipItemToSlot(0, Sword, EGridEquipmentSlot::MainHand));
 
 	// A real combat armor trace must preserve the authored localized name,
@@ -193,7 +193,7 @@ bool FGridClean063ATSavedRehydration::RunTest(const FString&)
 
 	FGridInventorySlot& FirstSlot =
 		Fixture.Inventory->PartyInventoryState.ActiveCharacters[0].InventorySlots[0];
-	for (const int32 InvalidLevel : {0, 21})
+	for (const int32 InvalidLevel : {0, 6})
 	{
 		FirstSlot.Item.ItemLevel = InvalidLevel;
 		const FGuid OriginalGuid = FirstSlot.Item.RuntimeObjectId;
@@ -251,7 +251,7 @@ bool FGridClean063ATStrictPartyRehydration::RunTest(const FString&)
 	const FName Sword(TEXT("Weapon_StraightSword_01"));
 	const FName Unknown(TEXT("ARM_CLEAN06_5G32_Unknown"));
 	FName Missing = NAME_None;
-	F.Put(0, F.Make(Sword, 20, 1));
+	F.Put(0, F.Make(Sword, 5, 1));
 	TestTrue(TEXT("Valid canonical party rehydrates"),
 		F.Inventory->RehydrateOwnedItems(Missing));
 	const FGuid StableGuid = F.Inventory->PartyInventoryState.ActiveCharacters[0].InventorySlots[0].Item.RuntimeObjectId;

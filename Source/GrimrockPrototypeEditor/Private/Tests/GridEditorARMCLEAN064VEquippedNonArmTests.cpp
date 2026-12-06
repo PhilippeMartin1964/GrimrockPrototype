@@ -107,8 +107,8 @@ bool FGridClean064VEquippedNonArm::RunTest(const FString&)
             {
                 return false;
             }
-            Item.ItemLevel = 21;
-            TestFalse(TEXT("N21 equipped action rejected"),
+            Item.ItemLevel = 6;
+            TestFalse(TEXT("N6 equipped action rejected"),
                 Registry->ResolveDetailedNonArmEquippedAction(
                     Item, AttackHand, Source.ActionId, Actual));
             Item.ItemLevel = 0;

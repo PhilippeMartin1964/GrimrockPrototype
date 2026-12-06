@@ -83,7 +83,7 @@ bool FGridClean064X4RealAuthoredLevels::RunTest(const FString&)
         const UGridItemDefinitionAsset* const* Found =
             Definitions.Find(AuthoredItemId);
         if (AuthoredItemId.IsNone() || !Found || !IsValid(*Found) ||
-            Quantity < 1 || AuthoredLevel < 0 || AuthoredLevel > 20)
+            Quantity < 1 || AuthoredLevel < 0 || AuthoredLevel > 5)
         {
             return false;
         }
@@ -230,7 +230,7 @@ bool FGridClean064X4RealAuthoredLevels::RunTest(const FString&)
             CanonicalCount, LooseCount + SpawnCount + ReceptacleCount + PaletteCount) &&
         TestEqual(TEXT("All identities belong to a single family"),
             ArmCount + NonArmCount, CanonicalCount) &&
-        TestTrue(TEXT("Actual ARM families have physical N1-N20 levels"),
+        TestTrue(TEXT("Actual ARM families have physical N1-N5 levels"),
             ArmCount > 0) &&
         TestTrue(TEXT("Real non-armament N0 actually occurs"),
             NonArmCount > 0);

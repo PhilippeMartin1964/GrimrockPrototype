@@ -91,8 +91,8 @@ bool FGridEditorARMCLEAN065NativeAudit::RunTest(const FString&)
 
     TestEqual(TEXT("Final canonical count"), Audit.ItemIds.Num(), 48);
     TestEqual(TEXT("Historical definitions fully retired"), int32(Audit.Report->GetNumberField(TEXT("legacy_definition_count"))), 0);
-    TestEqual(TEXT("Canonical resolutions: 22 x 20 + 26 N0"),
-        int32(Audit.Report->GetNumberField(TEXT("resolved_item_levels"))), 466);
+    TestEqual(TEXT("Canonical resolutions: 22 x 5 + 26 N0"),
+        int32(Audit.Report->GetNumberField(TEXT("resolved_item_levels"))), 136);
     TestEqual(TEXT("All historical identities are registered"),
         Audit.Report->GetArrayField(TEXT("legacy_ids_without_canonical")).Num(), 0);
     TestEqual(TEXT("Canonical identities no longer require old package sources"),
@@ -266,7 +266,7 @@ bool FGridEditorARMCLEAN065NativeAudit::RunTest(const FString&)
     for (const auto& Def : Root->ItemDefinitions)
     {
         const bool bArm = Def->IsA<UGridArmamentDefinitionAsset>();
-        for (int32 Level = bArm ? 0 : 1; Level <= (bArm ? 0 : 20); ++Level)
+        for (int32 Level = bArm ? 0 : 1; Level <= (bArm ? 0 : 5); ++Level)
         {
             FGridResolvedItem Item;
             TestFalse(TEXT("Wrong physical family level rejected"), Registry->ResolveItem(Def->ItemId, Level, Item));
@@ -276,7 +276,7 @@ bool FGridEditorARMCLEAN065NativeAudit::RunTest(const FString&)
             ++Rejections;
         }
     }
-    TestEqual(TEXT("22 ARM N0 and 26 non-ARM x 20 invalid levels audited"), Rejections, 542);
+    TestEqual(TEXT("22 ARM N0 and 26 non-ARM x 5 invalid levels audited"), Rejections, 152);
     return !HasAnyErrors();
 }
 
@@ -456,7 +456,7 @@ bool FGridEditorARMCLEAN065G88CacheEvidence::RunTest(const FString&)
     for (const auto& Def : Root->ItemDefinitions)
     {
         const bool bArm = Def->IsA<UGridArmamentDefinitionAsset>();
-        for (int32 Level = bArm ? 1 : 0; Level <= (bArm ? 20 : 0); ++Level)
+        for (int32 Level = bArm ? 1 : 0; Level <= (bArm ? 5 : 0); ++Level)
         {
             FGridItemInstance Probe;
             Probe.RuntimeObjectId = FGuid::NewGuid();
@@ -467,7 +467,7 @@ bool FGridEditorARMCLEAN065G88CacheEvidence::RunTest(const FString&)
                 GridItemCacheParityAudit::HasCanonicalProjection(*Registry.Get(), Probe))) ++Resolved;
         }
     }
-    TestEqual(TEXT("All canonical physical profiles verified"), Resolved, 466);
+    TestEqual(TEXT("All canonical physical profiles verified"), Resolved, 136);
     // Historical 5G92/5G93 proved cache exclusion across the cutover.
     // The current fingerprint must still detect distinct durable state changes.
     TStrongObjectPtr<UGrimrockPartySaveGame> Saved(NewObject<UGrimrockPartySaveGame>());

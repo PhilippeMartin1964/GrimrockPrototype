@@ -33,17 +33,17 @@ bool FGridClean063HArmorRuntime::RunTest(const FString&)
 	Shield.RuntimeObjectId = FGuid::NewGuid();
 	Shield.ItemDefinitionId = ShieldId;
 	Shield.Quantity = 1;
-	Shield.ItemLevel = 20;
+	Shield.ItemLevel = 5;
 	Shield.AbsorbedEquipmentPhysicalArmor = 2;
 	Shield.AbsorbedEquipmentMagicalArmor = 1;
 
 	FGridArmorReserveView Expected;
-	if (!TestTrue(TEXT("Real N20 shield reserve resolves"), Registry->ResolveArmorReserveForInstance(Shield, Expected)))
+	if (!TestTrue(TEXT("Real N5 shield reserve resolves"), Registry->ResolveArmorReserveForInstance(Shield, Expected)))
 	{
 		return false;
 	}
 	FGridEquipmentArmorReadView Armor;
-	TestTrue(TEXT("Runtime read uses canonical N20 with conflicting legacy source"),
+	TestTrue(TEXT("Runtime read uses canonical N5 with conflicting legacy source"),
 		FGridEquipmentArmorReadModel::TryResolve(Registry.Get(), Shield, Armor));
 	TestEqual(TEXT("Canonical physical nominal not 999"), Armor.NominalPhysical, Expected.NominalPhysicalArmor);
 	TestEqual(TEXT("Canonical magic nominal not 999"), Armor.NominalMagical, Expected.NominalMagicalArmor);
@@ -57,7 +57,7 @@ bool FGridClean063HArmorRuntime::RunTest(const FString&)
 	FGridItemInstance Aegis = Shield;
 	Aegis.RuntimeObjectId = FGuid::NewGuid();
 	Aegis.ItemDefinitionId = TEXT("Weapon_HolyAegis_01");
-	const int32 ProductionLevels[] = {1, 20};
+	const int32 ProductionLevels[] = {1, 5};
 	for (const int32 Level : ProductionLevels)
 	{
 		Aegis.ItemLevel = Level;
@@ -84,7 +84,7 @@ bool FGridClean063HArmorRuntime::RunTest(const FString&)
 	TestFalse(TEXT("Canonical level zero cannot fall back to conflicting DA_Weapon"),
 		FGridEquipmentArmorReadModel::TryResolve(Registry.Get(), Shield, Armor));
 	TestEqual(TEXT("Failed canonical read resets output"), Armor.NominalPhysical, 0);
-	Shield.ItemLevel = 20;
+	Shield.ItemLevel = 5;
 	Shield.AbsorbedEquipmentPhysicalArmor = Expected.NominalPhysicalArmor + 7;
 	TestTrue(TEXT("Spent beyond nominal is conserved in the instance"),
 		FGridEquipmentArmorReadModel::TryResolve(Registry.Get(), Shield, Armor));

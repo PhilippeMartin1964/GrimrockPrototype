@@ -6,9 +6,9 @@ Référence du code consulté : `da9f7cbc2fff4bec367a11f68ec7b6c18b866a50`
 
 ## Mode d'emploi
 
-Dupliquer ce modèle dans `docs/Design/Armement/ARMXXX_<Nom>.md` (organisation proposée). Une fiche couvre un archétype et toutes ses variantes N1–N20 ; aucune nouvelle autorité runtime. Remplir une rubrique à la fois. Pour chaque paramètre, indiquer la **valeur actuelle**, la **cible proposée**, l'**autorité d'édition**, le **statut** (à relever / proposé / approuvé / réalisé / validé / N/A) et la preuve de validation. Ne pas assimiler « non configuré » à zéro. N/A signifie réellement inapplicable à cet armement. Une valeur proposée n'est pas une instruction de modification tant que le propriétaire ne l'a pas approuvée. Toute modification d'un profil partagé doit indiquer les autres armes affectées.
+Dupliquer ce modèle dans `docs/Design/Armement/ARMXXX_<Nom>.md` (organisation proposée). Une fiche couvre un archétype et toutes ses variantes N1–N5 ; aucune nouvelle autorité runtime. Remplir une rubrique à la fois. Pour chaque paramètre, indiquer la **valeur actuelle**, la **cible proposée**, l'**autorité d'édition**, le **statut** (à relever / proposé / approuvé / réalisé / validé / N/A) et la preuve de validation. Ne pas assimiler « non configuré » à zéro. N/A signifie réellement inapplicable à cet armement. Une valeur proposée n'est pas une instruction de modification tant que le propriétaire ne l'a pas approuvée. Toute modification d'un profil partagé doit indiquer les autres armes affectées.
 
-Les champs marqués **[E]** existent dans l'architecture consultée ; **[A]** relève de l'authoring d'assets ou d'une mesure ; **[P]** est une proposition à spécifier et à vérifier, pas une capacité runtime garantie. Les données numériques de jeu restent inchangées sauf décision explicite. N1–N20 désigne le niveau fixe d'une instance, pas la progression automatique d'une arme utilisée par le joueur.
+Les champs marqués **[E]** existent dans l'architecture consultée ; **[A]** relève de l'authoring d'assets ou d'une mesure ; **[P]** est une proposition à spécifier et à vérifier, pas une capacité runtime garantie. Les données numériques de jeu restent inchangées sauf décision explicite. N1–N5 désigne le niveau fixe d'une instance, pas la progression automatique d'une arme utilisée par le joueur.
 
 ## 01 — Identité et intention artistique
 
@@ -19,7 +19,7 @@ Les champs marqués **[E]** existent dans l'architecture consultée ; **[A]** re
 | DataAsset / chemin UE [E] | | |
 | DisplayName FR / EN [E] | | |
 | Description FR / EN [E] | | |
-| WeightKg (fixe N1–N20) [E] | | |
+| WeightKg (fixe N1–N5) [E] | | |
 | Tags [E] | | |
 | Kind / HandPolicy [E] | | |
 | Famille visuelle / FamilyTag [E] | | |
@@ -72,24 +72,24 @@ Répéter la sous-fiche pour chaque partie réelle : lame, garde, poignée, pomm
 
 Ne pas écraser les Material Slots du mesh par une autorité parallèle. Préférer des instances dynamiques indépendantes lorsque le rendu varie selon l'instance. Les réglages sont contrôlés sous éclairage neutre et éclairage réel du donjon.
 
-## 04 — Progression esthétique N1–N20
+## 04 — Progression esthétique N1–N5
 
-Base actuelle : cinq références `LevelFinishIds`, associées aux `Finishes` du catalogue visuel. Les champs actuels sont `FinishId`, `RoughnessScale`, `NormalScale`, `Tint`. Les noms de bandes sont conservés comme base de discussion, pas comme obligation artistique universelle. Chaque niveau consécutif doit apporter une différence visuelle perceptible, même à l'intérieur d'une bande. Les paliers peuvent renforcer cette progression sans remplacer les différences intermédiaires. Un changement de niveau ne crée pas implicitement un enchantement, une rareté ou un effet de gameplay.
+Base actuelle : cinq références `LevelFinishIds`, associées aux `Finishes` du catalogue visuel. Les champs actuels sont `FinishId`, `RoughnessScale`, `NormalScale`, `Tint`. Chaque niveau utilise sa finition. Une différence visuelle perceptible est attendue à chaque transition. Un changement de niveau ne crée pas implicitement un enchantement, une rareté ou un effet de gameplay.
 
-| Bande | Niveau | FinishId actuel / cible | RoughnessScale | NormalScale | Tint RGBA | Masque / ornement / émission / NS | Décision |
+| Finition | Niveau | FinishId actuel / cible | RoughnessScale | NormalScale | Tint RGBA | Masque / ornement / émission / NS | Décision |
 |---|---|---|---|---|---|---|---|
-| Brut | 1–4 | | | | | | |
-| Soigné | 5–8 | | | | | | |
-| Gravé | 9–12 | | | | | | |
-| Magistral | 13–16 | | | | | | |
-| Mythique | 17–20 | | | | | | |
+| Brut | 1 | | | | | | |
+| Soigné | 2 | | | | | | |
+| Gravé | 3 | | | | | | |
+| Magistral | 4 | | | | | | |
+| Mythique | 5 | | | | | | |
 
 Éléments invariants : …
 Éléments évolutifs : …
-Variation par niveau à l'intérieur d'une bande, obligatoire ; mécanisme de production à valider [P] : …
+Variation visuelle entre niveaux et mécanisme de production : …
 Partage de profils et impact sur d'autres armes : …
 
-### Matrice de validation des vingt niveaux
+### Matrice de validation des cinq niveaux
 
 Les valeurs mécaniques sont **lues** depuis le résolveur canonique ; les cellules ne constituent pas des données de jeu supplémentaires. La colonne rendu identifie le détail visible qui distingue le niveau du précédent ; « identique à N précédent » est un échec de recette. N1 constitue la référence.
 
@@ -100,23 +100,8 @@ Les valeurs mécaniques sont **lues** depuis le résolveur canonique ; les cellu
 | 3 | | | | | À vérifier |
 | 4 | | | | | À vérifier |
 | 5 | | | | | À vérifier |
-| 6 | | | | | À vérifier |
-| 7 | | | | | À vérifier |
-| 8 | | | | | À vérifier |
-| 9 | | | | | À vérifier |
-| 10 | | | | | À vérifier |
-| 11 | | | | | À vérifier |
-| 12 | | | | | À vérifier |
-| 13 | | | | | À vérifier |
-| 14 | | | | | À vérifier |
-| 15 | | | | | À vérifier |
-| 16 | | | | | À vérifier |
-| 17 | | | | | À vérifier |
-| 18 | | | | | À vérifier |
-| 19 | | | | | À vérifier |
-| 20 | | | | | À vérifier |
 
-Contrôles : les 19 transitions adjacentes, notamment N4→5, N8→9, N12→13, N16→17 ; N1/N20 côte à côte ; deux exemplaires indépendants ; rechargement ; absence d'aura systématique pour une arme physique. La progression visuelle par niveau est obligatoire ; le choix de l'interpolation, des masques par partie ou des seuils supplémentaires reste une décision technique et artistique du pilote.
+Contrôles : les quatre transitions adjacentes et N1/N5 côte à côte ; deux exemplaires indépendants ; rechargement ; absence d'aura systématique pour une arme physique. La progression visuelle par niveau est obligatoire ; le choix de l'interpolation, des masques par partie ou des seuils supplémentaires reste une décision technique et artistique du pilote.
 
 ## 05 — Représentation, placement et manipulation
 
@@ -237,7 +222,7 @@ Relever les événements temporels effectivement émis : départ, impact, retour
 
 Mode joueur : fond noir neutre, éventuelle ambiance lointaine 2.5D non intrusive ; l'action Examiner affiche l'instance réelle au niveau réel, description, statistiques autorisées, mesh et présentation résolus ; rotation, zoom, recentrage. Lecture seule, sans mutation du donjon.
 
-Mode auteur [P] : sélectionner ARMXXX et N1–N20 indépendamment de l'instance réelle ; comparer deux niveaux ; éclairages studio/torche/donjon ; inspection des Material Slots et paramètres ; prévisualisation au sol/en main/en vol ; écouter SFX par événement et variante ; rejouer Niagara et gestes avec une cible de test et des résultats simulés explicitement étiquetés. Ne pas infliger de dégâts, consommer de PA ou de munitions, créer du butin ou écrire dans une sauvegarde. Un réglage temporaire ne devient une donnée de production que sur action explicite et validée dans l'outil d'édition approprié. L'écran joueur ne propose pas les contrôles auteur.
+Mode auteur [P] : sélectionner ARMXXX et N1–N5 indépendamment de l'instance réelle ; comparer deux niveaux ; éclairages studio/torche/donjon ; inspection des Material Slots et paramètres ; prévisualisation au sol/en main/en vol ; écouter SFX par événement et variante ; rejouer Niagara et gestes avec une cible de test et des résultats simulés explicitement étiquetés. Ne pas infliger de dégâts, consommer de PA ou de munitions, créer du butin ou écrire dans une sauvegarde. Un réglage temporaire ne devient une donnée de production que sur action explicite et validée dans l'outil d'édition approprié. L'écran joueur ne propose pas les contrôles auteur.
 
 Pour cette arme : cadrage sur fond noir … ; scène de référence auteur … ; 19 transitions comparées … ; événements simulables … ; poses … ; paramètres à exposer … ; limites …
 
@@ -260,7 +245,7 @@ Pour cette arme : cadrage sur fond noir … ; scène de référence auteur … ;
 - [ ] Identité et rôle approuvés.
 - [ ] Mesh, UV, textures, matériaux, collision et échelle approuvés.
 - [ ] Placement dans le décor et manipulation approuvés.
-- [ ] N1 à N20 prévisualisés ; 19 différences adjacentes perceptibles et approuvées ; frontières des bandes et indépendance des instances vérifiées.
+- [ ] Cinq niveaux prévisualisés, quatre différences adjacentes approuvées et indépendance des instances vérifiée.
 - [ ] Icône et examen joueur vérifiés.
 - [ ] Chaque événement audio applicable écouté et approuvé.
 - [ ] Chaque Niagara applicable visualisé et approuvé, y compris fin de combat/fin PIE.

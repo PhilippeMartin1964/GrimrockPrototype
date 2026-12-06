@@ -111,14 +111,14 @@ bool FGridBFCanonical::RunTest(const FString&)
     for (const FName Id : {FName(TEXT("Weapon_ThrowingKnife_01")),
         FName(TEXT("Weapon_Javelin_01")), FName(TEXT("Weapon_Dart_01"))})
     {
-        for (int32 Level : {1, 20})
+        for (int32 Level : {1, 5})
         {
             const auto I = F.Make(Id, Level);
             const auto NoOld = FGridPhysicalThrowPreflightReadModel::Resolve(
                 F.Registry, I, 100);
             const auto Wrong = FGridPhysicalThrowPreflightReadModel::Resolve(
                 F.Registry, I, 100);
-            TestTrue(TEXT("Real canonical specialized N1/N20 flight is valid"),
+            TestTrue(TEXT("Real canonical specialized N1/N5 flight is valid"),
                 NoOld.bRegisteredIdentity && NoOld.bResolved && NoOld.bCanThrow &&
                 NoOld.Ballistics.bSpecializedProjectile);
         }
@@ -170,7 +170,7 @@ bool FGridBFGeneric::RunTest(const FString&)
         const bool bEnabled = F.MenuThrow(I, bPresent);
         TestTrue(TEXT("Actual main-hand context exposes Throw"), bPresent);
         TestEqual(TEXT("Actual menu uses native policy at actual strength"), bEnabled, ExpectedMenu.bCanThrow);
-        for (int32 InvalidLevel : {0,21})
+        for (int32 InvalidLevel : {0,6})
         {
             const auto Invalid = FGridPhysicalThrowPreflightReadModel::Resolve(
                 F.Registry, F.Make(I.ItemDefinitionId, InvalidLevel), 100);
@@ -201,11 +201,11 @@ bool FGridBFLegacy::RunTest(const FString&)
         nullptr, I, 25);
     TestTrue(TEXT("Registry-less throw yields no flight or permission"),
         !Valid.bRegisteredIdentity && !Valid.bResolved && !Valid.bCanThrow && Valid.Ballistics.Arc == 0.0f);
-    for (int32 Level : {0, 21})
+    for (int32 Level : {0, 6})
     {
         const auto Bad = FGridPhysicalThrowPreflightReadModel::Resolve(
             F.Registry, F.Make(TEXT("Weapon_ThrowingKnife_01"), Level), 100);
-        TestTrue(TEXT("Registered invalid ARM N0/N21 never receives old throw"),
+        TestTrue(TEXT("Registered invalid ARM N0/N6 never receives old throw"),
             Bad.bRegisteredIdentity && !Bad.bResolved && !Bad.bCanThrow);
     }
     return !HasAnyErrors();

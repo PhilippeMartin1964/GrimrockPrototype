@@ -37,7 +37,7 @@ bool FGridClean063ZEditorLooseItemPreview::RunTest(const FString&)
 		FGridLooseItemInstance Placement;
 		Placement.InstanceId = FGuid::NewGuid();
 		Placement.ItemId = ArmId;
-		for (const int32 Level : {1, 20})
+		for (const int32 Level : {1, 5})
 		{
 			Placement.ItemLevel = Level;
 			const int32 ExpectedLevel = Level;
@@ -60,7 +60,7 @@ bool FGridClean063ZEditorLooseItemPreview::RunTest(const FString&)
 		TestTrue(TEXT("N0 remains known canonical"), Zero.bRegisteredIdentity);
 		TestFalse(TEXT("Editor preview refuses N0 despite old N3 default"), Zero.bResolved);
 		TestTrue(TEXT("N0 has no historical mesh"), Zero.WorldMesh.IsNull());
-		Placement.ItemLevel = 21;
+		Placement.ItemLevel = 6;
 		const FGridEditorLooseItemPreviewReadView Invalid =
 			FGridEditorLooseItemPreviewReadModel::Resolve(Registry.Get(), Placement);
 		TestTrue(TEXT("Registered invalid level stays classified"), Invalid.bRegisteredIdentity);

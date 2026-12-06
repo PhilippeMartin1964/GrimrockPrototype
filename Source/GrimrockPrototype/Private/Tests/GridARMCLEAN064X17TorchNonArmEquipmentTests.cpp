@@ -349,7 +349,7 @@ bool FGridClean064X41CanonicalEquippedLight::RunTest(const FString&)
         F.Inventory->PartyInventoryState.ActiveEquipment[0];
     const FGuid CharacterId =
         F.Inventory->PartyInventoryState.ActiveCharacters[0].CharacterId;
-    for (const int32 PhysicalLevel : {1, 20})
+    for (const int32 PhysicalLevel : {1, 5})
     {
         FGridResolvedItem LevelProjection;
         if (!TestTrue(TEXT("Real ARM resolves at equipped level"),
@@ -455,14 +455,14 @@ bool FGridClean064X42HeldPhysicalArm::RunTest(const FString&)
     const FName ArmId(TEXT("Weapon_StraightSword_01"));
 
     // An ItemId-only Blueprint call cannot know whether a physical
-    // sword is N1 or N20 and must not fall back to an old DA_Weapon.
+    // sword is N1 or N5 and must not fall back to an old DA_Weapon.
     if (!TestFalse(TEXT("ItemId-only ARM held visual is explicitly rejected"),
             F.Pawn->EquipHeldItem(ArmId)))
     {
         return false;
     }
 
-    for (const int32 Level : {1, 20})
+    for (const int32 Level : {1, 5})
     {
         FGridResolvedItem Expected;
         if (!TestTrue(TEXT("Real ARM level registered"),

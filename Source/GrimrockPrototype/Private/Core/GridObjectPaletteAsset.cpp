@@ -55,7 +55,7 @@ bool UGridObjectPaletteAsset::ValidatePalette(TArray<FGridWorldObjectDefinitionV
 			if (!GridItemLevel::IsPhysical(Entry.DefaultItemLevel))
 			{
 				OutMessages.Emplace(EGridWorldObjectDefinitionValidationSeverity::Error,
-					FString::Printf(TEXT("Palette entry '%s' has a physical item level outside N0-N20."), *EntryName));
+					FString::Printf(TEXT("Palette entry '%s' has a physical item level outside N0-N5."), *EntryName));
 			}
 			continue; // Registry and level-family checks happen in Editor authoring.
 		}

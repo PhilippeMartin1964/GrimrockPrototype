@@ -200,7 +200,7 @@ private:
 		meta = (AllowPrivateAccess = "true", ClampMin = "0.0"))
 	double WorldTimeScale = 6.0;
 
-	/** Accumulated logical world-time seconds persisted by SaveGame v27. */
+	/** Accumulated logical world-time seconds persisted in the current SaveGame schema. */
 	UPROPERTY(Transient)
 	double AccumulatedGameplaySeconds = 0.0;
 

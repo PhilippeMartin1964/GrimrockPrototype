@@ -98,11 +98,11 @@ bool FARMEMENT011121VisualCatalogueIntegrity::RunTest(const FString&)
             TestEqual(TEXT("Correct PBR sRGB policy"), Map->SRGB,
                 FCString::Strcmp(Suffix, TEXT("BC")) == 0);
         }
-        FGridResolvedItem N20;
-        TestTrue(TEXT("N20 retains same artist silhouettes"),
-            Fixture.Resolve(N1.ItemId, 20, N20) &&
-            N20.WorldMesh.ToSoftObjectPath() == N1.WorldMesh.ToSoftObjectPath() &&
-            N20.VisualId == N1.VisualId);
+        FGridResolvedItem N5;
+        TestTrue(TEXT("N5 retains same artist silhouettes"),
+            Fixture.Resolve(N1.ItemId, 5, N5) &&
+            N5.WorldMesh.ToSoftObjectPath() == N1.WorldMesh.ToSoftObjectPath() &&
+            N5.VisualId == N1.VisualId);
     }
     TestEqual(TEXT("Exactly one authored AssassinDagger N1 visual"), Checked, 1);
     TestEqual(TEXT("Exactly one AssassinDagger visual ID"), SeenVisuals.Num(), 1);

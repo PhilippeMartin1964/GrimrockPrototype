@@ -32,13 +32,13 @@ bool FGridClean063IWeightRuntime::RunTest(const FString&)
 		TEXT("Weapon_StraightSword_01"), TEXT("Weapon_GreatAxe_01"),
 		TEXT("Weapon_RoundShield_01"), TEXT("Weapon_HolyAegis_01")
 	};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName ItemId : ArmIds)
 	{
 		for (const int32 Level : Levels)
 		{
 			FGridResolvedItem Source;
-			if (!TestTrue(TEXT("Real ARM resolves at N1 and N20"),
+			if (!TestTrue(TEXT("Real ARM resolves at N1 and N5"),
 				Registry->ResolveItem(ItemId, Level, Source))) return false;
 			FGridItemInstance Item;
 			Item.RuntimeObjectId = FGuid::NewGuid();

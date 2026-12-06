@@ -472,7 +472,7 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	FTransform OrnamentTransform = FTransform::Identity;
 
 	/** Opt-in level for the existing ornament; zero preserves all existing assets. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual", meta = (ClampMin = "0", ClampMax = "20"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual", meta = (ClampMin = "0", ClampMax = "5"))
 	int32 OrnamentMinimumItemLevel = 0;
 
 	bool HasOrnamentAtLevel(int32 Level) const
@@ -493,7 +493,7 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	FGridItemVisualEffectsConfig VisualEffects;
 
 	/** Optional cosmetic threshold evaluated from the actual physical item level. */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|World", meta = (ClampMin = "1", ClampMax = "20"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|World", meta = (ClampMin = "1", ClampMax = "5"))
 	int32 VisualEffectsMinimumItemLevel = 1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Sparkle")
@@ -514,7 +514,7 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Sparkle", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float WorldSparkleVariation = 0.35f;
 
-	/** Optional five finish IDs in order from N1-4 to N17-20. */
+	/** Optional finish IDs in order from N1 to N5. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual")
 	TArray<FName> LevelFinishIds;
 
@@ -525,13 +525,13 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression")
 	FName ProgressionMaterialSlot = NAME_None;
 
-	/** Final offset at N20; N1 is zero and intermediate levels interpolate linearly. */
+	/** Final offset at N5; N1 is zero and intermediate levels interpolate linearly. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "-0.5", ClampMax = "0.5"))
-	float BladeRoughnessDeltaN20 = 0.f;
+	float BladeRoughnessDeltaN5 = 0.f;
 
-	/** Engraving brightness multiplier at N20; N1 is 1.0. */
+	/** Engraving brightness multiplier at N5; N1 is 1.0. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "1.0", ClampMax = "2.0"))
-	float EngravingHighlightN20 = 1.f;
+	float EngravingHighlightN5 = 1.f;
 
 	bool HasLocalizedProgression() const;
 	bool IsLocalizedProgressionValid() const;
@@ -624,7 +624,7 @@ struct GRIMROCKPROTOTYPE_API FGridReactionPolicy
 	int32 Absorption = 0;
 };
 
-/** Fully resolved N1..N20 numeric view. NEVER stored on an item or in SaveGame. */
+/** Fully resolved N1..N5 numeric view. NEVER stored on an item or in SaveGame. */
 USTRUCT(BlueprintType)
 struct GRIMROCKPROTOTYPE_API FGridResolvedWeapon
 {
@@ -680,7 +680,7 @@ struct GRIMROCKPROTOTYPE_API FGridResolvedWeapon
 
 /**
  * Read-only armor reserve for a single persisted item instance.
- * The nominal maxima come ONLY from WeaponCatalogue N1..N20.
+ * The nominal maxima come ONLY from WeaponCatalogue N1..N5.
  * The spent counters come ONLY from the instance's mutable state.
  * This view never repairs, refills or persists a depleted reserve.
  */
@@ -710,7 +710,7 @@ struct GRIMROCKPROTOTYPE_API FGridArmorReserveView
 
 /**
  * Pure read model; does not accept an ItemId or alter an instance/SaveGame.
- * The caller first resolves the actual item's N1..N20 profile via registry.
+ * The caller first resolves the actual item's N1..N5 profile via registry.
  */
 class GRIMROCKPROTOTYPE_API FGridArmorReserveResolver
 {

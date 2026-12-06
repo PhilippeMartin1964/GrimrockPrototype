@@ -89,7 +89,7 @@ bool UGridItemSubsystem::ResolveItem(FName ItemId, int32 ItemLevel, FGridResolve
 		OutItem.Error = EGridItemResolveError::RegistryNotConfigured;
 		return false;
 	}
-	// Armaments have authored N1-N20 progression. Ammo, food and other
+	// Armaments have authored N1-N5 progression. Ammo, food and other
 	// unlevelled identities legitimately persist as ItemLevel=0.
 	if (!GridItemLevel::IsPhysical(ItemLevel))
 	{

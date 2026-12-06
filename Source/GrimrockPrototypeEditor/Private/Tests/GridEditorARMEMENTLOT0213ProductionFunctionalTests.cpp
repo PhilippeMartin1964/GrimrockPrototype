@@ -130,12 +130,12 @@ bool FARMEMENTLOT0213ProductionMatrix::RunTest(const FString&)
         Check(TEXT("authored physical throw policy"), bQuick);
 
         int32 Levels = 0;
-        for (int32 Level = 1; Level <= 20; ++Level)
+        for (int32 Level = 1; Level <= 5; ++Level)
         {
             FGridResolvedItem N;
             if (!Registry.Resolve(Definition.ItemId, Level, N))
             {
-                Check(TEXT("Missing canonical N1-N20 profile"), false);
+                Check(TEXT("Missing canonical N1-N5 profile"), false);
                 continue;
             }
             FGridItemInstance Instance;
@@ -151,9 +151,9 @@ bool FARMEMENTLOT0213ProductionMatrix::RunTest(const FString&)
                 View.ArchetypeId == FName(Case.Id) && View.bPassive == Case.bPassive)
                 ++Levels;
             else
-                Check(TEXT("N1-N20 canonical tooltip profile failed"), false);
+                Check(TEXT("N1-N5 canonical tooltip profile failed"), false);
         }
-        Check(TEXT("All twenty tooltip levels"), Levels == 20);
+        Check(TEXT("All five tooltip levels"), Levels == 5);
         LevelsTotal += Levels;
 
         UGridPartyInventoryComponent* Inventory = World.MakeInventory();
@@ -218,14 +218,14 @@ bool FARMEMENTLOT0213ProductionMatrix::RunTest(const FString&)
             *Ammo, *Status));
     }
     TestEqual(TEXT("Exactly eleven canonical weapon cases"), Ready, 11);
-    TestEqual(TEXT("All 220 N1-N20 weapon tooltips"), LevelsTotal, 220);
+    TestEqual(TEXT("All 55 N1-N5 weapon tooltips"), LevelsTotal, 55);
     const FString Directory = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ARMEMENT-LOT02"));
     IFileManager::Get().MakeDirectory(*Directory, true);
     const FString Output = FPaths::Combine(Directory, TEXT("LOT02_13_ProductionFunctionalMatrix.csv"));
     TestTrue(TEXT("Export canonical production matrix under Saved"),
         FFileHelper::SaveStringArrayToFile(
             Report, *Output, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
-    AddInfo(FString::Printf(TEXT("[ARM-CLEAN06] ARM=%d/11 TooltipLevels=%d/220 PIE=NOT_RUN Report=%s"),
+    AddInfo(FString::Printf(TEXT("[ARM-CLEAN06] ARM=%d/11 TooltipLevels=%d/55 PIE=NOT_RUN Report=%s"),
         Ready, LevelsTotal, *Output));
     return !HasAnyErrors();
 }

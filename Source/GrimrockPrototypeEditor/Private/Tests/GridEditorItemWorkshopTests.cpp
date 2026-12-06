@@ -44,14 +44,14 @@ bool FGridEditorItemWorkshopSelectionTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("Select ARM014"), Session.Select(TEXT("Weapon_StraightSword_01")));
-	for (int32 N = 1; N <= 20; ++N)
+	for (int32 N = 1; N <= 5; ++N)
 	{
 		TestTrue(TEXT("Select exact level"), Session.SelectLevel(N));
 		TestEqual(TEXT("No adjacent-level fallback"), Session.GetView().Item.ItemLevel, N);
 	}
 	TestTrue(TEXT("Refresh retains valid selection"), Session.Rebuild());
-	TestEqual(TEXT("Level retained after refresh"), Session.GetSelectedLevel(), 20);
-	TestFalse(TEXT("N21 rejected"), Session.SelectLevel(21));
+	TestEqual(TEXT("Level retained after refresh"), Session.GetSelectedLevel(), 5);
+	TestFalse(TEXT("N6 rejected"), Session.SelectLevel(6));
 	TestTrue(TEXT("Select unlevelled stone"), Session.Select(TEXT("Stone")));
 	TestEqual(TEXT("Stone internal level"), Session.GetSelectedLevel(), 0);
 	TestFalse(TEXT("No level control for stone"), Session.GetView().HasLevel());
@@ -220,16 +220,16 @@ bool FGridEditorItemWorkshopCompareTest::RunTest(const FString&)
 		return false;
 	}
 	FGridItemInspectionView B;
-	for (int32 Level = 1; Level <= 20; ++Level)
+	for (int32 Level = 1; Level <= 5; ++Level)
 	{
 		TestTrue(TEXT("Independent exact B level"), Session.ResolveComparison(Level, B));
 		TestEqual(TEXT("Same item identity"), B.Item.ItemId, Session.GetSelectedId());
 		TestEqual(TEXT("Exact B level"), B.Item.ItemLevel, Level);
 		TestEqual(TEXT("A remains at N1"), Session.GetSelectedLevel(), 1);
 	}
-	TestTrue(TEXT("A can change independently"), Session.SelectLevel(7));
-	TestEqual(TEXT("B retains N20 snapshot"), B.Item.ItemLevel, 20);
-	TestFalse(TEXT("B rejects N21"), Session.ResolveComparison(21, B));
+	TestTrue(TEXT("A can change independently"), Session.SelectLevel(3));
+	TestEqual(TEXT("B retains N5 snapshot"), B.Item.ItemLevel, 5);
+	TestFalse(TEXT("B rejects N6"), Session.ResolveComparison(6, B));
 	TestFalse(TEXT("Invalid B clears snapshot"), B.IsValid());
 	TestTrue(TEXT("Select N0"), Session.Select(TEXT("Stone")));
 	TestFalse(TEXT("No invented comparison level on N0"), Session.ResolveComparison(1, B));

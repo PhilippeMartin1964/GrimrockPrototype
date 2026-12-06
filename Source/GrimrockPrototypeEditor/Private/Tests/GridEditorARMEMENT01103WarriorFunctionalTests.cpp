@@ -159,7 +159,7 @@ bool FARMEMENT01103ProductionBindings::RunTest(const FString&)
         int32 DungeonCount = 0;
         for (const FGridLooseItemInstance& Placed : Dungeon->LooseItemInstances)
             if (Placed.ItemId == Item.ItemId &&
-                Placed.ItemLevel >= 1 && Placed.ItemLevel <= 20) ++DungeonCount;
+                Placed.ItemLevel >= 1 && Placed.ItemLevel <= 5) ++DungeonCount;
         TestTrue(TEXT("Canonical weapon still placed in production dungeon"),
             DungeonCount > 0);
     }
@@ -211,7 +211,7 @@ bool FARMEMENT01103TransientPlacement::RunTest(const FString&)
             [ItemId = Item.ItemId, Index](const FGridLooseItemInstance& Candidate)
             {
                 return Candidate.ItemId == ItemId &&
-                    Candidate.ItemLevel >= 1 && Candidate.ItemLevel <= 20 &&
+                    Candidate.ItemLevel >= 1 && Candidate.ItemLevel <= 5 &&
                     Candidate.CellX == Index && Candidate.CellY == 1;
             });
         if (TestNotNull(TEXT("Pointerless placed item"), Placed))
@@ -364,13 +364,13 @@ bool FARMEMENT01103CombatProfiles::RunTest(const FString&)
         TestTrue(TEXT("N1 retains actual damage dice"),
             Item.Weapon.DamageDice.bEnabled &&
             Item.Weapon.DamageDice.DiceCount > 0 && Item.Weapon.DamageDice.DiceSides > 0);
-        FGridResolvedItem N20;
-        if (TestTrue(TEXT("Real progression to N20"), Registry.Resolve(Item.ItemId, 20, N20)))
+        FGridResolvedItem N5;
+        if (TestTrue(TEXT("Real progression to N5"), Registry.Resolve(Item.ItemId, 5, N5)))
         {
-            TestEqual(TEXT("Same archetype at N20"), N20.ArchetypeId, Item.ArchetypeId);
-            TestTrue(TEXT("N20 still has authored damage dice"),
-                N20.Weapon.DamageDice.bEnabled &&
-                N20.Weapon.DamageDice.DiceCount > 0);
+            TestEqual(TEXT("Same archetype at N5"), N5.ArchetypeId, Item.ArchetypeId);
+            TestTrue(TEXT("N5 still has authored damage dice"),
+                N5.Weapon.DamageDice.bEnabled &&
+                N5.Weapon.DamageDice.DiceCount > 0);
         }
     }
     return !HasAnyErrors();

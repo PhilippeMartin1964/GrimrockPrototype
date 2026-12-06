@@ -162,14 +162,14 @@ bool FARMEMENT0182AuthoringTest::RunTest(const FString&)
     Editor->LastSelectedObjectId = SpawnId;
 
     TestEqual(TEXT("Generator starts at explicit physical N1"), Fixture.Level->ItemSpawns[0].ItemLevel, 1);
-    TestTrue(TEXT("Set generator to level 11"), Editor->SetSelectedObjectItemLevel(11));
-    TestEqual(TEXT("Generator stores its own level"), Fixture.Level->ItemSpawns[0].ItemLevel, 11);
-    TestFalse(TEXT("Level 21 is rejected"), Editor->SetSelectedObjectItemLevel(21));
+    TestTrue(TEXT("Set generator to level 3"), Editor->SetSelectedObjectItemLevel(3));
+    TestEqual(TEXT("Generator stores its own level"), Fixture.Level->ItemSpawns[0].ItemLevel, 3);
+    TestFalse(TEXT("Level 6 is rejected"), Editor->SetSelectedObjectItemLevel(6));
     TestFalse(TEXT("Negative level is rejected"), Editor->SetSelectedObjectItemLevel(-1));
-    TestEqual(TEXT("Rejections leave authored value intact"), Fixture.Level->ItemSpawns[0].ItemLevel, 11);
+    TestEqual(TEXT("Rejections leave authored value intact"), Fixture.Level->ItemSpawns[0].ItemLevel, 3);
     TestFalse(TEXT("Editing level does not activate disabled generator"), Fixture.Level->ItemSpawns[0].bSpawnAtStart);
     TestFalse(TEXT("Registered generator cannot reset to historical N0"), Editor->SetSelectedObjectItemLevel(0));
-    TestEqual(TEXT("Rejected zero preserves N11"), Fixture.Level->ItemSpawns[0].ItemLevel, 11);
+    TestEqual(TEXT("Rejected zero preserves N3"), Fixture.Level->ItemSpawns[0].ItemLevel, 3);
     const FProperty* Field = FGridItemSpawnInstance::StaticStruct()->FindPropertyByName(TEXT("ItemLevel"));
     TestTrue(TEXT("ItemSpawn ItemLevel is serialized in LevelAsset"), Field && !Field->HasAnyPropertyFlags(CPF_Transient));
     return true;
@@ -183,10 +183,10 @@ bool FARMEMENT0182MaterializationTest::RunTest(const FString&)
 {
     ARMEMENT0182::FFixture Fixture;
     if (!TestTrue(TEXT("Runtime fixture and production dagger exist"), Fixture.Ready())) return false;
-    const FGuid Fixed = Fixture.AddSpawn(0, 0, 9, true);
+    const FGuid Fixed = Fixture.AddSpawn(0, 0, 3, true);
     const FGuid Default = Fixture.AddSpawn(1, 0, 1, true);
     const FGuid Invalid = Fixture.AddSpawn(2, 1, 0, true);
-    const FGuid Disabled = Fixture.AddSpawn(2, 0, 14, false);
+    const FGuid Disabled = Fixture.AddSpawn(2, 0, 4, false);
     Fixture.Runtime->RebuildRuntimeObjects();
 
     AGridItemActor* FixedActor = Fixture.FindActor(Fixed);
@@ -206,7 +206,7 @@ bool FARMEMENT0182MaterializationTest::RunTest(const FString&)
     const FGridRuntimeItemState* DefaultState = Snapshot->Items.Find(Default);
     if (!TestNotNull(TEXT("Fixed generator item captured"), FixedState) ||
         !TestNotNull(TEXT("Explicit N1 item captured"), DefaultState)) return false;
-    TestEqual(TEXT("Level 9 retained in runtime state"), FixedState->ItemLevel, 9);
+    TestEqual(TEXT("Level 3 retained in runtime state"), FixedState->ItemLevel, 3);
     TestEqual(TEXT("Explicit N1 retained"), DefaultState->ItemLevel, 1);
     TestFalse(TEXT("No runtime item for invalid N0"), Snapshot->Items.Contains(Invalid));
     TestFalse(TEXT("No runtime item for a disabled generator"), Snapshot->Items.Contains(Disabled));
@@ -216,7 +216,7 @@ bool FARMEMENT0182MaterializationTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Click pickup of generated item"), Fixture.Runtime->TryPickupItemActor(FixedActor, Party))) return false;
     const FGridItemInstance* BagItem = Fixture.FindInBag(Party->PartyInventoryComponent, Fixed);
     if (!TestNotNull(TEXT("Picked-up generated dagger in bag"), BagItem)) return false;
-    TestEqual(TEXT("Pickup preserves fixed level 9"), BagItem->ItemLevel, 9);
+    TestEqual(TEXT("Pickup preserves fixed level 3"), BagItem->ItemLevel, 3);
     TestEqual(TEXT("Pickup preserves SpawnId identity"), BagItem->RuntimeObjectId, Fixed);
 
     if (!TestTrue(TEXT("Capture collected-generator state"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
@@ -238,7 +238,7 @@ bool FARMEMENT0182PersistenceTest::RunTest(const FString&)
 {
     ARMEMENT0182::FFixture Fixture;
     if (!TestTrue(TEXT("Runtime fixture and production dagger exist"), Fixture.Ready())) return false;
-    const FGuid SpawnId = Fixture.AddSpawn(1, 0, 7);
+    const FGuid SpawnId = Fixture.AddSpawn(1, 0, 2);
     Fixture.Runtime->RebuildRuntimeObjects();
     if (!TestNotNull(TEXT("Initial pickup generated"), Fixture.FindActor(SpawnId))) return false;
     if (!TestTrue(TEXT("Save current world"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
@@ -246,24 +246,24 @@ bool FARMEMENT0182PersistenceTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Saved runtime state exists"), Saved)) return false;
     FGridRuntimeItemState* Item = Saved->Items.Find(SpawnId);
     if (!TestNotNull(TEXT("Generated pickup has saved state"), Item)) return false;
-    TestEqual(TEXT("Original fixed level is serialized"), Item->ItemLevel, 7);
+    TestEqual(TEXT("Original fixed level is serialized"), Item->ItemLevel, 2);
 
     // Simulate loading a save with a different fixed level from the authored
     // generator. Persisted state is authoritative for the existing item.
-    Item->ItemLevel = 12;
+    Item->ItemLevel = 4;
     if (!TestTrue(TEXT("Restore simulated save"), Fixture.Runtime->ApplyCurrentLevelRuntimeState())) return false;
     if (!TestTrue(TEXT("Recapture restored item"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
     const FGridLevelRuntimeState* Restored = Fixture.Runtime->FindRuntimeStateForCurrentLevel();
     const FGridRuntimeItemState* RestoredItem = Restored ? Restored->Items.Find(SpawnId) : nullptr;
     if (!TestNotNull(TEXT("Restored item remains present"), RestoredItem)) return false;
-    TestEqual(TEXT("Restored item level comes from save, not generator"), RestoredItem->ItemLevel, 12);
+    TestEqual(TEXT("Restored item level comes from save, not generator"), RestoredItem->ItemLevel, 4);
 
     AGrimrockPartyPawn* Party = Fixture.MakeParty();
     if (!TestNotNull(TEXT("Inventory pawn created"), Party)) return false;
     if (!TestTrue(TEXT("Pickup of restored generated item"), Fixture.Runtime->TryPickupItemActor(Fixture.FindActor(SpawnId), Party))) return false;
     const FGridItemInstance* BagItem = Fixture.FindInBag(Party->PartyInventoryComponent, SpawnId);
     if (!TestNotNull(TEXT("Restored item arrives in inventory"), BagItem)) return false;
-    TestEqual(TEXT("Restored fixed level survives inventory transfer"), BagItem->ItemLevel, 12);
+    TestEqual(TEXT("Restored fixed level survives inventory transfer"), BagItem->ItemLevel, 4);
 
     if (!TestTrue(TEXT("Save collected world state"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
     if (!TestTrue(TEXT("Apply collected state"), Fixture.Runtime->ApplyCurrentLevelRuntimeState())) return false;

@@ -51,10 +51,10 @@ bool FGridClean062YCompleteProductionPreview::RunTest(const FString&)
     {
         if (Row.ProductionState != TEXT("Active")) continue;
         ++Arms;
-        for (int32 Level = 1; Level <= 20; ++Level)
+        for (int32 Level = 1; Level <= 5; ++Level)
         {
             FGridResolvedItem Item;
-            if (!TestTrue(TEXT("Every ARM N1 to N20 resolves with exact physical level"),
+            if (!TestTrue(TEXT("Every ARM N1 to N5 resolves with exact physical level"),
                 Fixture.Resolve(FName(Row.ItemDefinitionId), Level, Item)))
                 continue;
             ++CompleteProfiles;
@@ -70,7 +70,7 @@ bool FGridClean062YCompleteProductionPreview::RunTest(const FString&)
         }
     }
     TestEqual(TEXT("22 active ARM in the canonical registry"), Arms, 22);
-    TestEqual(TEXT("All 440 physical ARM levels present"), CompleteProfiles, 440);
+    TestEqual(TEXT("All 110 physical ARM levels present"), CompleteProfiles, 110);
     TestEqual(TEXT("Three authorized specialized flights"), SpecializedFlights, 3);
     TestEqual(TEXT("Three authored projectile visual presentations"), VisualFlights, 3);
 
@@ -95,8 +95,8 @@ bool FGridClean062YCompleteProductionPreview::RunTest(const FString&)
     TestEqual(TEXT("No native audit mutated canonical binary"),
         Root->GetOutermost()->IsDirty(), bDirty);
     FGridResolvedItem Rejected;
-    TestFalse(TEXT("No invented N21 ARM level"),
-        Fixture.Registry->ResolveItem(TEXT("Weapon_ThrowingKnife_01"), 21, Rejected));
+    TestFalse(TEXT("No invented N6 ARM level"),
+        Fixture.Registry->ResolveItem(TEXT("Weapon_ThrowingKnife_01"), 6, Rejected));
     TestFalse(TEXT("No unknown historical ItemId silently materialized"),
         Fixture.Registry->ResolveItem(TEXT("Not_An_Authored_Item"), 0, Rejected));
     return !HasAnyErrors();

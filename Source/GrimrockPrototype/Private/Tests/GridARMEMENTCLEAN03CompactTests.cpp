@@ -25,10 +25,10 @@ bool FGridARMCLEAN03LosslessCatalogueTest::RunTest(const FString&)
     {
         TestFalse(TEXT("No duplicate numeric archetype"), Ids.Contains(Arm.ArchetypeId));
         Ids.Add(Arm.ArchetypeId);
-        for (int32 Level = 1; Level <= 20; ++Level)
+        for (int32 Level = 1; Level <= 5; ++Level)
         {
             FGridResolvedWeapon N;
-            if (!TestTrue(TEXT("One physical N1-N20 numeric profile"),
+            if (!TestTrue(TEXT("One physical N1-N5 numeric profile"),
                 Arm.TryResolve(Level, N))) continue;
             ++Profiles;
             TestTrue(TEXT("Finite and valid action numbers"),
@@ -38,9 +38,9 @@ bool FGridARMCLEAN03LosslessCatalogueTest::RunTest(const FString&)
         }
         FGridResolvedWeapon Bad;
         TestFalse(TEXT("No level-zero growth profile"), Arm.TryResolve(0, Bad));
-        TestFalse(TEXT("No level-twenty-one growth profile"), Arm.TryResolve(21, Bad));
+        TestFalse(TEXT("No level-six growth profile"), Arm.TryResolve(6, Bad));
     }
-    TestEqual(TEXT("All 1640 numeric profiles resolve from one authority"), Profiles, 1640);
+    TestEqual(TEXT("All 410 numeric profiles resolve from one authority"), Profiles, 410);
     TestEqual(TEXT("All 82 numeric identities are unique"), Ids.Num(), 82);
     return !HasAnyErrors();
 }

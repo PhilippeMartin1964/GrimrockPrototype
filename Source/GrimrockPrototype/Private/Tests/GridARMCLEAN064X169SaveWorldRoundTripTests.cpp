@@ -36,7 +36,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FGridClean064X169SaveSchemaGate::RunTest(const FString&)
 {
-    // Tagged v27 archives retain every physical field; the two redundant
+    // Tagged current-schema archives retain every physical field; the two redundant
     // definition pointers have now been removed after the native preflight.
     TestTrue(TEXT("World item GUID is saved"),
         ARMCLEAN064X169::IsSavedProperty(FGridRuntimeItemState::StaticStruct(),
@@ -44,7 +44,7 @@ bool FGridClean064X169SaveSchemaGate::RunTest(const FString&)
     TestTrue(TEXT("World item canonical ID is saved"),
         ARMCLEAN064X169::IsSavedProperty(FGridRuntimeItemState::StaticStruct(),
             GET_MEMBER_NAME_CHECKED(FGridRuntimeItemState, ItemDefinitionId)));
-    TestTrue(TEXT("World item N0/N1-N20 level is saved"),
+    TestTrue(TEXT("World item N0/N1-N5 level is saved"),
         ARMCLEAN064X169::IsSavedProperty(FGridRuntimeItemState::StaticStruct(),
             GET_MEMBER_NAME_CHECKED(FGridRuntimeItemState, ItemLevel)));
     TestTrue(TEXT("World item quantity is saved"),
@@ -109,9 +109,9 @@ bool FGridClean064X169SaveWorldRoundTrip::RunTest(const FString&)
     Ground.bLightsEnabled = false;
     Upper.Items.Add(GroundId, Ground);
 
-    // Synthetic ItemId proves N20 serialization without requiring a real asset lookup.
+    // Synthetic ItemId proves N5 serialization without requiring a real asset lookup.
     Upper.Items.Add(LevelledId,
-        MakeItem(LevelledId, TEXT("ARM_CLEAN06_Fixture_Armament"), 20, 1));
+        MakeItem(LevelledId, TEXT("ARM_CLEAN06_Fixture_Armament"), 5, 1));
 
     FGridRuntimeReceptacleState Receptacle;
     Receptacle.ObjectId = ReceptacleId;
@@ -189,7 +189,7 @@ bool FGridClean064X169SaveWorldRoundTrip::RunTest(const FString&)
     const FGridRuntimeItemState* SavedGround = SavedUpper->Items.Find(GroundId);
     const FGridRuntimeItemState* SavedLevelled = SavedUpper->Items.Find(LevelledId);
     if (!TestNotNull(TEXT("N0 world stack survives"), SavedGround) ||
-        !TestNotNull(TEXT("N20 world item survives"), SavedLevelled))
+        !TestNotNull(TEXT("N5 world item survives"), SavedLevelled))
         return false;
     TestEqual(TEXT("Canonical N0 item ID survives"),
         SavedGround->ItemDefinitionId, FName(TEXT("Item_Arrows_01")));
@@ -202,7 +202,7 @@ bool FGridClean064X169SaveWorldRoundTrip::RunTest(const FString&)
     TestFalse(TEXT("Darkened item remains unlit"), SavedGround->bLightsEnabled);
     TestEqual(TEXT("Levelled item ID remains stable"),
         SavedLevelled->ItemDefinitionId, FName(TEXT("ARM_CLEAN06_Fixture_Armament")));
-    TestEqual(TEXT("Highest authored level survives"), SavedLevelled->ItemLevel, 20);
+    TestEqual(TEXT("Highest authored level survives"), SavedLevelled->ItemLevel, 5);
 
     const FGridRuntimeReceptacleState* SavedReceptacle =
         SavedUpper->Receptacles.Find(ReceptacleId);

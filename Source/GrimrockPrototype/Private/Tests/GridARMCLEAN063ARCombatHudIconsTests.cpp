@@ -65,7 +65,7 @@ bool FGridClean063ARHudActionIcons::RunTest(const FString&)
 	}
 
 	const FName SwordId(TEXT("Weapon_StraightSword_01"));
-	for (const int32 Level : {1, 20})
+	for (const int32 Level : {1, 5})
 	{
 		FGridResolvedItem Canonical;
 		if (!TestTrue(TEXT("Sword level resolves"), Registry->ResolveItem(SwordId, Level, Canonical)) ||
@@ -118,7 +118,7 @@ bool FGridClean063ARHudActionIcons::RunTest(const FString&)
 	// A composite has NO per-weapon ActionBinding, but its image is still
 	// sourced from the same global ActionIcons palette, not an ItemIcon.
 	const FGridItemInstance DualMain = ARMCLEAN063AR::Equipped(
-		TEXT("Weapon_StraightSword_01"), 8, EGridEquipmentSlot::MainHand);
+		TEXT("Weapon_StraightSword_01"), 2, EGridEquipmentSlot::MainHand);
 	FGridAvailableCombatAction Dual = ARMCLEAN063AR::Attack(
 		DualMain, FGridDualWieldPolicy::ActionId());
 	TestTrue(TEXT("Existing dual composite is handled as canonical"),
@@ -132,7 +132,7 @@ bool FGridClean063ARHudActionIcons::RunTest(const FString&)
 			EGridEquippedWeaponActionIconKind::MeleeDualWield).ToSoftObjectPath().ToString());
 
 	const FGridItemInstance Shield = ARMCLEAN063AR::Equipped(
-		TEXT("Weapon_RoundShield_01"), 20, EGridEquipmentSlot::OffHand);
+		TEXT("Weapon_RoundShield_01"), 5, EGridEquipmentSlot::OffHand);
 	FGridAvailableCombatAction ForgedShield = ARMCLEAN063AR::Attack(
 		Shield, TEXT("ForgedShieldAttack_AR"));
 	TestTrue(TEXT("Passive shield is canonical regardless of fake attack"),

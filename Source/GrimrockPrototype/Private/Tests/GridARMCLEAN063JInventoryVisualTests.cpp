@@ -33,7 +33,7 @@ bool FGridClean063JInventoryIconTest::RunTest(const FString&)
 		TEXT("Weapon_StraightSword_01"), TEXT("Weapon_GreatAxe_01"),
 		TEXT("Weapon_RoundShield_01"), TEXT("Weapon_HolyAegis_01")
 	};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	FName FixtureId;
 	for (const FName ItemId : IDs)
 	{

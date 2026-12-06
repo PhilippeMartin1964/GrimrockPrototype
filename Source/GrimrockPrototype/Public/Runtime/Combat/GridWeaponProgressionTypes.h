@@ -16,7 +16,7 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponLevelProfile
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Identity")
 	FName ArchetypeId = NAME_None;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Identity", meta=(ClampMin="1", ClampMax="20"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Identity", meta=(ClampMin="1", ClampMax="5"))
 	int32 ItemLevel = 1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Identity")
@@ -72,7 +72,7 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponGrowthException
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Growth", meta=(ClampMin="2", ClampMax="20"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Growth", meta=(ClampMin="2", ClampMax="5"))
 	int32 ItemLevel = 2;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Growth")
@@ -85,7 +85,7 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponIntegerGrowthRule
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Growth", meta=(ClampMin="1", ClampMax="20"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Growth", meta=(ClampMin="1", ClampMax="5"))
 	int32 StepEveryLevels = 1;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Weapon|Growth")

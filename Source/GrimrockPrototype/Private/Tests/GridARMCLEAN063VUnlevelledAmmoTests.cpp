@@ -35,7 +35,7 @@ bool FGridClean063VUnlevelledAmmo::RunTest(const FString&)
 		Registry->ResolveItem(ArrowsId, 0, N0))) return false;
 	TestFalse(TEXT("Unlevelled arrows do not invent an ARM archetype"), N0.bIsArmament);
 	TestEqual(TEXT("Arrows preserve zero item level"), N0.ItemLevel, 0);
-	for (int32 Level = 1; Level <= 20; ++Level)
+	for (int32 Level = 1; Level <= 5; ++Level)
 	{
 		FGridResolvedItem Refused = N0;
 		TestFalse(TEXT("Non-ARM physical level above N0 rejected at sole registry"),
@@ -76,8 +76,8 @@ bool FGridClean063VUnlevelledAmmo::RunTest(const FString&)
 	FGridResolvedItem Invalid;
 	TestFalse(TEXT("Negative levels still rejected"), Registry->ResolveItem(ArrowsId, -1, Invalid));
 	TestEqual(TEXT("Negative level reason"), Invalid.Error, EGridItemResolveError::InvalidItemLevel);
-	TestFalse(TEXT("Unlevelled item above N20 still rejected"), Registry->ResolveItem(ArrowsId, 21, Invalid));
-	TestEqual(TEXT("Above N20 reason"), Invalid.Error, EGridItemResolveError::InvalidItemLevel);
+	TestFalse(TEXT("Unlevelled item above N5 still rejected"), Registry->ResolveItem(ArrowsId, 6, Invalid));
+	TestEqual(TEXT("Above N5 reason"), Invalid.Error, EGridItemResolveError::InvalidItemLevel);
 	TestFalse(TEXT("ARM014 N0 must still fail closed"),
 		Registry->ResolveItem(TEXT("Weapon_StraightSword_01"), 0, Invalid));
 	TestEqual(TEXT("Weapons cannot silently become N1"),

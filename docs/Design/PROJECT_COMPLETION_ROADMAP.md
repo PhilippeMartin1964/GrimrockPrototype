@@ -11,7 +11,7 @@ La [baseline de consolidation](../Technical/Consolidation.md) consigne la clôtu
 | MON13–MON20 et progression RPG | Jalons clos dans leur périmètre. Le recrutement, les classes, compétences, talents, magie et statuts disposent des contrats et validations consignés dans leurs jalons. La clôture ne vaut pas production complète de campagne. |
 | MON21.1–.3 | Contrat de campagne, définition et état des quêtes, raccordement Event → Command validés. |
 | MON21.6 et MAP-THEME01 | Carte texturée, exploration persistante, multi-dalles et étages validés en Automation et en PIE. La convention visuelle X miroir reste un point documenté, la convention runtime `East=X+` demeure. |
-| New Game, Continue et SaveGame | New Game, Continue et persistance vérifiés dans le produit Shipping CLEANUP08. SaveGame **v27 exact-match**, sept sauvegardes éprouvées sur copies. |
+| New Game, Continue et SaveGame | New Game, Continue et persistance vérifiés dans le produit Shipping CLEANUP08. Le format de partie courant est **v28 exact-match** depuis LEVEL05.4. |
 
 ## Fonctionnalités partielles et travaux déjà définis
 

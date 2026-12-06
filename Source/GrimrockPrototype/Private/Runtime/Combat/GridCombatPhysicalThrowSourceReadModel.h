@@ -35,7 +35,7 @@ struct FGridCombatPhysicalThrowSourceReadModel
                 !Registry->ResolveItem(Instance.ItemDefinitionId, Instance.ItemLevel, Weapon) ||
                 !Weapon.bIsArmament)
             {
-                Out.bRejectAction = true; // Invalid known N0/N21, never legacy.
+                Out.bRejectAction = true; // Invalid known N0/N6, never legacy.
                 return Out;
             }
             Out.bResolved = true;

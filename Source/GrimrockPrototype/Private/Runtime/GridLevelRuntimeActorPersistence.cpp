@@ -663,7 +663,7 @@ bool AGridLevelRuntimeActor::ApplyCurrentLevelRuntimeState()
 				continue;
 			}
 			// Restore the complete world profile for every registered
-			// physical ItemId, including ARM N1-N20 after a PIT transfer.
+			// physical ItemId, including ARM N1-N5 after a PIT transfer.
 			const bool bRegisteredWorld = bRegisteredItem;
 			AGridItemActor* ItemActor = SpawnItemActorForDefinitionId(RuntimeItemDefinitionId, this, nullptr);
 			if (ItemActor)

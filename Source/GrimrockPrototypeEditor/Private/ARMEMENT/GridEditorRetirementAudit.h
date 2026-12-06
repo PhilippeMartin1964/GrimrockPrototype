@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AssetRegistry/AssetData.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "AssetRegistry/ARFilter.h"
 #include "Core/GridLevelAsset.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -163,7 +164,7 @@ namespace GridEditorRetirementAudit
             Out.ItemIds.Add(Def->ItemId);
             const bool bArm = Def->IsA<UGridArmamentDefinitionAsset>();
             ArmCount += bArm ? 1 : 0;
-            for (int32 Level = bArm ? 1 : 0; Level <= (bArm ? 20 : 0); ++Level)
+            for (int32 Level = bArm ? 1 : 0; Level <= (bArm ? GridItemLevel::MaxArmament : 0); ++Level)
             {
                 FGridResolvedItem Resolved;
                 if (!Items->ResolveItem(Def->ItemId, Level, Resolved) || !Resolved.IsValid())
@@ -363,14 +364,14 @@ namespace GridEditorRetirementAudit
             return false;
 
         TArray<TSharedPtr<FJsonValue>> Rows;
-        Rows.Reserve(1640);
+        Rows.Reserve(Root->WeaponCatalogue->Archetypes.Num() * GridItemLevel::MaxArmament);
         for (int32 Index = 1; Index <= 82; ++Index)
         {
             const FName Id(*FString::Printf(TEXT("ARM%03d"), Index));
             const FGridWeaponArchetype* Archetype = Root->WeaponCatalogue->Find(Id);
             if (!Archetype) return false;
 
-            for (int32 Level = 1; Level <= 20; ++Level)
+            for (int32 Level = 1; Level <= GridItemLevel::MaxArmament; ++Level)
             {
                 FGridResolvedWeapon Weapon;
                 if (!Archetype->TryResolve(Level, Weapon)) return false;

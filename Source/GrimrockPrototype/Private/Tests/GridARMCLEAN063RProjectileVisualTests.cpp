@@ -25,7 +25,7 @@ bool FGridClean063RProjectileVisual::RunTest(const FString&)
 	}
 	const FName Ids[] = {TEXT("Weapon_ThrowingKnife_01"),
 		TEXT("Weapon_Javelin_01"), TEXT("Weapon_Dart_01")};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName Id : Ids)
 	{
 		for (const int32 Level : Levels)
@@ -36,7 +36,7 @@ bool FGridClean063RProjectileVisual::RunTest(const FString&)
 			Instance.ItemLevel = Level;
 			Instance.Quantity = 1;
 			FGridResolvedItem Expected;
-			if (!TestTrue(TEXT("Real N1 or N20 resolves"), Registry->ResolveItem(Id, Level, Expected)))
+			if (!TestTrue(TEXT("Real N1 or N5 resolves"), Registry->ResolveItem(Id, Level, Expected)))
 				return false;
 			const FGridProjectileVisualView Visual =
 				FGridProjectileVisuals::Resolve(Registry.Get(), Instance);
@@ -58,10 +58,10 @@ bool FGridClean063RProjectileVisual::RunTest(const FString&)
 				static_cast<uint8>(Expected.ProjectileAppearance.MeshForwardAxis));
 			TestTrue(TEXT("Flight policy is enabled only for authored projectile"),
 				Visual.FlightPolicy.bEnabled && Expected.Weapon.Projectile.bEnabled);
-			TestTrue(TEXT("Landing offset is one N1-N20 canonical value"),
+			TestTrue(TEXT("Landing offset is one N1-N5 canonical value"),
 				FMath::IsNearlyEqual(Visual.FlightPolicy.ImpactDropOffset,
 					Expected.Weapon.Projectile.ImpactDropOffset));
-			TestTrue(TEXT("Lifetime is one N1-N20 canonical value"),
+			TestTrue(TEXT("Lifetime is one N1-N5 canonical value"),
 				FMath::IsNearlyEqual(Visual.FlightPolicy.FlightLifetime,
 					Expected.Weapon.Projectile.FlightLifetime));
 			TestTrue(TEXT("Flight visual projection does not touch item GUID"),

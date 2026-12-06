@@ -1,7 +1,8 @@
 # RPG — Contrat général des boucliers et de la protection (v0.1)
 
 **Décision :** ARMEMENT01.10.3.2 — 23 octobre 2026  
-**Portée :** tous les boucliers, tous archétypes et niveaux d'objet (N1 à N20)  
+**Portée :** tous les boucliers, tous archétypes et niveaux d'objet (N1 à N5)
+
 **Statut :** règle RPG de référence ; distinguer systématiquement fonctionnalités en place et intentions futures. Ce jalon est **documentaire** : aucun gameplay, asset ou catalogue modifié.
 
 **Historique :** depuis RPG-SHIELD02.1 (26 octobre 2026), la politique de récupération de v0.1 est remplacée par [le contrat v0.2 rechargeable](RPG_Shields_Protection_Contract_v0_2.md). **Le moteur C++ applique encore v0.1 tant que la migration RPG-SHIELD02.2+ n'est pas validée localement.**
@@ -20,11 +21,10 @@ Un bouclier est un **équipement défensif passif** qui apporte principalement u
 
 ## 2. Source autoritaire : catalogue ARMEMENT01
 
-Classeur de production : `docs/Design/ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_20_ARMEMENT01_2.xlsx`. Autorité chargée en jeu : `UGridWeaponCatalogueAsset`, `FGridWeaponLevelProfile` (`ArchetypeId`, `ItemLevel`, `HandUsage`, `PhysicalArmor`, `MagicalArmor`).
+Classeur de production : `docs/Design/ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_5.xlsx`. Autorité chargée en jeu : `UGridWeaponCatalogueAsset`, `FGridWeaponLevelProfile` (`ArchetypeId`, `ItemLevel`, `HandUsage`, `PhysicalArmor`, `MagicalArmor`).
 
-- Un bouclier récupéré possède un **niveau d'objet fixe** N1–N20. Le niveau RPG du personnage ne recalcule pas implicitement son armure.
-- L'ItemDefinition équipée doit correspondre au **profil de son niveau d'objet**. Le pilote `ARM075` N1 (`DA_Weapon_RoundShield_01`) copie les **5 points** de `Profile->PhysicalArmor` dans `EquipmentStatBonus.ArmorBonus`.
-- L'existence de profils N2–N20 dans le catalogue **ne prouve pas** que leurs ItemDefinitions équipables sont déjà générées ; la correspondance niveau/armure reste à vérifier à l'authoring de chacun.
+- Un bouclier récupéré possède un **niveau d'objet fixe** N1–N5. Le niveau RPG du personnage ne recalcule pas implicitement son armure.
+- La définition équipée référence son archétype. Le catalogue fournit l’armure nominale du niveau exact de l’instance, par exemple les 5 points d’armure physique d’ARM075 au N1.
 - Le profil contient également `MagicalArmor`, mais **l'authoring pilote ARM075 observé ne copie que l'armure physique**. Ne déclarer un bouclier magique opérationnel que lorsque son DataAsset, son mapping et sa résolution auront été vérifiés.
 - Les boucliers **passifs** ne possèdent pas de dés d'attaque par défaut : jamais de faux `0d0` ni de jet de blocage automatique.
 
@@ -104,7 +104,7 @@ Chacun exige un paramètre métier propre, des règles de cumul et des tests. Ne
 - **En place :** le journal `Défense : 10 + 1 = 11`, puis `Armure : -4; PV Elias : 11 → 11` décrit correctement une attaque touchée dont l'armure absorbe les dégâts. La fiche du personnage lit l'armure effective de combat.
 - **Non en place :** ventilation du log par item (`Bouclier rond : -4`), détail `1 / 5` restant par bouclier, bonus de parade positionnelle automatique.
 - **Tests fournis le 23.10.2026 :** ARMEMENT01.10.3.1 **3/3**, ARMEMENT01.10 **14/14**, TD07.3.3.3 **8/8**, RPG03.3 **8/8**, aucun échec. Capture PIE : 4 dégâts du Rat géant entièrement absorbés par l'armure, sans perte de PV.
-- **Non encore démontré :** scénario exhaustif des boucliers N1–N20, sauvegarde/chargement sur disque de protections partiellement consommées, cas complexes de restauration et de magie.
+- **Non encore démontré :** scénario exhaustif des boucliers N1–N5, sauvegarde/chargement sur disque de protections partiellement consommées, cas complexes de restauration et de magie.
 
 ## 8. Documents associés
 

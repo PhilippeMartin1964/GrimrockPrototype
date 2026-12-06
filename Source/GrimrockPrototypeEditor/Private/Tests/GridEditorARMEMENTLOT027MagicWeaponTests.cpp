@@ -57,13 +57,13 @@ bool FARMEMENTLOT027MagicAndSpear::RunTest(const FString&)
                 Attack.Action.bRangedAttack == Source.bRanged &&
                 Attack.Action.SourceItemQuantityCost == 0);
         }
-        FGridResolvedItem N20;
-        if (TestTrue(TEXT("Level twenty still has same weapon archetype"),
-            Fixture.Resolve(Item.ItemId, 20, N20)))
-            TestTrue(TEXT("Level twenty still has same hand and damage mode"),
-                N20.ArchetypeId == Item.ArchetypeId &&
-                N20.Weapon.HandPolicy == Item.Weapon.HandPolicy &&
-                N20.Weapon.DamageDice.bEnabled);
+        FGridResolvedItem N5;
+        if (TestTrue(TEXT("Level five still has same weapon archetype"),
+            Fixture.Resolve(Item.ItemId, 5, N5)))
+            TestTrue(TEXT("Level five still has same hand and damage mode"),
+                N5.ArchetypeId == Item.ArchetypeId &&
+                N5.Weapon.HandPolicy == Item.Weapon.HandPolicy &&
+                N5.Weapon.DamageDice.bEnabled);
     }
     TestEqual(TEXT("Five genuine magic/spear source identities"), Checked, 5);
     FGridWeaponPipelineRow Focus;

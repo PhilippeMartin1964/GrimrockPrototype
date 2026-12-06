@@ -29,7 +29,7 @@ bool FGridClean063KInventoryMetadata::RunTest(const FString&)
 		TEXT("Weapon_StraightSword_01"), TEXT("Weapon_GreatAxe_01"),
 		TEXT("Weapon_RoundShield_01"), TEXT("Weapon_HolyAegis_01")
 	};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName ItemId : ItemIds)
 	{
 		for (const int32 Level : Levels)
@@ -45,7 +45,7 @@ bool FGridClean063KInventoryMetadata::RunTest(const FString&)
 			const FGridResolvedItem Metadata =
 				GridInventoryItemPresentation::Resolve(Registry.Get(), Instance);
 			TestTrue(TEXT("Registered ARM metadata is canonical"), Registry->ContainsItem(Instance.ItemDefinitionId));
-			TestTrue(TEXT("Authored N1/N20 identity resolves"), Metadata.IsValid());
+			TestTrue(TEXT("Authored N1/N5 identity resolves"), Metadata.IsValid());
 			TestEqual(TEXT("DisplayName comes from item definition"), GridInventoryItemPresentation::GetDisplayName(Instance, &Metadata).ToString(),
 				Expected.DisplayName.ToString());
 			TestEqual(TEXT("Description comes from item definition"), Metadata.Description.ToString(),

@@ -210,10 +210,10 @@ namespace ARMCLEAN063AX
         FMath::Min(Summary.DerivedStats.MaxHealth, 9));
 
     if (FCString::Strcmp(Stage, TEXT("Exploration")) == 0) return !Test.HasAnyErrors();
-    const FGridItemInstance Invalid = F.Make(21);
+    const FGridItemInstance Invalid = F.Make(6);
     const auto Bad = FGridQuickItemUseReadModel::Resolve(F.Registry, Invalid);
     Test.TestTrue(TEXT("Invalid known ID is still canonical"), Bad.bRegisteredIdentity);
-    Test.TestFalse(TEXT("Invalid N21 has no executable action"), Bad.bResolved);
+    Test.TestFalse(TEXT("Invalid N6 has no executable action"), Bad.bResolved);
 
     FGridResolvedBoundAction Bound;
     if (!Test.TestTrue(TEXT("Synthetic binding is checked against real registry"),

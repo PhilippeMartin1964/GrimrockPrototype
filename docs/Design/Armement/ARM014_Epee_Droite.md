@@ -1,5 +1,7 @@
 # ARM014 — Épée droite
 
+> Depuis LEVEL05.4, les deux canaux de l’épée droite utilisent les finitions N1–N5 et les propriétés `BladeRoughnessDeltaN5` et `EngravingHighlightN5`. Les recettes datées ci-dessous décrivent les réglages historiques. [Contrat courant](ARMEMENT_LEVEL05_SPECIFICATION.md#17-bascule-level054)
+
 ## INSPECTION02.3B — Premier choix artistique (27.11.2026)
 
 Base technique et recette utilisateur : `34e4afdf25b6178bbc43a90606502456092f3212`. Atelier et comparateur acceptés. Cette fiche est ouverte conformément à [DESIGN01](ARMEMENT_DESIGN01_FICHE_MAITRESSE.md) ; aucun changement d'asset ni de mécanique.

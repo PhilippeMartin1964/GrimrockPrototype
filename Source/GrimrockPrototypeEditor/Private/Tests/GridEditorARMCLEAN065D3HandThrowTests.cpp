@@ -81,30 +81,30 @@ bool FGridEditorARMCLEAN065D3NativeProjection::RunTest(const FString&)
             !V.TumbleAxis.ContainsNaN() &&
             FMath::IsFinite(V.TumbleDegreesPerSecond) &&
             FMath::IsFinite(V.SpinDegreesPerSecond));
-        for (int32 Level = 1; Level <= 20; ++Level)
+        for (int32 Level = 1; Level <= 5; ++Level)
         {
             FGridResolvedItem Item;
-            if (!TestTrue(TEXT("N1-N20 physical flight policy resolves"),
+            if (!TestTrue(TEXT("N1-N5 physical flight policy resolves"),
                 Fixture.Resolve(ItemId, Level, Item))) continue;
             ++Levels;
             TestEqual(TEXT("Hand throw is authored per archetype, not level"),
                 Item.Weapon.Projectile.bGenericThrowOneHanded, P.bGenericThrowOneHanded);
             TestEqual(TEXT("Combat throw permission stays fixed at all levels"),
                 Item.Weapon.Projectile.bEnabled, P.bEnabled);
-            TestEqual(TEXT("No visual identity drift from N1 to N20"),
+            TestEqual(TEXT("No visual identity drift from N1 to N5"),
                 Item.VisualId, N1.VisualId);
         }
     }
     TestEqual(TEXT("All 22 concrete ARM identities"), Seen.Num(), 22);
     TestEqual(TEXT("19 ordinary generic flights"), Ordinary, 19);
     TestEqual(TEXT("Three specialized combat projectiles"), Specialized, 3);
-    TestEqual(TEXT("440 real N1-N20 physical weapon sources"), Levels, 440);
+    TestEqual(TEXT("110 real N1-N5 physical weapon sources"), Levels, 110);
     TestTrue(TEXT("At least one real one-handed weapon is throwable"), Physical > 0);
     TestEqual(TEXT("Numeric catalogue never dirtied"), Root->WeaponCatalogue->GetOutermost()->IsDirty(), bNumericDirty);
     TestEqual(TEXT("Visual catalogue never dirtied"), Root->WeaponVisualCatalogue->GetOutermost()->IsDirty(), bVisualDirty);
     FGridResolvedItem Invalid;
-    TestFalse(TEXT("No bad physical N21 source can project flight"),
-        Fixture.Registry->ResolveItem(TEXT("Weapon_ThrowingKnife_01"), 21, Invalid));
+    TestFalse(TEXT("No bad physical N6 source can project flight"),
+        Fixture.Registry->ResolveItem(TEXT("Weapon_ThrowingKnife_01"), 6, Invalid));
     return !HasAnyErrors();
 }
 #endif // WITH_DEV_AUTOMATION_TESTS

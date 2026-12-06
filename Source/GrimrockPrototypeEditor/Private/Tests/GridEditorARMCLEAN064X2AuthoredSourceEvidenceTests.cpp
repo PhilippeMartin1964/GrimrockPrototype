@@ -58,7 +58,7 @@ bool FGridArmClean064X2AuthoredSourceEvidence::RunTest(const FString&)
     {
         const UGridItemDefinitionAsset* const* Found = Registry.Find(CanonicalId);
         if (CanonicalId.IsNone() || !Found || !IsValid(*Found) ||
-            Quantity < 1 || AuthoredLevel < 0 || AuthoredLevel > 20)
+            Quantity < 1 || AuthoredLevel < 0 || AuthoredLevel > 5)
         {
             return false;
         }

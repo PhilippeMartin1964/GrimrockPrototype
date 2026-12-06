@@ -47,7 +47,7 @@ namespace ArmClean062AD
             }
             // Create the character through the same validated CC2 path as
             // MON12.8.1.SaveMemoryRoundTrip. Raw AddDefaulted_GetRef()
-            // fails the v27 attribute-point/class identity save gate.
+            // fails the current attribute-point/class identity save gate.
             FRPGAuthoringIdentityResolver::ResetRuntimeCache();
             Inventory.Reset(NewObject<UGridPartyInventoryComponent>());
             if (!Inventory.IsValid())
@@ -93,14 +93,14 @@ namespace ArmClean062AD
             int32 Index = 0;
             for (const FGridWeaponPipelineRow& Row : Rows)
             {
-                FGridResolvedItem N1, N20;
+                FGridResolvedItem N1, N5;
                 if (!Registry.Resolve(FName(Row.ItemDefinitionId), 1, N1) ||
-                    !Registry.Resolve(FName(Row.ItemDefinitionId), 20, N20))
+                    !Registry.Resolve(FName(Row.ItemDefinitionId), 5, N5))
                 {
                     Failure = TEXT("physical_arms");
                     return false;
                 }
-                for (int32 Level : {1,20})
+                for (int32 Level : {1,5})
                 {
                     FGridInventorySlot& Slot = Hero.InventorySlots[Index++];
                     Slot.bOccupied = true;
@@ -274,14 +274,14 @@ bool FGridClean062ADRejectLossySave::RunTest(const FString&)
     FGridCanonicalRegistryFixture Registry;
     if (!TestTrue(TEXT("Canonical ItemSystem"), Registry.bReady)) return false;
     FGridResolvedItem Valid, Invalid;
-    TestTrue(TEXT("N20 physical arm exists"),
-        Registry.Resolve(TEXT("Weapon_StraightSword_01"), 20, Valid));
+    TestTrue(TEXT("N5 physical arm exists"),
+        Registry.Resolve(TEXT("Weapon_StraightSword_01"), 5, Valid));
     TestFalse(TEXT("N0 never promoted to N1"),
         Registry.Registry->ResolveItem(Valid.ItemId, 0, Invalid));
-    TestFalse(TEXT("N21 never truncated to N20"),
-        Registry.Registry->ResolveItem(Valid.ItemId, 21, Invalid));
+    TestFalse(TEXT("N6 never truncated to N5"),
+        Registry.Registry->ResolveItem(Valid.ItemId, 6, Invalid));
     TestFalse(TEXT("Unknown ItemId cannot guess archetype"),
-        Registry.Registry->ResolveItem(TEXT("Weapon_WrongIdentity"), 20, Invalid));
+        Registry.Registry->ResolveItem(TEXT("Weapon_WrongIdentity"), 5, Invalid));
     FGridArmorReserveView Reserve;
     TestFalse(TEXT("Negative physical debt rejected"),
         FGridArmorReserveResolver::TryCompute(Valid.Weapon, -1, 0, Reserve));

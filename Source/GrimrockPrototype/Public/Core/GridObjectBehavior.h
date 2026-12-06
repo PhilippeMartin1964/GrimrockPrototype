@@ -84,8 +84,8 @@ struct FGridReceptacleInitialItemConfig
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Initial Content", meta = (ClampMin = "1"))
 	int32 Quantity = 1;
 
-	/** Canonical physical level: N0 non-ARM, N1-N20 ARM. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Initial Content", meta = (ClampMin = "0", ClampMax = "20", UIMin = "0", UIMax = "20"))
+	/** Canonical physical level: N0 non-ARM, N1-N5 ARM. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Initial Content", meta = (ClampMin = "0", ClampMax = "5", UIMin = "0", UIMax = "5"))
 	int32 ItemLevel = 0;
 };
 

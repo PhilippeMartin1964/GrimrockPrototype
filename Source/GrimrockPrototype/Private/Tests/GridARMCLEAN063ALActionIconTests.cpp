@@ -41,7 +41,7 @@ bool FGridClean063ALActionIcons::RunTest(const FString&)
     };
     for (const FCase& Case : Cases)
     {
-        for (const int32 Level : {1, 20})
+        for (const int32 Level : {1, 5})
         {
             FGridResolvedItem Item;
             if (!TestTrue(TEXT("Production ARM resolves at level"),
@@ -86,7 +86,7 @@ bool FGridClean063ALActionIcons::RunTest(const FString&)
     }
     FGridResolvedItem Shield;
     if (!TestTrue(TEXT("Real passive round shield exists"),
-        Registry->ResolveItem(TEXT("Weapon_RoundShield_01"), 20, Shield))) return false;
+        Registry->ResolveItem(TEXT("Weapon_RoundShield_01"), 5, Shield))) return false;
     FGridCombatActionDefinition ForgedShieldAttack;
     ForgedShieldAttack.ActionId = TEXT("ForgedShieldAttack_AL");
     ForgedShieldAttack.SourcePolicy = EGridCombatActionSourcePolicy::Equipment;

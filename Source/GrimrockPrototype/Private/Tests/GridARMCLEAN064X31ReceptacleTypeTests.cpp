@@ -76,8 +76,8 @@ bool FGridClean064X31ReceptacleTypeConditions::RunTest(const FString&)
             Receptacle->ContainsItemType(EGridItemType::Weapon));
         bOk &= TestFalse(TEXT("Pointerless weapon is not shield"),
             Receptacle->ContainsItemType(EGridItemType::Shield));
-        Contain(Dagger, 20, false);
-        bOk &= TestTrue(TEXT("Pointerless N20 weapon remains recognized"),
+        Contain(Dagger, 5, false);
+        bOk &= TestTrue(TEXT("Pointerless N5 weapon remains recognized"),
             Receptacle->ContainsItemType(EGridItemType::Weapon));
         Contain(Shield, 1, false);
         bOk &= TestTrue(TEXT("Pointerless shield uses canonical weapon kind"),
@@ -95,8 +95,8 @@ bool FGridClean064X31ReceptacleTypeConditions::RunTest(const FString&)
             Receptacle->ContainsItemType(EGridItemType::Potion));
         bOk &= TestFalse(TEXT("Registered ARM N0 cannot pass canonical category"),
             Receptacle->ContainsItemType(EGridItemType::Weapon));
-        Contain(Dagger, 21, true);
-        bOk &= TestFalse(TEXT("Registered ARM N21 fails closed"),
+        Contain(Dagger, 6, true);
+        bOk &= TestFalse(TEXT("Registered ARM N6 fails closed"),
             Receptacle->ContainsItemType(EGridItemType::Potion));
 
         Contain(Key, 0, true);

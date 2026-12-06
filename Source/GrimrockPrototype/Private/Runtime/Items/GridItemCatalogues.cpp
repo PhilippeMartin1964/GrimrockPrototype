@@ -257,16 +257,16 @@ const FGridWeaponFinish* UGridWeaponVisualCatalogueAsset::FindFinish(FName Finis
 
 const FGridWeaponFinish* UGridWeaponVisualCatalogueAsset::ResolveFinish(const FGridWeaponVisual& Visual, int32 ItemLevel) const
 {
-	if (!GridItemLevel::IsArmament(ItemLevel) || Visual.LevelFinishIds.Num() != 5)
+	if (!GridItemLevel::IsArmament(ItemLevel) || Visual.LevelFinishIds.Num() != GridItemLevel::MaxArmament)
 	{
 		return nullptr;
 	}
-	return FindFinish(Visual.LevelFinishIds[(ItemLevel - 1) / (GridItemLevel::MaxArmament / 5)]);
+	return FindFinish(Visual.LevelFinishIds[ItemLevel - 1]);
 }
 
 bool FGridWeaponVisual::HasLocalizedProgression() const
 {
-	return !ProgressionMaterial.IsNull() || !ProgressionMaterialSlot.IsNone() || BladeRoughnessDeltaN20 != 0.f || EngravingHighlightN20 != 1.f;
+	return !ProgressionMaterial.IsNull() || !ProgressionMaterialSlot.IsNone() || BladeRoughnessDeltaN5 != 0.f || EngravingHighlightN5 != 1.f;
 }
 
 bool FGridWeaponVisual::IsLocalizedProgressionValid() const
@@ -276,8 +276,8 @@ bool FGridWeaponVisual::IsLocalizedProgressionValid() const
 		return true;
 	}
 	return !WorldMesh.IsNull() && !ProgressionMaterial.IsNull() && !ProgressionMaterialSlot.IsNone() &&
-		FMath::IsFinite(BladeRoughnessDeltaN20) && BladeRoughnessDeltaN20 >= -0.5f && BladeRoughnessDeltaN20 <= 0.5f &&
-		FMath::IsFinite(EngravingHighlightN20) && EngravingHighlightN20 >= 1.f && EngravingHighlightN20 <= 2.f;
+		FMath::IsFinite(BladeRoughnessDeltaN5) && BladeRoughnessDeltaN5 >= -0.5f && BladeRoughnessDeltaN5 <= 0.5f &&
+		FMath::IsFinite(EngravingHighlightN5) && EngravingHighlightN5 >= 1.f && EngravingHighlightN5 <= 2.f;
 }
 
 FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const FGridWeaponVisual& Visual, int32 ItemLevel) const
@@ -296,8 +296,8 @@ FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const 
 		Result.ProgressionMaterial = Visual.ProgressionMaterial;
 		Result.ProgressionMaterialSlot = Visual.ProgressionMaterialSlot;
 		const float Alpha = GridItemLevel::Progress(ItemLevel);
-		Result.BladeRoughnessDelta = Visual.BladeRoughnessDeltaN20 * Alpha;
-		Result.EngravingHighlight = FMath::Lerp(1.f, Visual.EngravingHighlightN20, Alpha);
+		Result.BladeRoughnessDelta = Visual.BladeRoughnessDeltaN5 * Alpha;
+		Result.EngravingHighlight = FMath::Lerp(1.f, Visual.EngravingHighlightN5, Alpha);
 	}
 	return Result;
 }
@@ -342,7 +342,7 @@ bool UGridWeaponVisualCatalogueAsset::Validate(TArray<FString>& Errors) const
 			bValid = AddError(Errors, FString::Printf(TEXT("Visual catalogue: invalid persistent Niagara configuration for %s"), *Profile.VisualId.ToString()));
 		}
 		if (!Profile.LevelFinishIds.IsEmpty() &&
-			(Profile.LevelFinishIds.Num() != 5 ||
+			(Profile.LevelFinishIds.Num() != GridItemLevel::MaxArmament ||
 				Profile.LevelFinishIds.ContainsByPredicate(
 					[&SeenFinishes](FName Id)
 					{

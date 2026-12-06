@@ -65,9 +65,9 @@ bool FGridEditorClean064X11RealPalette::RunTest(const FString&)
         if (Resolved.bIsArmament)
         {
             ++Arms;
-            if (!TestTrue(TEXT("Real ARM palette default is physical N1-N20"),
+            if (!TestTrue(TEXT("Real ARM palette default is physical N1-N5"),
                 Entry.DefaultItemLevel >= 1 &&
-                Entry.DefaultItemLevel <= 20)) {return false;}
+                Entry.DefaultItemLevel <= 5)) {return false;}
         }
         else
         {

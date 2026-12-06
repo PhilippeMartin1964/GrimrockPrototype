@@ -14,8 +14,6 @@ struct FProfile
     int32 MagicalArmor;
 };
 
-inline constexpr int32 SourceLevels[] = {1, 6, 10, 15, 20};
-
 inline constexpr FProfile Profiles[82][5] = {
     {{1, 4, 0, 0, 0}, {1, 4, 3, 0, 0}, {2, 4, 5, 0, 0}, {4, 4, 7, 0, 0}, {2, 10, 16, 0, 0}}, // ARM001
     {{1, 4, 0, 0, 0}, {1, 4, 2, 0, 0}, {1, 4, 6, 0, 0}, {2, 4, 9, 0, 0}, {3, 4, 15, 0, 0}}, // ARM002

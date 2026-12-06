@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Runtime/Items/GridItemSubsystem.h"
+#include "Runtime/Items/GridItemLevel.h"
 
 /** Diagnostics only. Reads the canonical catalogue, never the inventory's historical cache. */
 struct FGridInventoryDefinitionDiagnosticRow
@@ -34,9 +35,9 @@ struct FGridInventoryDefinitionDiagnosticReadModel
 				Row.WeightText = FString::Printf(TEXT("N0:%.1f"), Item.WeightKg);
 			}
 			else if (Registry->ResolveItem(Id, 1, Item) && Item.IsValid() && Item.bIsArmament &&
-				Registry->ResolveItem(Id, 20, Last) && Last.IsValid() && Last.bIsArmament)
+				Registry->ResolveItem(Id, GridItemLevel::MaxArmament, Last) && Last.IsValid() && Last.bIsArmament)
 			{
-				Row.WeightText = FString::Printf(TEXT("N1:%.1f,N20:%.1f"), Item.WeightKg, Last.WeightKg);
+				Row.WeightText = FString::Printf(TEXT("N1:%.1f,N5:%.1f"), Item.WeightKg, Last.WeightKg);
 			}
 			else continue; // Never omit an invalid registered identity or substitute an old definition.
 			Row.bResolved = true;

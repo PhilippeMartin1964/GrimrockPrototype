@@ -367,7 +367,7 @@ bool FGridPit03CanonicalARMPersistedFall::RunTest(const FString&)
     };
     TArray<FWeapon> Weapons;
     Weapons.Add({ FName(TEXT("Weapon_StraightSword_01")), 1, FGuid(101, 102, 103, 104), FGridResolvedItem() });
-    Weapons.Add({ FName(TEXT("Weapon_ThrowingKnife_01")), 20, FGuid(201, 202, 203, 204), FGridResolvedItem() });
+    Weapons.Add({ FName(TEXT("Weapon_ThrowingKnife_01")), 5, FGuid(201, 202, 203, 204), FGridResolvedItem() });
     for (FWeapon& W : Weapons)
     {
         if (!TestTrue(TEXT("Real ARM resolves at its fixed N-level"),

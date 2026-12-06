@@ -30,10 +30,10 @@ bool FGridClean063AFStartingKitDisplay::RunTest(const FString&)
         TEXT("Weapon_RoundShield_01"), TEXT("Weapon_HolyAegis_01") };
     for (const FName Id : Arms)
     {
-        for (const int32 Level : {1, 20})
+        for (const int32 Level : {1, 5})
         {
             FGridResolvedItem Canonical;
-            if (!TestTrue(TEXT("Actual ARM N1/N20 resolves"),
+            if (!TestTrue(TEXT("Actual ARM N1/N5 resolves"),
                 Registry->ResolveItem(Id, Level, Canonical))) return false;
             const FGridStartingKitDisplayReadView Read =
                 FGridStartingKitDisplayReadModel::Resolve(Registry.Get(), Level, Id);
@@ -42,18 +42,18 @@ bool FGridClean063AFStartingKitDisplay::RunTest(const FString&)
             TestEqual(TEXT("Show canonical name, not old item name"),
                 Read.DisplayName.ToString(), Canonical.DisplayName.ToString());
         }
-        const auto MissingId = FGridStartingKitDisplayReadModel::Resolve(Registry.Get(), 20, NAME_None);
+        const auto MissingId = FGridStartingKitDisplayReadModel::Resolve(Registry.Get(), 5, NAME_None);
         TestFalse(TEXT("Missing explicit ID has no identity"), MissingId.bRegisteredIdentity);
-        TestFalse(TEXT("Pointer-only registered ARM cannot preview a valid N20"), MissingId.bResolved);
+        TestFalse(TEXT("Pointer-only registered ARM cannot preview a valid N5"), MissingId.bResolved);
         const auto Inherited = FGridStartingKitDisplayReadModel::Resolve(Registry.Get(), 0, Id);
         TestTrue(TEXT("Known malformed ARM remains canonical"), Inherited.bRegisteredIdentity);
         TestFalse(TEXT("Explicit ARM N0 cannot inherit obsolete N4"), Inherited.bResolved);
         TestTrue(TEXT("No obsolete label on refusal"), Inherited.DisplayName.IsEmpty());
         const FGridStartingKitDisplayReadView Invalid = 
-            FGridStartingKitDisplayReadModel::Resolve(Registry.Get(), 21, Id);
+            FGridStartingKitDisplayReadModel::Resolve(Registry.Get(), 6, Id);
         TestTrue(TEXT("Known invalid ARM still classified canonical"), Invalid.bRegisteredIdentity);
-        TestFalse(TEXT("Invalid N21 cannot inherit old data"), Invalid.bResolved);
-        TestTrue(TEXT("Invalid N21 has no obsolete name"), Invalid.DisplayName.IsEmpty());
+        TestFalse(TEXT("Invalid N6 cannot inherit old data"), Invalid.bResolved);
+        TestTrue(TEXT("Invalid N6 has no obsolete name"), Invalid.DisplayName.IsEmpty());
     }
 
     const FGridStartingKitDisplayReadView BadDefault =

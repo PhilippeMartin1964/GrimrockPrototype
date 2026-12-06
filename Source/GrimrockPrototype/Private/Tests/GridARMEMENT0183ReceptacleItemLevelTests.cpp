@@ -152,7 +152,7 @@ bool FARMEMENT0183InitialTest::RunTest(const FString&)
 {
     ARMEMENT0183::FFixture Fixture;
     if (!TestTrue(TEXT("Canonical runtime fixture available"), Fixture.Ready())) return false;
-    Fixture.AddInitial(9);
+    Fixture.AddInitial(3);
     Fixture.AddInitial(1);
     Fixture.AddInitial(0); // Invalid persisted ARM level must not materialize.
 
@@ -162,7 +162,7 @@ bool FARMEMENT0183InitialTest::RunTest(const FString&)
         DefinitionProperty && !DefinitionProperty->HasAnyPropertyFlags(CPF_Transient));
     if (!TestTrue(TEXT("Receptacle materialized with initial contents"), Fixture.Build())) return false;
     if (!TestEqual(TEXT("Two independently authored items"), Fixture.Receptacle->ContainedItems.Num(), 2)) return false;
-    TestEqual(TEXT("First item has fixed level 9"), Fixture.Receptacle->ContainedItems[0].ItemLevel, 9);
+    TestEqual(TEXT("First item has fixed level 3"), Fixture.Receptacle->ContainedItems[0].ItemLevel, 3);
     TestEqual(TEXT("Second item has explicit N1"), Fixture.Receptacle->ContainedItems[1].ItemLevel, 1);
     TestNotEqual(TEXT("Distinct contents keep distinct RuntimeObjectIds"),
         Fixture.Receptacle->ContainedItems[0].RuntimeObjectId, Fixture.Receptacle->ContainedItems[1].RuntimeObjectId);
@@ -170,7 +170,7 @@ bool FARMEMENT0183InitialTest::RunTest(const FString&)
     FGridRuntimeReceptacleState State;
     Fixture.Receptacle->CaptureRuntimeReceptacleState(State);
     if (!TestEqual(TEXT("Two items are captured in receptacle state"), State.ContainedItems.Num(), 2)) return false;
-    TestEqual(TEXT("Fixed item level captured"), State.ContainedItems[0].ItemLevel, 9);
+    TestEqual(TEXT("Fixed item level captured"), State.ContainedItems[0].ItemLevel, 3);
     TestEqual(TEXT("Explicit N1 preserved when saving"), State.ContainedItems[1].ItemLevel, 1);
     return true;
 }
@@ -189,7 +189,7 @@ bool FARMEMENT0183TransferTest::RunTest(const FString&)
     FGridItemInstance Cursor;
     Cursor.RuntimeObjectId = FGuid::NewGuid();
     Cursor.ItemDefinitionId = ARMEMENT0183::DaggerId;
-    Cursor.ItemLevel = 12;
+    Cursor.ItemLevel = 4;
     FGridResolvedItem Physical;
     if (!TestTrue(TEXT("Canonical transferred dagger resolves"), Fixture.RegistryScope.Registry->ResolveItem(Cursor.ItemDefinitionId, Cursor.ItemLevel, Physical))) return false;
     Cursor.ReadTitleOverride = FText::FromString(TEXT("Actual narrative title"));
@@ -201,7 +201,7 @@ bool FARMEMENT0183TransferTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Cursor item inserted into receptacle"),
         Fixture.Receptacle->TryInsertItemInstanceFromCursor(Cursor, Accepted))) return false;
     TestEqual(TEXT("Transfer preserves identity"), Accepted.RuntimeObjectId, Cursor.RuntimeObjectId);
-    TestEqual(TEXT("Transfer preserves item level in returned record"), Accepted.ItemLevel, 12);
+    TestEqual(TEXT("Transfer preserves item level in returned record"), Accepted.ItemLevel, 4);
     TestNull(TEXT("Contained mass cache removed from schema"), FGridContainedReceptacleItem::StaticStruct()->FindPropertyByName(TEXT("Weight")));
     TestNull(TEXT("Contained name cache removed from schema"), FGridContainedReceptacleItem::StaticStruct()->FindPropertyByName(TEXT("DisplayName")));
     TestNull(TEXT("Physical instance mass removed from schema"), FGridItemInstance::StaticStruct()->FindPropertyByName(TEXT("Weight")));
@@ -215,13 +215,13 @@ bool FARMEMENT0183TransferTest::RunTest(const FString&)
     TestTrue(TEXT("Narrative body retained independently"), Accepted.ReadTextOverride.EqualTo(Cursor.ReadTextOverride));
     TestTrue(TEXT("Total receptacle weight is canonical"), FMath::IsNearlyEqual(Fixture.Receptacle->GetContainedTotalWeight(), Physical.WeightKg));
     TestEqual(TEXT("Receptacle owns one item"), Fixture.Receptacle->GetContainedItemCount(), 1);
-    if (!TestEqual(TEXT("Contained item level is still 12"), Fixture.Receptacle->ContainedItems[0].ItemLevel, 12)) return false;
+    if (!TestEqual(TEXT("Contained item level is still 4"), Fixture.Receptacle->ContainedItems[0].ItemLevel, 4)) return false;
 
     FGridRuntimeReceptacleState Saved;
     Fixture.Receptacle->CaptureRuntimeReceptacleState(Saved);
     if (!TestEqual(TEXT("Captured one item"), Saved.ContainedItems.Num(), 1)) return false;
     TestEqual(TEXT("Saved identity is unchanged"), Saved.ContainedItems[0].ObjectId, Cursor.RuntimeObjectId);
-    TestEqual(TEXT("Saved level is 12"), Saved.ContainedItems[0].ItemLevel, 12);
+    TestEqual(TEXT("Saved level is 4"), Saved.ContainedItems[0].ItemLevel, 4);
     const FProperty* SavedLevelField =
         FGridRuntimeItemState::StaticStruct()->FindPropertyByName(TEXT("ItemLevel"));
     TestTrue(TEXT("Shared runtime item level is SaveGame"), SavedLevelField &&
@@ -230,7 +230,7 @@ bool FARMEMENT0183TransferTest::RunTest(const FString&)
     TestEqual(TEXT("Clearing receptacle removes one item"), Fixture.Receptacle->ForceClearRuntimeContents(false), 1);
     if (!TestTrue(TEXT("Recreate contained item from saved state"),
         Fixture.Receptacle->RestoreRuntimeContainedItem(Saved.ContainedItems[0], nullptr))) return false;
-    TestEqual(TEXT("Restore retains fixed item level"), Fixture.Receptacle->ContainedItems[0].ItemLevel, 12);
+    TestEqual(TEXT("Restore retains fixed item level"), Fixture.Receptacle->ContainedItems[0].ItemLevel, 4);
     TestEqual(TEXT("Restore retains original item identity"),
         Fixture.Receptacle->ContainedItems[0].RuntimeObjectId, Cursor.RuntimeObjectId);
 
@@ -251,7 +251,7 @@ bool FARMEMENT0183TransferTest::RunTest(const FString&)
     TestEqual(TEXT("Retrieved canonical ItemId is correct"), RemovedId, ARMEMENT0183::DaggerId);
     const FGridItemInstance* Bag = Fixture.FindBagItem(Party->PartyInventoryComponent, Cursor.RuntimeObjectId);
     if (!TestNotNull(TEXT("Retrieved object exists in inventory"), Bag)) return false;
-    TestEqual(TEXT("Fixed level preserved on retrieval"), Bag->ItemLevel, 12);
+    TestEqual(TEXT("Fixed level preserved on retrieval"), Bag->ItemLevel, 4);
     TestEqual(TEXT("Restored physical quantity retained"), Bag->Quantity, Cursor.Quantity);
     TestEqual(TEXT("Restored physical GUID retained"), Bag->RuntimeObjectId, Cursor.RuntimeObjectId);
     const FGridResolvedItem BagMetadata = GridInventoryItemPresentation::Resolve(Fixture.RegistryScope.Registry, *Bag);
@@ -272,7 +272,7 @@ bool FARMEMENT0183FullSaveTest::RunTest(const FString&)
 {
     ARMEMENT0183::FFixture Fixture;
     if (!TestTrue(TEXT("Canonical runtime fixture available"), Fixture.Ready())) return false;
-    Fixture.AddInitial(7);
+    Fixture.AddInitial(2);
     if (!TestTrue(TEXT("Receptacle created"), Fixture.Build())) return false;
     if (!TestTrue(TEXT("Save initial world"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
 
@@ -281,19 +281,19 @@ bool FARMEMENT0183FullSaveTest::RunTest(const FString&)
     if (!TestNotNull(TEXT("Receptacle saved under stable object id"), ReceptacleState) ||
         !TestEqual(TEXT("Saved item count"), ReceptacleState->ContainedItems.Num(), 1)) return false;
     const FGuid ItemId = ReceptacleState->ContainedItems[0].ObjectId;
-    TestEqual(TEXT("Original level 7 saved"), ReceptacleState->ContainedItems[0].ItemLevel, 7);
+    TestEqual(TEXT("Original level 2 saved"), ReceptacleState->ContainedItems[0].ItemLevel, 2);
 
     // A loaded save with another fixed value must override authored defaults.
-    ReceptacleState->ContainedItems[0].ItemLevel = 14;
+    ReceptacleState->ContainedItems[0].ItemLevel = 5;
     if (!TestTrue(TEXT("Restore complete world"), Fixture.Runtime->ApplyCurrentLevelRuntimeState())) return false;
     if (!TestEqual(TEXT("One contained item after world restore"), Fixture.Receptacle->GetContainedItemCount(), 1)) return false;
-    TestEqual(TEXT("Saved level 14 supersedes authored 7"), Fixture.Receptacle->ContainedItems[0].ItemLevel, 14);
+    TestEqual(TEXT("Saved level 5 supersedes authored 2"), Fixture.Receptacle->ContainedItems[0].ItemLevel, 5);
     TestEqual(TEXT("Object identity survived save/load"), Fixture.Receptacle->ContainedItems[0].RuntimeObjectId, ItemId);
     if (!TestTrue(TEXT("Recapture restored world"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
     const FGridRuntimeReceptacleState* Restored = Fixture.SavedReceptacle();
     if (!TestNotNull(TEXT("Restored receptacle has a save entry"), Restored) ||
         !TestEqual(TEXT("Restored content has one item"), Restored->ContainedItems.Num(), 1)) return false;
-    TestEqual(TEXT("Saved fixed level survives a second capture"), Restored->ContainedItems[0].ItemLevel, 14);
+    TestEqual(TEXT("Saved fixed level survives a second capture"), Restored->ContainedItems[0].ItemLevel, 5);
     TestEqual(TEXT("Only one instance remains in runtime"), Fixture.Receptacle->ContainedItems.Num(), 1);
     return true;
 }
@@ -306,8 +306,8 @@ bool FGridClean065G48ReceptacleService::RunTest(const FString&)
 {
     ARMEMENT0183::FFixture F;
     if (!TestTrue(TEXT("Fixture ready"), F.Ready())) return false;
-    F.AddInitial(12);
-    if (!TestTrue(TEXT("Real N12 initial item"), F.Build()) ||
+    F.AddInitial(4);
+    if (!TestTrue(TEXT("Real N4 initial item"), F.Build()) ||
         !TestEqual(TEXT("One contained item"), F.Receptacle->GetContainedItemCount(), 1)) return false;
     AGrimrockPartyPawn* Party = F.MakeParty();
     if (!TestNotNull(TEXT("Party"), Party)) return false;
@@ -332,22 +332,22 @@ bool FGridClean065G48ReceptacleService::RunTest(const FString&)
         UGridItemTransferService::TransferReceptacleItemToInventory(F.Receptacle, 0, Inventory, 0).bSuccess);
     if (!TestEqual(TEXT("Failed transfer preserves contained row"), F.Receptacle->GetContainedItemCount(), 1)) return false;
     TestEqual(TEXT("Failed transfer preserves GUID"), F.Receptacle->ContainedItems[0].RuntimeObjectId, Id);
-    TestEqual(TEXT("Failed transfer preserves actual N12"), F.Receptacle->ContainedItems[0].ItemLevel, 12);
+    TestEqual(TEXT("Failed transfer preserves actual N4"), F.Receptacle->ContainedItems[0].ItemLevel, 4);
     TestTrue(TEXT("Failed transfer preserves physical actor"), F.Receptacle->GetContainedItemActor(0) == Visual);
     Slots[0] = FGridInventorySlot();
     const FName PhysicalId = Visual->ItemDefinitionId;
     Visual->ItemDefinitionId = TEXT("Key_Copper");
-    TestFalse(TEXT("Conflicting actor cannot rename the stored N12"),
+    TestFalse(TEXT("Conflicting actor cannot rename the stored N4"),
         UGridItemTransferService::TransferReceptacleItemToInventory(F.Receptacle, 0, Inventory, 0).bSuccess);
     TestEqual(TEXT("Conflicting actor rejection retains source"), F.Receptacle->GetContainedItemCount(), 1);
     TestTrue(TEXT("Conflicting actor rejection does not fill bag"), Slots[0].IsEmpty());
     Visual->ItemDefinitionId = PhysicalId;
-    if (!TestTrue(TEXT("Service transfers real N12 into bag"),
+    if (!TestTrue(TEXT("Service transfers real N4 into bag"),
         UGridItemTransferService::TransferReceptacleItemToInventory(F.Receptacle, 0, Inventory, 0).bSuccess)) return false;
     TestEqual(TEXT("Source is now empty"), F.Receptacle->GetContainedItemCount(), 0);
     const FGridItemInstance* Item = F.FindBagItem(Inventory, Id);
     if (!TestNotNull(TEXT("Same physical item in bag"), Item)) return false;
-    TestEqual(TEXT("N12 retained across service transfer"), Item->ItemLevel, 12);
+    TestEqual(TEXT("N4 retained across service transfer"), Item->ItemLevel, 4);
     TestEqual(TEXT("Exactly one unit"), Item->Quantity, 1);
     TestEqual(TEXT("Readable identity retained"), Item->ReadableContentId, ReadId);
     TestTrue(TEXT("Readable title retained"), Item->ReadTitleOverride.EqualTo(Title));
@@ -364,8 +364,8 @@ bool FGridClean065G52ReceptacleCapture::RunTest(const FString&)
 {
     ARMEMENT0183::FFixture F;
     if (!TestTrue(TEXT("Fixture ready"), F.Ready())) return false;
-    F.AddInitial(12);
-    if (!TestTrue(TEXT("Materialize N12 receptacle"), F.Build())) return false;
+    F.AddInitial(4);
+    if (!TestTrue(TEXT("Materialize N4 receptacle"), F.Build())) return false;
     UGridDungeonAsset* Dungeon = NewObject<UGridDungeonAsset>(F.Runtime);
     FGridDungeonLevelEntry Source;
     Source.LevelId = TEXT("CaptureSource");

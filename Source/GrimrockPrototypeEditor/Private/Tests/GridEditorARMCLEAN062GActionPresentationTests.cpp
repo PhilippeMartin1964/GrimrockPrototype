@@ -72,7 +72,7 @@ bool FGridClean062GProjectionSafetyTest::RunTest(const FString&)
             TEXT("Invalid_Weapon_Id"), 1, TEXT("Attack_Dagger_01"), Out));
     TestFalse(TEXT("Wrong physical weapon level cannot borrow a presentation"),
         Fixture.Registry->ResolveBoundAction(
-            TEXT("Weapon_Dagger_01"), 21, TEXT("Attack_Dagger_01"), Out));
+            TEXT("Weapon_Dagger_01"), 6, TEXT("Attack_Dagger_01"), Out));
     TestTrue(TEXT("Rejected canonical binding cannot be mistaken for success"), !Out.IsValid());
     return !HasAnyErrors();
 }

@@ -50,8 +50,8 @@ bool FGridClean064X32ReceptacleAcceptance::RunTest(const FString&)
             Receptacle->EvaluateItemAcceptance(Item, Decision));
         bOk &= TestTrue(TEXT("CanAcceptItemInstance matches accepted ARM"),
             Receptacle->CanAcceptItemInstance(Item));
-        Item.ItemLevel = 20;
-        bOk &= TestTrue(TEXT("ARM N20 is accepted"),
+        Item.ItemLevel = 5;
+        bOk &= TestTrue(TEXT("ARM N5 is accepted"),
             Receptacle->EvaluateItemAcceptance(Item, Decision));
         Item.ItemLevel = 0;
         bOk &= TestFalse(TEXT("Persisted ARM N0 rejected before insertion"),
@@ -78,7 +78,7 @@ bool FGridClean064X32ReceptacleAcceptance::RunTest(const FString&)
         bOk &= TestFalse(TEXT("Unknown ID rejected even by accept-any"),
             Receptacle->EvaluateItemAcceptance(Item, Decision));
         bOk &= TestEqual(TEXT("Unknown ID uses InvalidItem reason"), Decision.RejectReason, EGridReceptacleRejectReason::InvalidItem);
-        Item.ItemLevel = 7;
+        Item.ItemLevel = 3;
         bOk &= TestFalse(TEXT("Unknown ID cannot borrow a historical level"),
             Receptacle->EvaluateItemAcceptance(Item, Decision));
 

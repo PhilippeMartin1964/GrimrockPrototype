@@ -126,11 +126,11 @@ bool FARMEMENT0163ResolverTest::RunTest(const FString&)
             Item.EquippedMesh.LoadSynchronous() != nullptr);
         TestTrue(TEXT("World offset contains no invalid data"),
             !Item.WorldVisualTransform.ContainsNaN());
-        FGridResolvedItem N20;
-        TestTrue(TEXT("Same art asset from N1 to N20"),
-            Fixture.Resolve(Item.ItemId, 20, N20) &&
-            N20.VisualId == Item.VisualId &&
-            N20.WorldMesh.ToSoftObjectPath() == Item.WorldMesh.ToSoftObjectPath());
+        FGridResolvedItem N5;
+        TestTrue(TEXT("Same art asset from N1 to N5"),
+            Fixture.Resolve(Item.ItemId, 5, N5) &&
+            N5.VisualId == Item.VisualId &&
+            N5.WorldMesh.ToSoftObjectPath() == Item.WorldMesh.ToSoftObjectPath());
     }
     return !HasAnyErrors();
 }

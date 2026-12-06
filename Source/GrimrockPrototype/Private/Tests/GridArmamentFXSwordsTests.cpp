@@ -27,7 +27,7 @@ bool FGridArmamentFXSwordsTest::RunTest(const FString&)
 		Request.OffensiveItemDefinitionId = Items[Index];
 		Request.OffensiveEquipmentSlot = EGridEquipmentSlot::MainHand;
 		Request.PresentationSource.RuntimeObjectId = FGuid::NewGuid();
-		Request.PresentationSource.ItemLevel = Index == 0 ? 1 : 20;
+		Request.PresentationSource.ItemLevel = Index == 0 ? 1 : 5;
 		Request.PresentationSource.ActionId = Actions[Index];
 		FGridPlayerAttackPresentationProfile Presentation;
 		if (!TestTrue(TEXT("The physical sword resolves its canonical presentation"),

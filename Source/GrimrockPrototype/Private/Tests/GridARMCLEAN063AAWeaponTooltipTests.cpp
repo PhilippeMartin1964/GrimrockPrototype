@@ -25,18 +25,18 @@ bool FGridClean063AAWeaponTooltip::RunTest(const FString&)
         return false;
     }
     // Deliberately omit the former per-weapon catalogue: canonical tooltip
-    // projection must work even when old DA_Weapon N1-N20 profiles are absent.
+    // projection must work even when old DA_Weapon N1-N5 profiles are absent.
     FName FixtureId;
     const FName Ids[] = { TEXT("Weapon_StraightSword_01"),
         TEXT("Weapon_ThrowingKnife_01"), TEXT("Weapon_RoundShield_01"),
         TEXT("Weapon_HolyAegis_01") };
-    const int32 Levels[] = { 1, 20 };
+    const int32 Levels[] = { 1, 5 };
     for (const FName Id : Ids)
     {
         for (const int32 Level : Levels)
         {
             FGridResolvedItem Canonical;
-            if (!TestTrue(TEXT("Production ARM N1/N20 exists"),
+            if (!TestTrue(TEXT("Production ARM N1/N5 exists"),
                 Registry->ResolveItem(Id, Level, Canonical))) return false;
             FGridItemInstance Item;
             Item.RuntimeObjectId = FGuid::NewGuid();
@@ -96,7 +96,7 @@ bool FGridClean063AAWeaponTooltip::RunTest(const FString&)
 
             FGridItemInstance Equipped = Item;
             Equipped.RuntimeObjectId = FGuid::NewGuid();
-            Equipped.ItemLevel = Level == 1 ? 20 : 1;
+            Equipped.ItemLevel = Level == 1 ? 5 : 1;
             TArray<FGridWeaponTooltipComparisonFact> Comparisons;
             TestTrue(TEXT("Compare levels without legacy data"),
                 FGridWeaponTooltipProjection::BuildComparison( Item, Equipped, Comparisons, Registry.Get()));

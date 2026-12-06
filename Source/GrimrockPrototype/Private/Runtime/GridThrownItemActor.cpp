@@ -203,11 +203,11 @@ void AGridThrownItemActor::InitializeThrownItem(AGridLevelRuntimeActor* InRuntim
 	ConfigureAsAttachedItem();
 	SetItemLightsEnabled(InItemInstance.bLightsEnabled);
 
-	// ARM flight reads its N1-N20 profile; arrows are an unlevelled family
+	// ARM flight reads its N1-N5 profile; arrows are an unlevelled family
 	// and keep their actual ItemLevel=0 without any synthetic weapon level.
 	const bool bRegisteredArmamentProjectile = Canonical.bHasProjectileVisual || Canonical.bGenericArmamentFlight;
 	const bool bRegisteredAmmoFlight = Canonical.bIsAmmunition;
-	// The same N1-N20 weapon policy owns recoverable landing offset,
+	// The same N1-N5 weapon policy owns recoverable landing offset,
 	// lifetime, arc and initial speed; the launcher supplies the velocity.
 	if (bRegisteredArmamentProjectile)
 	{

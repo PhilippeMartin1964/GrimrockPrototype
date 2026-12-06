@@ -247,7 +247,7 @@ public:
 
 	/**
 	 * Read remaining armor for this *specific persisted item instance*.
-	 * ARM N1-N20 nominal armor comes from the catalogue; non-ARM N0 armor
+	 * ARM N1-N5 nominal armor comes from the catalogue; non-ARM N0 armor
 	 * from its specialized equipment definition. Spent armor is per-instance.
 	 * Fails closed for a wrong physical level or a non-equippable item.
 	 * Neither the instance nor any registry data is mutated.

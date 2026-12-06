@@ -50,18 +50,18 @@ bool FGridClean063ACInventoryDiagnosticWeight::RunTest(const FString&)
 		TEXT("Weapon_MainGauche_01"), TEXT("Weapon_StraightSword_01"),
 		TEXT("Weapon_RoundShield_01"), TEXT("Weapon_HolyAegis_01")
 	};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName ItemId : Arms)
 	{
 		FixtureId = ItemId;
 		FGridResolvedItem First, Last;
 		if (!TestTrue(TEXT("Canonical N1 ARM resolves"), Registry->ResolveItem(ItemId, 1, First)) ||
-			!TestTrue(TEXT("Canonical N20 ARM resolves"), Registry->ResolveItem(ItemId, 20, Last)))
+			!TestTrue(TEXT("Canonical N5 ARM resolves"), Registry->ResolveItem(ItemId, 5, Last)))
 		{
 			return false;
 		}
 		const FString ExpectedDefinition = FString::Printf(
-			TEXT("N1:%.1f,N20:%.1f"), First.WeightKg, Last.WeightKg);
+			TEXT("N1:%.1f,N5:%.1f"), First.WeightKg, Last.WeightKg);
 		TestEqual(TEXT("Definition shows explicit level endpoints without old weight"),
 			FGridInventoryDiagnosticWeightReadModel::FormatDefinitionWeight(Registry.Get(), FixtureId),
 			ExpectedDefinition);

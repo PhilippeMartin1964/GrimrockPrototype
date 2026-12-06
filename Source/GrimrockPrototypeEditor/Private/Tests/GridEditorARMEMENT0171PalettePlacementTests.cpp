@@ -165,7 +165,7 @@ bool FARMEMENT0171PlacementPreviewTest::RunTest(const FString&)
         const FGridLooseItemInstance& Placed = Level->LooseItemInstances[Index];
         TestNull(TEXT("New canonical item does not persist old definition"), FGridLooseItemInstance::StaticStruct()->FindPropertyByName(TEXT("ItemDefinition")));
         TestEqual(TEXT("Real canonical ItemId persisted"), Placed.ItemId, Definition.ItemId);
-        TestTrue(TEXT("ARM physical N1–N20 retained"), Placed.ItemLevel >= 1 && Placed.ItemLevel <= 20);
+        TestTrue(TEXT("ARM physical N1–N5 retained"), Placed.ItemLevel >= 1 && Placed.ItemLevel <= 5);
         TestEqual(TEXT("Palette identity is persisted on placement"), Placed.PaletteEntryId, FName(Pilot.ItemId));
         TestEqual(TEXT("Correct grid X"), Placed.CellX, Index);
         TestEqual(TEXT("Correct grid Y"), Placed.CellY, 1);

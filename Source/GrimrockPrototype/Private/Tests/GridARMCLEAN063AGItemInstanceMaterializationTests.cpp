@@ -36,7 +36,7 @@ bool FGridClean063AGMaterialization::RunTest(const FString&)
     for (const FName Id : Arms)
     {
         FixtureId = Id;
-        for (const int32 Level : {1, 20})
+        for (const int32 Level : {1, 5})
         {
             FGridResolvedItem Canonical;
             if (!TestTrue(TEXT("Production ARM profile resolves"), Registry->ResolveItem(Id, Level, Canonical)))
@@ -110,10 +110,10 @@ bool FGridClean063AGMaterialization::RunTest(const FString&)
     TestEqual(TEXT("Rejected level unchanged"), Bad.ItemLevel, Original.ItemLevel);
     TestTrue(TEXT("Rejected durable fields unchanged"),
         FGridItemInstance::StaticStruct()->CompareScriptStruct(&Bad, &Original, 0));
-    Bad.ItemLevel = 21;
-    TestFalse(TEXT("N21 does not downgrade to legacy"),
+    Bad.ItemLevel = 6;
+    TestFalse(TEXT("N6 does not downgrade to legacy"),
         FGridItemInstanceMaterializationReadModel::TryApply(Registry.Get(), Bad));
-    TestEqual(TEXT("Rejected N21 input unchanged"), Bad.ItemLevel, 21);
+    TestEqual(TEXT("Rejected N6 input unchanged"), Bad.ItemLevel, 6);
 
     FixtureId = TEXT("Item_Arrows_01");
     FGridItemInstance Ammo;

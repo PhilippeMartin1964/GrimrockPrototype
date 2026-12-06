@@ -1,5 +1,6 @@
 #pragma once
 #include "Engine/GameInstance.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -9,10 +10,10 @@ namespace GridEditorArmamentPreview
      * Refuse an unindexed new/duplicate asset rather than displaying another
      * weapon's values based only on a matching name or archetype ID. */
     inline bool Resolve(UGridItemSystemAsset* Root, const UGridArmamentDefinitionAsset* Item,
-        FGridResolvedItem& N1, FGridResolvedItem& N20, FString& Error)
+        FGridResolvedItem& N1, FGridResolvedItem& N5, FString& Error)
     {
         N1 = FGridResolvedItem();
-        N20 = FGridResolvedItem();
+        N5 = FGridResolvedItem();
         Error.Reset();
         if (!IsValid(Root) || !IsValid(Item))
         {
@@ -40,7 +41,7 @@ namespace GridEditorArmamentPreview
         FGridResolvedItem Low, High;
         if (!Registry->RegisterItemSystem(Root, Errors) ||
             !Registry->ResolveItem(Item->ItemId, 1, Low) ||
-            !Registry->ResolveItem(Item->ItemId, 20, High) ||
+            !Registry->ResolveItem(Item->ItemId, GridItemLevel::MaxArmament, High) ||
             !Low.bIsArmament || !High.bIsArmament ||
             Low.ArchetypeId != Item->ArchetypeId || High.ArchetypeId != Item->ArchetypeId)
         {
@@ -48,7 +49,7 @@ namespace GridEditorArmamentPreview
             return false;
         }
         N1 = MoveTemp(Low);
-        N20 = MoveTemp(High);
+        N5 = MoveTemp(High);
         return true;
     }
 }

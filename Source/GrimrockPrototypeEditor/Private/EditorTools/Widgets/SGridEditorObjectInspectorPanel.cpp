@@ -1342,7 +1342,7 @@ TSharedRef<SWidget> SGridEditorObjectInspectorPanel::BuildItemDefinitionSection(
 	if (bRegisteredArm)
 	{
 		Root->AddSlot().AutoHeight()[GridEditorWidgetHelpers::BuildGridPropertyRow(
-			FText::FromString(TEXT("Item Level (physical N1-N20)")),
+			FText::FromString(TEXT("Item Level (physical N1-N5)")),
 			SNew(SSpinBox<int32>)
 				.Value(PhysicalLevel)
 				.MinValue(1).MaxValue(GridItemLevel::MaxArmament)
@@ -1690,7 +1690,7 @@ TSharedRef<SWidget> SGridEditorObjectInspectorPanel::BuildReceptacleBehaviorSect
 						.MinValue(0).MaxValue(GridItemLevel::MaxArmament)
 						.MinSliderValue(0).MaxSliderValue(GridItemLevel::MaxArmament)
 						.Delta(1).MinDesiredWidth(82.f)
-						.ToolTipText(FText::FromString(TEXT("Canonical ARM: N1-N20; unlevelled items: N0.")))
+						.ToolTipText(FText::FromString(TEXT("Canonical ARM: N1-N5; unlevelled items: N0.")))
 						.OnValueCommitted_Lambda([this, ObjectId, InitialIndex](int32 NewValue, ETextCommit::Type)
 						{
 							AGridLevelEditorActor* Editor = GetEditorActor();

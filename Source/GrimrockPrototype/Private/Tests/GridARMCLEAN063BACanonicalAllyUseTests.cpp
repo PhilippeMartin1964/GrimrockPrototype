@@ -211,8 +211,8 @@ namespace ARMCLEAN063BA
                 ? FGridQuickItemUseReadModel::TryProjectSingleStatusApplication(Item, Invalid, Other)
                 : FGridQuickItemUseReadModel::TryProjectSingleStatusRemoval(Item, Invalid, Other);
         Test.TestFalse(TEXT("Party/area is not inferred as Ally"), bInvalidParty);
-        const auto WrongLevel = FGridQuickItemUseReadModel::Resolve(F.Registry, F.Make(21));
-        Test.TestTrue(TEXT("N21 registered identity remains known"), WrongLevel.bRegisteredIdentity);
+        const auto WrongLevel = FGridQuickItemUseReadModel::Resolve(F.Registry, F.Make(6));
+        Test.TestTrue(TEXT("N6 registered identity remains known"), WrongLevel.bRegisteredIdentity);
         Test.TestFalse(TEXT("Invalid level fails closed"), WrongLevel.bResolved);
 
         if (!Test.TestTrue(TEXT("Real canonical item enters inventory"),

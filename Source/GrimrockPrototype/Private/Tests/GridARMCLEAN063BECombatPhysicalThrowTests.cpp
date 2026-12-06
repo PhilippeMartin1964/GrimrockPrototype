@@ -54,11 +54,11 @@ bool FGridBECombatThrowCanonicalActions::RunTest(const FString&)
         TEXT("Weapon_Javelin_01"), TEXT("Weapon_Dart_01") };
     for (FName Id : Ids)
     {
-        for (int32 Level : {1, 20})
+        for (int32 Level : {1, 5})
         {
             const FGridItemInstance Item = ARMCLEAN063BE::MakeItem(Id, Level);
             FGridResolvedItem Resolved;
-            if (!TestTrue(TEXT("Real ARM source N1/N20"),
+            if (!TestTrue(TEXT("Real ARM source N1/N5"),
                 Registry->ResolveItem(Id, Level, Resolved))) return false;
             if (!TestTrue(TEXT("Actual throwable has bound action"),
                 Resolved.bIsArmament && Resolved.Weapon.Projectile.bEnabled &&
@@ -75,7 +75,7 @@ bool FGridBECombatThrowCanonicalActions::RunTest(const FString&)
             const auto NoLegacy = FGridCombatPhysicalThrowSourceReadModel::Resolve(
                 Registry.Get(), Item,
                 Bound.Action.SourceItemQuantityCost, Bound.Action.bRangedAttack);
-            TestTrue(TEXT("N1/N20 canonical combat throw launches without old definition"),
+            TestTrue(TEXT("N1/N5 canonical combat throw launches without old definition"),
                 NoLegacy.bRegisteredIdentity && NoLegacy.bResolved &&
                 NoLegacy.bLaunchPhysicalProjectile && !NoLegacy.bRejectAction);
 
@@ -110,7 +110,7 @@ bool FGridBECombatThrowInvalidKnown::RunTest(const FString&)
     if (!ARMCLEAN063BE::Prepare(*this, Root, GI, Registry)) return false;
     FName FixtureId;
     FixtureId = TEXT("Weapon_ThrowingKnife_01");
-    for (int32 Level : {0, 21})
+    for (int32 Level : {0, 6})
     {
         const auto Bad = FGridCombatPhysicalThrowSourceReadModel::Resolve(
             Registry.Get(),

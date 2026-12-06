@@ -16,7 +16,7 @@ DA_Weapon_StraightSword_01 : UGridArmamentDefinitionAsset
   ArchetypeId = ARM014
 ~~~
 
-**Exactement six champs éditables au maximum.** Ne pas ajouter : WeaponCatalogue, WeaponVisualCatalogue, GameAssetRef, ItemType, Icon, CombatActions, OffensiveProfile, DisplayName d'action répétitif, WorldMesh, EquippedMesh, N1/PA/dés, SFX/VFX, bUseWeaponCatalogue, bUseWeaponVisualCatalogue ou de nouveaux pointeurs par arme. L'éditeur affiche les détails calculés N1/N20 **en lecture seule** et propose une navigation vers les catalogues sans stocker de référence.
+**Exactement six champs éditables au maximum.** Ne pas ajouter : WeaponCatalogue, WeaponVisualCatalogue, GameAssetRef, ItemType, Icon, CombatActions, OffensiveProfile, DisplayName d'action répétitif, WorldMesh, EquippedMesh, N1/PA/dés, SFX/VFX, bUseWeaponCatalogue, bUseWeaponVisualCatalogue ou de nouveaux pointeurs par arme. L'éditeur affiche les détails calculés N1/N5 **en lecture seule** et propose une navigation vers les catalogues sans stocker de référence.
 
 ### Autres types de DataAsset
 
@@ -32,15 +32,15 @@ Les liaisons `ActionBindings` indiquent les actions et présentations accessible
 
 | Je souhaite modifier… | Emplacement éditable | Notes |
 |---|---|---|
-| Nom, description, poids d'une épée | `DA_Weapon_StraightSword_01` | FText localisable ; poids fixe N1–N20 tant qu'aucune décision contraire |
-| Famille, mains, portée, PA, dés, accuracy, scaling | `DA_WeaponCatalogue.Archetypes[ARM014]` | valeur N1 + règles jusqu'à N20 ; aucun N1 copié dans la fiche |
+| Nom, description, poids d'une épée | `DA_Weapon_StraightSword_01` | FText localisable ; poids fixe N1–N5 tant qu'aucune décision contraire |
+| Famille, mains, portée, PA, dés, accuracy, scaling | `DA_WeaponCatalogue.Archetypes[ARM014]` | valeur N1 + règles jusqu'à N5 ; aucun N1 copié dans la fiche |
 | Protection du bouclier | `DA_WeaponCatalogue.Archetypes[ARM075]` | absorption passive et niveau ; ne pas créer de fausse attaque |
 | Parade passive / blocage réactif | Politique de réaction de l’archétype dans `DA_WeaponCatalogue` | exige vraie condition d'événement ; aucune icône n'active une réaction |
 | Vitesse / arc du jet | Politique de projectile de l’archétype dans `DA_WeaponCatalogue` | données physiques uniquement |
 | Arme nécessitant des flèches | `RequiredAmmoKindId` sur archétype ; `AmmoKindId` sur muni | identité logique, pas lien DA_Weapon → DA_Item_Arrows |
 | Icône du sac et mesh de l'épée | `DA_WeaponVisualCatalogue.VisualProfiles[VisualId]` | obtenu via liaison ArchetypeId → VisualId |
 | Icône de la frappe / parade active | `DA_WeaponVisualCatalogue.ActionIcons[EquippedActionKind]` | catégorie **dérivée**, ne pas dupliquer dans CombatActions |
-| Finition N1–N20 / ornement | Finitions de niveau du profil dans `DA_WeaponVisualCatalogue.VisualProfiles` | cosmétique uniquement, non rareté implicite |
+| Finition N1–N5 / ornement | Finitions de niveau du profil dans `DA_WeaponVisualCatalogue.VisualProfiles` | correspondance directe niveau/finition, cosmétique indépendante de la rareté |
 | Rotation/échelle du mesh lancé, VFX idle | `DA_WeaponVisualCatalogue.VisualProfiles` | pas de paramètres physiques |
 | Nouvelle attaque lourde ou action spéciale | `DA_ActionCatalogue` par `ActionId` | action authorée + liaison vers archétype ; règles typées |
 | Son de coup, impact métal/bois/chair, critique | `DA_ActionPresentationCatalogue` par `PresentationId` | sélection après résultat combat ; ne modifie pas dégâts |
@@ -64,7 +64,7 @@ Une arme n'embarque **aucun** `TArray<FGridCombatActionDefinition>` universel. L
 2. Si arme : enregistrer son archétype (ARMxxx) et ses règles dans `DA_WeaponCatalogue`, puis la liaison visuelle dans `DA_WeaponVisualCatalogue`. Pas de nouvelle référence d'asset dans la définition.
 3. Définir les actions réellement disponibles et leurs présentations dans les deux catalogues correspondants ; réutiliser les presets existants.
 4. Vérifier `DA_ItemSystem` : index exact des définitions et quatre références globales. Aucun alias anonyme ni duplication de clés.
-5. Faire passer validations d'intégrité, tests gameplay, N1/N20, inventaire/SaveGame/monde/PIE. Un asset qui manque d'une référence obligatoire **échoue** à la validation, sans fallback.
+5. Faire passer validations d'intégrité, tests gameplay, N1/N5, inventaire/SaveGame/monde/PIE. Un asset qui manque d'une référence obligatoire **échoue** à la validation, sans fallback.
 
 Les anciens outils d’import ARMEMENT et de migration sont archivés. Utiliser les définitions et quatre catalogues actifs. Les contrôles spécialisés et le comparateur historique sont décrits dans la [référence des scripts](../SCRIPTS_REFERENCE.md#controles-specialises).
 

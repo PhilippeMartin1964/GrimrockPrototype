@@ -111,7 +111,7 @@ public:
 	UPROPERTY(BlueprintReadOnly, Transient, Category = "Projectile|Visual")
 	FVector AppliedThrowVisualAngularVelocityDegreesPerSecond = FVector::ZeroVector;
 
-	/** Resolved at launch from the actual N1-N20 instance; never saved as a second policy. */
+	/** Resolved at launch from the actual N1-N5 instance; never saved as a second policy. */
 	bool bUseResolvedProjectileForwardAxis = false;
 	EGridProjectileForwardAxis ResolvedProjectileForwardAxis{};
 

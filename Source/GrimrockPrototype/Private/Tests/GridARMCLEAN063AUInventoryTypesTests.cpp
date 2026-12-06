@@ -112,11 +112,11 @@ bool FGridClean063AUInventoryItemTypes::RunTest(const FString&)
     const FName PotionId(TEXT("ARM063AU_UnregisteredPotion"));
 
     const FGridItemInstance Sword = Fixture.Make(SwordId, 1);
-    const FGridItemInstance Shield = Fixture.Make(ShieldId, 20);
+    const FGridItemInstance Shield = Fixture.Make(ShieldId, 5);
     const FGridItemInstance Arrows = Fixture.Make(AmmoId, 0);
     const FGridItemInstance Potion = Fixture.Make(PotionId, 0);
 
-    for (const int32 Level : {1, 20})
+    for (const int32 Level : {1, 5})
     {
         FGridItemInstance ProbeSword = Fixture.Make(SwordId, Level);
         FGridItemInstance ProbeShield = Fixture.Make(ShieldId, Level);
@@ -156,7 +156,7 @@ bool FGridClean063AUInventoryItemTypes::RunTest(const FString&)
     TestEqual(TEXT("Mismatched old definition cannot classify unknown item"),
         GridInventoryItemType::Resolve(
             Fixture.Registry, Potion), EGridItemType::None);
-    for (const int32 InvalidLevel : {0, 21})
+    for (const int32 InvalidLevel : {0, 6})
     {
         const auto Invalid = GridInventoryItemType::Resolve(
             Fixture.Registry, Fixture.Make(SwordId, InvalidLevel));
@@ -392,7 +392,7 @@ bool FGridClean065E1PointerlessTooltip::RunTest(const FString&)
     Slot->SetOwnerInventoryWidget(UI);
     Slot->InitializeInventorySlot(EGridInventoryUiSlotType::Inventory, 0);
     const FName SwordId(TEXT("Weapon_StraightSword_01"));
-    const FGridItemInstance Candidate = F.Make(SwordId, 20);
+    const FGridItemInstance Candidate = F.Make(SwordId, 5);
     F.Put(0, Candidate);
     FGridItemInstance Equipped = F.Make(SwordId, 1);
     Equipped.OwnerType = EGridItemOwnerType::EquipmentSlot;
@@ -400,12 +400,12 @@ bool FGridClean065E1PointerlessTooltip::RunTest(const FString&)
     F.Inventory->PartyInventoryState.ActiveEquipment[0].MainHand = Equipped;
     Slot->SetItem(Candidate);
     const auto SwordView = Slot->GetTooltipView();
-    TestTrue(TEXT("Pointerless N20 weapon facts"), SwordView.WeaponProfile.bHasProfile &&
-        SwordView.WeaponProfile.ItemLevel == 20 && !SwordView.WeaponProfile.Facts.IsEmpty());
+    TestTrue(TEXT("Pointerless N5 weapon facts"), SwordView.WeaponProfile.bHasProfile &&
+        SwordView.WeaponProfile.ItemLevel == 5 && !SwordView.WeaponProfile.Facts.IsEmpty());
     const auto* Comparison = SwordView.EquipmentComparisons.FindByPredicate(
         [](const auto& C) { return C.EquipmentSlot == EGridEquipmentSlot::MainHand; });
     if (TestNotNull(TEXT("Source-backed main-hand scenario"), Comparison))
-        TestTrue(TEXT("Pointerless N20 versus N1 comparison"), Comparison->bGlobalEquipmentScenario &&
+        TestTrue(TEXT("Pointerless N5 versus N1 comparison"), Comparison->bGlobalEquipmentScenario &&
             !Comparison->WeaponFacts.IsEmpty());
     TestEqual(TEXT("Preview leaves equipped GUID alone"), F.Inventory->PartyInventoryState.ActiveEquipment[0].MainHand.RuntimeObjectId,
         Equipped.RuntimeObjectId);
@@ -448,7 +448,7 @@ bool FGridClean065E4ContextEquip::RunTest(const FString&)
     if (!TestNotNull(TEXT("Inventory UI"), UI)) return false;
     UI->OwningPartyPawn = F.Party;
     UI->InventoryComponent = F.Inventory;
-    const auto Sword = F.Make(TEXT("Weapon_StraightSword_01"), 20);
+    const auto Sword = F.Make(TEXT("Weapon_StraightSword_01"), 5);
     const auto Shield = F.Make(TEXT("Weapon_RoundShield_01"), 1);
     F.Put(0, Sword);
     F.Put(1, Shield);
@@ -472,7 +472,7 @@ bool FGridClean065E4ContextEquip::RunTest(const FString&)
     FGridItemInstance Actual;
     TestTrue(TEXT("Sword now physically equipped"), F.Inventory->GetEquippedItem(0, EGridEquipmentSlot::MainHand, Actual));
     TestEqual(TEXT("Sword GUID preserved"), Actual.RuntimeObjectId, Sword.RuntimeObjectId);
-    TestEqual(TEXT("Sword level preserved"), Actual.ItemLevel, 20);
+    TestEqual(TEXT("Sword level preserved"), Actual.ItemLevel, 5);
     TestTrue(TEXT("Shield now physically equipped despite stale Book"), F.Inventory->GetEquippedItem(0, EGridEquipmentSlot::OffHand, Actual));
     TestEqual(TEXT("Shield GUID preserved"), Actual.RuntimeObjectId, Shield.RuntimeObjectId);
     TestEqual(TEXT("Shield level preserved"), Actual.ItemLevel, 1);

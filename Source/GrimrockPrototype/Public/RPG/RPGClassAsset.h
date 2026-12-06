@@ -165,7 +165,7 @@ struct FRPGStartingEquipmentEntry
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RPG|Class|Starting Equipment")
 	FName ItemId = NAME_None;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RPG|Class|Starting Equipment", meta = (ClampMin = "0", ClampMax = "20"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RPG|Class|Starting Equipment", meta = (ClampMin = "0", ClampMax = "5"))
 	int32 ItemLevel = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RPG|Class|Starting Equipment", meta = (ClampMin = "1"))

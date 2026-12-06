@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Runtime/Items/GridItemSubsystem.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "GridItemWeight.h"
 
 /**
@@ -35,9 +36,9 @@ struct FGridInventoryDiagnosticWeightReadModel
 		}
 		FGridResolvedItem First, Last;
 		if (Registry->ResolveItem(ItemId, 1, First) &&
-			Registry->ResolveItem(ItemId, 20, Last))
+			Registry->ResolveItem(ItemId, GridItemLevel::MaxArmament, Last))
 		{
-			return FString::Printf(TEXT("N1:%.1f,N20:%.1f"), First.WeightKg, Last.WeightKg);
+			return FString::Printf(TEXT("N1:%.1f,N5:%.1f"), First.WeightKg, Last.WeightKg);
 		}
 		return TEXT("INVALID"); // Registered but unusable, no old definition fallback.
 	}

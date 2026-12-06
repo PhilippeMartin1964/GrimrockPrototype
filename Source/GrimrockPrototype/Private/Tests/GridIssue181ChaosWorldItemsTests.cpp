@@ -37,7 +37,7 @@ namespace GridIssue181
 		const FName UpperId = TEXT("Into_The_Dark");
 		const FName LowerId = TEXT("Issue181_Lower");
 
-		explicit FWorld(bool bSwordN20 = false)
+		explicit FWorld(bool bSwordN5 = false)
 		{
 			const UWorld::InitializationValues Values = UWorld::InitializationValues()
 															.AllowAudioPlayback(false)
@@ -71,10 +71,10 @@ namespace GridIssue181
 				{
 					return Item.CellX != 28 || Item.CellY != 24;
 				});
-			if (bSwordN20)
+			if (bSwordN5)
 				for (FGridLooseItemInstance& Item : Level->LooseItemInstances)
 					if (Item.ItemId == TEXT("Weapon_LongSword_01"))
-						Item.ItemLevel = 20;
+						Item.ItemLevel = 5;
 			Level->MonsterSpawns.Reset();
 			Level->ItemSpawns.Reset();
 			Level->Links.Reset();
@@ -196,7 +196,7 @@ bool FGridIssue181PlacedMeshSelection::RunTest(const FString&)
 		return false;
 	const FGuid Guid = Axe->RuntimeObjectId;
 	AGridItemActor* Sword = F.Find(TEXT("Weapon_LongSword_01"));
-	if (!TestNotNull(TEXT("Actual placed N20 sword"), Sword))
+	if (!TestNotNull(TEXT("Actual placed N5 sword"), Sword))
 		return false;
 	const FGuid SwordGuid = Sword->RuntimeObjectId;
 	F.LayDown(Axe, FVector(5652.f, 4900.f, 10.f));
@@ -208,16 +208,16 @@ bool FGridIssue181PlacedMeshSelection::RunTest(const FString&)
 	F.Tick(120);
 	const FGridLevelRuntimeState* Lower = F.Runtime->DungeonRuntimeState.LevelStates.Find(F.LowerId);
 	TestTrue(TEXT("Placed axe geometry is selected and queued once"), Lower && Lower->PendingInboundItems.Contains(Guid));
-	TestTrue(TEXT("N20 sword selected independently"), Lower && Lower->PendingInboundItems.Contains(SwordGuid));
+	TestTrue(TEXT("N5 sword selected independently"), Lower && Lower->PendingInboundItems.Contains(SwordGuid));
 	if (Lower && Lower->PendingInboundItems.Contains(SwordGuid))
-		TestEqual(TEXT("Fixed N20 survives the inter-level queue"), Lower->PendingInboundItems[SwordGuid].ItemState.ItemLevel, 20);
+		TestEqual(TEXT("Fixed N5 survives the inter-level queue"), Lower->PendingInboundItems[SwordGuid].ItemState.ItemLevel, 5);
 	TestTrue(TEXT("Inter-level travel consumes the queue"), F.Runtime->TravelToDungeonLevel(F.LowerId, 27, 23, EGridEdge::North, F.Party));
 	TestNotNull(TEXT("Axe arrives downstairs"), F.Find(TEXT("Weapon_GreatAxe_01")));
 	AGridItemActor* ArrivedSword = F.Find(TEXT("Weapon_LongSword_01"));
 	if (TestNotNull(TEXT("Sword arrives downstairs"), ArrivedSword))
 	{
 		TestEqual(TEXT("Same sword GUID downstairs"), ArrivedSword->RuntimeObjectId, SwordGuid);
-		TestEqual(TEXT("Same N20 downstairs"), ArrivedSword->WorldItemLevel, 20);
+		TestEqual(TEXT("Same N5 downstairs"), ArrivedSword->WorldItemLevel, 5);
 	}
 	return !HasAnyErrors();
 }
@@ -333,7 +333,7 @@ bool FGridIssue181ExplicitLocalDisarm::RunTest(const FString&)
 		return false;
 	TestTrue(TEXT("No unconsumed same-level inbound queue"), State->PendingInboundItems.IsEmpty());
 	TestEqual(TEXT("Local axe retains N1"), State->Items[AxeGuid].ItemLevel, 1);
-	TestEqual(TEXT("Local sword retains N20"), State->Items[SwordGuid].ItemLevel, 20);
+	TestEqual(TEXT("Local sword retains N5"), State->Items[SwordGuid].ItemLevel, 5);
 	UGrimrockPartySaveGame* Save = NewObject<UGrimrockPartySaveGame>();
 	Save->DungeonRuntimeState = F.Runtime->DungeonRuntimeState;
 	TArray<uint8> Bytes;
@@ -490,21 +490,21 @@ bool FGridIssue181FlyingProjectilePassage::RunTest(const FString&)
 	FGridItemInstance Item;
 	Item.RuntimeObjectId = FGuid::NewGuid();
 	Item.ItemDefinitionId = TEXT("Weapon_Dagger_01");
-	Item.ItemLevel = 20;
+	Item.ItemLevel = 5;
 	Item.Quantity = 1;
 	// X.39: already-placed ARM actors and thrown ARM instances require only
-	// ItemId + physical N20. Do not read or attach any DA_Weapon_*.
+	// ItemId + physical N5. Do not read or attach any DA_Weapon_*.
 	AGridItemActor* PlacedDagger = F.Find(Item.ItemDefinitionId);
 	if (!TestNotNull(TEXT("Real authored dagger exists"), PlacedDagger))
 		return false;
 	const UGridItemSubsystem* Registry = F.GI ? F.GI->GetSubsystem<UGridItemSubsystem>() : nullptr;
 	FGridResolvedItem Canonical;
 	if (!TestNotNull(TEXT("Configured ItemSystem in physics world"), Registry) ||
-		!TestTrue(TEXT("Native Dagger N20 resolves without old asset"),
+		!TestTrue(TEXT("Native Dagger N5 resolves without old asset"),
 			Registry->ResolveItem(Item.ItemDefinitionId, Item.ItemLevel, Canonical)) ||
 		!TestTrue(TEXT("Physical dagger identity and throw policy are canonical"),
 			Canonical.IsValid() && Canonical.bIsArmament &&
-			Canonical.ItemId == Item.ItemDefinitionId && Canonical.ItemLevel == 20 &&
+			Canonical.ItemId == Item.ItemDefinitionId && Canonical.ItemLevel == 5 &&
 			(Canonical.Weapon.Projectile.bEnabled ||
 			 Canonical.Weapon.Projectile.bGenericThrowAuthored)))
 		return false;
@@ -520,7 +520,7 @@ bool FGridIssue181FlyingProjectilePassage::RunTest(const FString&)
 		if (!It->IsActorBeingDestroyed() && It->GetRuntimeObjectId() == Item.RuntimeObjectId)
 		{
 			++Count;
-			TestEqual(TEXT("Thrown N20 preserved"), It->WorldItemLevel, 20);
+			TestEqual(TEXT("Thrown N5 preserved"), It->WorldItemLevel, 5);
 			TestTrue(TEXT("Thrown item arrives in authored local cell"), It->GetWorldPickupLocation().Y >= 4600.f && It->GetWorldPickupLocation().Y < 4800.f);
 		}
 	TestEqual(TEXT("Exactly one pickup replaces the projectile"), Count, 1);

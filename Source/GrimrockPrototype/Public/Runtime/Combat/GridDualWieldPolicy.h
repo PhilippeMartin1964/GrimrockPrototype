@@ -6,7 +6,7 @@
 
 class UGridItemSubsystem;
 
-/** Physical dual source: every roll uses its own immutable N1-N20 item level. */
+/** Physical dual source: every roll uses its own immutable N1-N5 item level. */
 struct FGridDualWieldSource
 {
 	FGridItemInstance Item;

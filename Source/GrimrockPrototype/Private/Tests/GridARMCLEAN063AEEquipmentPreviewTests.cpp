@@ -28,13 +28,13 @@ bool FGridClean063AEEquipmentPreviewReadModel::RunTest(const FString&)
 		TEXT("Weapon_RoundShield_01"), TEXT("Weapon_HolyAegis_01"),
 		TEXT("Weapon_StraightSword_01"), TEXT("Weapon_MainGauche_01")
 	};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName Id : Items)
 	{
 		for (const int32 Level : Levels)
 		{
 			FGridResolvedItem Canonical;
-			if (!TestTrue(TEXT("Live N1/N20 armament resolves"),
+			if (!TestTrue(TEXT("Live N1/N5 armament resolves"),
 				Registry->ResolveItem(Id, Level, Canonical))) return false;
 			FGridItemInstance Item;
 			Item.RuntimeObjectId = FGuid::NewGuid();

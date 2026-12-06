@@ -125,7 +125,7 @@ bool FGridWeaponTooltip04ShieldNoDuplicateTest::RunTest(const FString&)
     RealArmor.ValueText = FText::FromString(TEXT("15"));
     Candidate.WeaponProfile.Facts.Add(RealArmor);
 
-    TestTrue(TEXT("Suppress old generic Armor when N12 shield armor is shown"),
+    TestTrue(TEXT("Suppress old generic Armor when the shield armor fact is shown"),
         UGridItemTooltipWidget::ShouldOmitLegacyArmor(Candidate, Armor));
     TestFalse(TEXT("Never suppress other legacy bonuses"),
         UGridItemTooltipWidget::ShouldOmitLegacyArmor(Candidate, Strength));

@@ -35,12 +35,12 @@ bool FGridNativeItemTooltipLocalization04::RunTest(const FString&)
         const FText Text = FUILocalizationText::Get(Key);
         TestFalse(*FString::Printf(TEXT("Materialized ST_UI key %s"), Key), Text.IsEmpty());
     }
-    const FText N9 = UGridItemTooltipWidget::FormatItemLevel(9);
-    TestTrue(TEXT("ItemLevel format contains N9"), N9.ToString().Contains(TEXT("9")));
+    const FText N3 = UGridItemTooltipWidget::FormatItemLevel(3);
+    TestTrue(TEXT("ItemLevel format contains N3"), N3.ToString().Contains(TEXT("3")));
     TestTrue(TEXT("Legacy ItemLevel 0 hidden"),
         UGridItemTooltipWidget::FormatItemLevel(0).IsEmpty());
-    TestTrue(TEXT("Invalid ItemLevel 21 hidden"),
-        UGridItemTooltipWidget::FormatItemLevel(21).IsEmpty());
+    TestTrue(TEXT("Invalid ItemLevel 6 hidden"),
+        UGridItemTooltipWidget::FormatItemLevel(6).IsEmpty());
 
     // The presentation contract is native and allows a missing/incomplete WBP
     // without inventing widgets, assigning fonts/colors or persisting data.
@@ -69,19 +69,19 @@ bool FGridNativeItemTooltipLocalization04::RunTest(const FString&)
 
     FGridCanonicalRegistryFixture Fixture;
     FGridResolvedItem Dagger;
-    if (!TestTrue(TEXT("ARM002 N9 production ItemSystem profile"),
-        Fixture.Resolve(TEXT("Weapon_AssassinDagger_01"), 9, Dagger)) ||
+    if (!TestTrue(TEXT("ARM002 N3 production ItemSystem profile"),
+        Fixture.Resolve(TEXT("Weapon_AssassinDagger_01"), 3, Dagger)) ||
         !TestTrue(TEXT("Assassin Dagger is a canonical ARM"), Dagger.bIsArmament))
         return false;
     FGridItemInstance RealItem;
     RealItem.RuntimeObjectId = FGuid::NewGuid();
     RealItem.ItemDefinitionId = Dagger.ItemId;
-    RealItem.ItemLevel = 9;
+    RealItem.ItemLevel = 3;
     RealItem.Quantity = 1;
     RealItem.OwnerType = EGridItemOwnerType::CharacterInventory;
     RealItem.OwnerCharacterIndex = 0;
     FGridWeaponTooltipPresentation Profile;
-    if (!TestTrue(TEXT("Existing N9 projection survives UI key migration"),
+    if (!TestTrue(TEXT("Existing N3 projection survives UI key migration"),
         FGridWeaponTooltipProjection::Build( RealItem, Profile, Fixture.Registry.Get())))
         return false;
     TestTrue(TEXT("Localized dice label resolved from ST_UI"),

@@ -38,8 +38,8 @@ bool FGridClean062LProductionItems::RunTest(const FString&)
             FMath::IsFinite(Resolved.WeightKg) && Resolved.WeightKg >= 0.f);
         TestEqual(TEXT("Weapon is one physical item"), Resolved.MaxStack, 1);
         FGridResolvedItem Highest;
-        TestTrue(TEXT("Identity survives the full range to N20"),
-            Fixture.Resolve(ItemId, 20, Highest) && Highest.ArchetypeId == ArmId);
+        TestTrue(TEXT("Identity survives the full range to N5"),
+            Fixture.Resolve(ItemId, 5, Highest) && Highest.ArchetypeId == ArmId);
     }
     TestEqual(TEXT("22 canonical ARM identities"), Checked, 22);
     TestEqual(TEXT("22 unique item IDs"), IDs.Num(), 22);
@@ -63,8 +63,8 @@ bool FGridClean062LIdentitySafety::RunTest(const FString&)
         Fixture.Registry->ResolveItem(TEXT("DA_Weapon_Dagger_01"), 1, Rejected));
     TestFalse(TEXT("N0 cannot masquerade as ARM"),
         Fixture.Registry->ResolveItem(TEXT("Weapon_Dagger_01"), 0, Rejected));
-    TestFalse(TEXT("N21 cannot masquerade as ARM"),
-        Fixture.Registry->ResolveItem(TEXT("Weapon_Dagger_01"), 21, Rejected));
+    TestFalse(TEXT("N6 cannot masquerade as ARM"),
+        Fixture.Registry->ResolveItem(TEXT("Weapon_Dagger_01"), 6, Rejected));
     TestFalse(TEXT("NonARM N0 cannot gain a weapon progression"),
         Fixture.Registry->ResolveItem(TEXT("Item_Arrows_01"), 1, Rejected));
     return !HasAnyErrors();

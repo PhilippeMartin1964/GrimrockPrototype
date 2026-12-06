@@ -346,8 +346,8 @@ struct GRIMROCKPROTOTYPE_API FGridMonsterLootEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Loot", meta = (ClampMin = "1"))
 	int32 MaxQuantity = 1;
 
-	/** Explicit physical level: N0 for non-armaments, N1..N20 for armaments. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Loot", meta = (ClampMin = "0", ClampMax = "20", UIMin = "0", UIMax = "20"))
+	/** Explicit physical level: N0 for non-armaments, N1..N5 for armaments. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Monster|Loot", meta = (ClampMin = "0", ClampMax = "5", UIMin = "0", UIMax = "5"))
 	int32 ItemLevel = 0;
 
 	FName GetResolvedItemDefinitionId() const;

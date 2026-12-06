@@ -4,7 +4,7 @@
 
 /**
  * Read-only frontend projection of a starting equipment entry. Registered
- * entries require an explicit canonical ID and physical N1–N20 / N0.
+ * entries require an explicit canonical ID and physical N1–N5 / N0.
  * No ItemInstance, UPackage or mutable starting kit is touched.
  */
 struct FGridStartingKitDisplayReadView

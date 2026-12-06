@@ -53,7 +53,7 @@ namespace Clean061
 			// Every synthetic row has its hand and kind explicitly authored in
 			// this fixture; real unmaterialized source rows remain unproven.
 			Weapon.bHandAndKindProven = true;
-			const bool bPassive = Index >= 70; // 13 x 20 = 260
+			const bool bPassive = Index >= 70; // 13 x 5 = 65
 			Weapon.Kind = bPassive ? EGridArmamentKind::Shield :
 				EGridArmamentKind::Weapon;
 			Weapon.ActionPointCost = bPassive ? 0 : 2;
@@ -139,7 +139,7 @@ bool FGridClean061CanonicalSchemaTest::RunTest(const FString&)
 	TestEqual(TEXT("Armament adds only ArchetypeId"), ArmFields, 1);
 	const Clean061::FFixture F = Clean061::Make();
 	TArray<FString> Errors;
-	TestTrue(TEXT("82/20 and 260 passives valid"), F.System->Validate(Errors));
+	TestTrue(TEXT("82/5 and 65 passives valid"), F.System->Validate(Errors));
 	TestEqual(TEXT("No referential errors"), Errors.Num(), 0);
 	TestEqual(TEXT("No catalogue pointers on weapon"), ArmFields, 1);
 	return true;
@@ -171,7 +171,7 @@ bool FGridClean061CanonicalResolutionTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClean061SwordResolutionTest,
-	"Grimrock.RPG.ARM.CLEAN06_1.SingleResolver.SwordN20",
+	"Grimrock.RPG.ARM.CLEAN06_1.SingleResolver.SwordN5",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FGridClean061SwordResolutionTest::RunTest(const FString&)
@@ -185,12 +185,12 @@ bool FGridClean061SwordResolutionTest::RunTest(const FString&)
 	TArray<FString> Errors;
 	if (!TestTrue(TEXT("Register fixture"), Subsystem->RegisterItemSystem(F.System, Errors))) return false;
 	FGridResolvedItem Result;
-	if (!TestTrue(TEXT("Sword level 20 resolved"),
-		Subsystem->ResolveItem(TEXT("TestSword"), 20, Result))) return false;
+	if (!TestTrue(TEXT("Sword level 5 resolved"),
+		Subsystem->ResolveItem(TEXT("TestSword"), 5, Result))) return false;
 	TestEqual(TEXT("Item owns weight, not N1"), Result.WeightKg, 2.75f);
 	TestEqual(TEXT("Archetype one ID"), Result.ArchetypeId, FName(TEXT("ARM014")));
 	TestTrue(TEXT("Sword has dice"), Result.Weapon.DamageDice.bEnabled);
-	TestEqual(TEXT("N20 growth is resolved"), Result.Weapon.DamageDice.FlatBonus, 20);
+	TestEqual(TEXT("N5 growth is resolved"), Result.Weapon.DamageDice.FlatBonus, 5);
 	TestEqual(TEXT("Attack cost stays in archetype"), Result.Weapon.ActionPointCost, 2);
 	TestEqual(TEXT("Equipped mesh resolves from WorldMesh without duplicating an asset field"),
 		Result.EquippedMesh.ToSoftObjectPath().ToString(), WorldPath);
@@ -209,8 +209,8 @@ bool FGridClean061PassiveResolutionTest::RunTest(const FString&)
 	TArray<FString> Errors;
 	if (!TestTrue(TEXT("Register fixture"), Subsystem->RegisterItemSystem(F.System, Errors))) return false;
 	FGridResolvedItem Result;
-	if (!TestTrue(TEXT("Shield level 20 resolves"),
-		Subsystem->ResolveItem(TEXT("TestShield"), 20, Result))) return false;
+	if (!TestTrue(TEXT("Shield level 5 resolves"),
+		Subsystem->ResolveItem(TEXT("TestShield"), 5, Result))) return false;
 	TestFalse(TEXT("Shield has no fake attack dice"), Result.Weapon.DamageDice.bEnabled);
 	TestEqual(TEXT("No shield damage dice"), Result.Weapon.DamageDice.DiceCount, 0);
 	TestEqual(TEXT("Shield passive armor"), Result.Weapon.PhysicalArmor, 3);
@@ -383,7 +383,7 @@ bool FGridClean061RejectionTest::RunTest(const FString&)
 		EGridItemResolveError::InvalidItemLevel);
 	for (const FName Id : {FName(TEXT("TestArrow")), FName(TEXT("TestPotion"))})
 	{
-		for (const int32 Level : {1, 20})
+		for (const int32 Level : {1, 5})
 		{
 			TestFalse(TEXT("Unlevelled family has no synthetic physical level"),
 				Subsystem->ResolveItem(Id, Level, Result));
@@ -448,7 +448,7 @@ bool FGridClean062IBoundActionResolutionTest::RunTest(const FString&)
 		NewObject<UGridItemSubsystem>(F.GameInstance.Get()));
 	FGridResolvedBoundAction Out;
 	TestFalse(TEXT("Unconfigured subsystem refuses actions"),
-		Subsystem->ResolveBoundAction(TEXT("TestSword"), 20, TEXT("BasicStrike"), Out));
+		Subsystem->ResolveBoundAction(TEXT("TestSword"), 5, TEXT("BasicStrike"), Out));
 	TestEqual(TEXT("Unconfigured error is explicit"), Out.Error,
 		EGridBoundActionError::RegistryNotConfigured);
 
@@ -458,13 +458,13 @@ bool FGridClean062IBoundActionResolutionTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	if (!TestTrue(TEXT("Sword N20 bound action resolved"),
-		Subsystem->ResolveBoundAction(TEXT("TestSword"), 20, TEXT("BasicStrike"), Out)))
+	if (!TestTrue(TEXT("Sword N5 bound action resolved"),
+		Subsystem->ResolveBoundAction(TEXT("TestSword"), 5, TEXT("BasicStrike"), Out)))
 	{
 		return false;
 	}
 	TestEqual(TEXT("ItemId stays with source"), Out.ItemId, FName(TEXT("TestSword")));
-	TestEqual(TEXT("Level stays with source"), Out.ItemLevel, 20);
+	TestEqual(TEXT("Level stays with source"), Out.ItemLevel, 5);
 	TestEqual(TEXT("ActionId is exact"), Out.Action.ActionId, FName(TEXT("BasicStrike")));
 	TestEqual(TEXT("Presentation ID is authored"), Out.Presentation.PresentationId,
 		FName(TEXT("BasicMotion")));
@@ -473,7 +473,7 @@ bool FGridClean062IBoundActionResolutionTest::RunTest(const FString&)
 	TestTrue(TEXT("Bound action is valid"), Out.IsValid());
 
 	TestFalse(TEXT("Shield does not inherit Sword attack"),
-		Subsystem->ResolveBoundAction(TEXT("TestShield"), 20, TEXT("BasicStrike"), Out));
+		Subsystem->ResolveBoundAction(TEXT("TestShield"), 5, TEXT("BasicStrike"), Out));
 	TestEqual(TEXT("Shield has no action binding"), Out.Error,
 		EGridBoundActionError::ActionNotBound);
 	TestTrue(TEXT("Failure clears previous output action identity"), Out.ActionId.IsNone());
@@ -490,7 +490,7 @@ bool FGridClean062IBoundActionResolutionTest::RunTest(const FString&)
 		EGridBoundActionError::ActionNotBound);
 
 	TestFalse(TEXT("Invalid ItemLevel is rejected"),
-		Subsystem->ResolveBoundAction(TEXT("TestSword"), 21, TEXT("BasicStrike"), Out));
+		Subsystem->ResolveBoundAction(TEXT("TestSword"), 6, TEXT("BasicStrike"), Out));
 	TestEqual(TEXT("Bad level fails at item resolver"), Out.Error,
 		EGridBoundActionError::ItemResolutionFailed);
 	TestEqual(TEXT("Specific item error survives"), Out.ItemError,
@@ -665,7 +665,7 @@ bool FGridClean062ABBoundHandAttackTest::RunTest(const FString&)
 	FGridResolvedBoundAction Out;
 	TestFalse(TEXT("Unconfigured item system cannot authorize hand attacks"),
 		Resolver->ResolveBoundAttackForHand(
-			TEXT("TestSword"), 20, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand, Out));
+			TEXT("TestSword"), 5, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand, Out));
 	TestEqual(TEXT("Explicit unconfigured guard"), Out.Error,
 		EGridBoundActionError::RegistryNotConfigured);
 
@@ -677,17 +677,17 @@ bool FGridClean062ABBoundHandAttackTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("Sword ARM014 attacks from authored MainHand source"),
 		Resolver->ResolveBoundAttackForHand(
-			TEXT("TestSword"), 20, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand, Out));
+			TEXT("TestSword"), 5, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand, Out));
 	TestEqual(TEXT("Actual attack name"), Out.ActionId, FName(TEXT("BasicStrike")));
 	TestEqual(TEXT("Real authored presentation link"), Out.PresentationId,
 		FName(TEXT("BasicMotion")));
-	TestEqual(TEXT("Attack resolves at item N20"), Out.ItemLevel, 20);
+	TestEqual(TEXT("Attack resolves at item N5"), Out.ItemLevel, 5);
 	TestEqual(TEXT("Only Attack kind accepted"), Out.Action.Kind,
 		EGridActionKind::Attack);
 
 	TestFalse(TEXT("MainHand sword cannot attack from OffHand"),
 		Resolver->ResolveBoundAttackForHand(
-			TEXT("TestSword"), 20, TEXT("BasicStrike"), EGridEquipmentSlot::OffHand, Out));
+			TEXT("TestSword"), 5, TEXT("BasicStrike"), EGridEquipmentSlot::OffHand, Out));
 	TestEqual(TEXT("OffHand missing source is not a fallback"),
 		Out.Error, EGridBoundActionError::AttackSourceNotAuthorized);
 	TestTrue(TEXT("Failed action clears previous identity"), Out.ActionId.IsNone());
@@ -701,19 +701,19 @@ bool FGridClean062ABBoundHandAttackTest::RunTest(const FString&)
 	Sword->HandPolicy = EGridHandPolicy::EitherHand;
 	FGridResolvedItem SwordView;
 	TestTrue(TEXT("Wide equip policy resolves without implicit attacks"),
-		Resolver->ResolveItem(TEXT("TestSword"), 20, SwordView));
+		Resolver->ResolveItem(TEXT("TestSword"), 5, SwordView));
 	TestTrue(TEXT("Widened equip actually permits OffHand"),
 		SwordView.Weapon.CanEquipInHand(EGridEquipmentSlot::OffHand));
 	TestFalse(TEXT("An equippable OffHand cannot gain an unlisted attack source"),
 		Resolver->ResolveBoundAttackForHand(
-			TEXT("TestSword"), 20, TEXT("BasicStrike"), EGridEquipmentSlot::OffHand, Out));
+			TEXT("TestSword"), 5, TEXT("BasicStrike"), EGridEquipmentSlot::OffHand, Out));
 	TestEqual(TEXT("Widened equip still has no OffHand attack"),
 		Out.Error, EGridBoundActionError::AttackSourceNotAuthorized);
 	Sword->HandPolicy = EGridHandPolicy::MainHand;
 
 	TestFalse(TEXT("Passive shield does not acquire an offensive attack"),
 		Resolver->ResolveBoundAttackForHand(
-			TEXT("TestShield"), 20, TEXT("BasicStrike"), EGridEquipmentSlot::OffHand, Out));
+			TEXT("TestShield"), 5, TEXT("BasicStrike"), EGridEquipmentSlot::OffHand, Out));
 	TestEqual(TEXT("Passive equipment has no attack source"),
 		Out.Error, EGridBoundActionError::AttackSourceNotAuthorized);
 	TestFalse(TEXT("Consumable cannot borrow equipment-hand attack source"),
@@ -730,7 +730,7 @@ bool FGridClean062ABBoundHandAttackTest::RunTest(const FString&)
 
 	TestFalse(TEXT("Out-of-range level cannot authorize an attack"),
 		Resolver->ResolveBoundAttackForHand(
-			TEXT("TestSword"), 21, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand, Out));
+			TEXT("TestSword"), 6, TEXT("BasicStrike"), EGridEquipmentSlot::MainHand, Out));
 	TestEqual(TEXT("Item-level check is preserved"), Out.Error,
 		EGridBoundActionError::ItemResolutionFailed);
 	TestEqual(TEXT("Actual item-level error is available"), Out.ItemError,
@@ -814,7 +814,7 @@ bool FGridClean062ACProjectileReadModelTest::RunTest(const FString&)
 	}
 	FGridResolvedItem Out;
 	if (!TestTrue(TEXT("One item lookup resolves numeric AND visual projectile data"),
-		Resolver->ResolveItem(TEXT("TestSword"), 20, Out)))
+		Resolver->ResolveItem(TEXT("TestSword"), 5, Out)))
 	{
 		return false;
 	}
@@ -843,7 +843,7 @@ bool FGridClean062ACProjectileReadModelTest::RunTest(const FString&)
 	TestFalse(TEXT("A real projectile with absent visual fails root validation"),
 		F.System->Validate(Errors));
 	TestFalse(TEXT("Resolver cannot return incomplete projectile visual"),
-		Resolver->ResolveItem(TEXT("TestSword"), 20, Out));
+		Resolver->ResolveItem(TEXT("TestSword"), 5, Out));
 	TestEqual(TEXT("Exact projectile consistency rejection"), Out.Error,
 		EGridItemResolveError::IncompleteProjectileVisual);
 	TestTrue(TEXT("Failed resolution clears former item identity"), Out.ItemId.IsNone());
@@ -854,7 +854,7 @@ bool FGridClean062ACProjectileReadModelTest::RunTest(const FString&)
 	TestFalse(TEXT("Enabled projectile without mesh fails root validation"),
 		F.System->Validate(Errors));
 	TestFalse(TEXT("Resolver cannot show missing projectile mesh"),
-		Resolver->ResolveItem(TEXT("TestSword"), 20, Out));
+		Resolver->ResolveItem(TEXT("TestSword"), 5, Out));
 	TestEqual(TEXT("Mesh mismatch is explicit"), Out.Error,
 		EGridItemResolveError::IncompleteProjectileVisual);
 	MutableVisual->ProjectileMesh =
@@ -865,7 +865,7 @@ bool FGridClean062ACProjectileReadModelTest::RunTest(const FString&)
 	TestFalse(TEXT("Visual projectile without physical policy is not ready"),
 		F.System->Validate(Errors));
 	TestFalse(TEXT("Resolver refuses visual-only fake projectile"),
-		Resolver->ResolveItem(TEXT("TestSword"), 20, Out));
+		Resolver->ResolveItem(TEXT("TestSword"), 5, Out));
 	TestEqual(TEXT("Physical/visual mismatch is explicit"), Out.Error,
 		EGridItemResolveError::IncompleteProjectileVisual);
 	Sword->Projectile.bEnabled = true;
@@ -873,7 +873,7 @@ bool FGridClean062ACProjectileReadModelTest::RunTest(const FString&)
 	Errors.Reset();
 	TestTrue(TEXT("Restored physics/visual registry is valid"), F.System->Validate(Errors));
 	TestTrue(TEXT("Restored projectile resolves"),
-		Resolver->ResolveItem(TEXT("TestSword"), 20, Out));
+		Resolver->ResolveItem(TEXT("TestSword"), 5, Out));
 	TestTrue(TEXT("Passive shield still resolves without projectile"),
 		Resolver->ResolveItem(TEXT("TestShield"), 1, Out));
 	TestFalse(TEXT("Shield has no fake projectile"), Out.ProjectileAppearance.bEnabled);
@@ -895,7 +895,7 @@ bool FGridClean062AFInstanceArmorReserve::RunTest(const FString&)
 	FGridItemInstance Shield;
 	Shield.RuntimeObjectId = FGuid(6, 2, 1, 99);
 	Shield.ItemDefinitionId = TEXT("TestShield");
-	Shield.ItemLevel = 20;
+	Shield.ItemLevel = 5;
 	Shield.Quantity = 1;
 	Shield.OwnerType = EGridItemOwnerType::EquipmentSlot;
 	Shield.EquipmentSlot = EGridEquipmentSlot::OffHand;
@@ -913,7 +913,7 @@ bool FGridClean062AFInstanceArmorReserve::RunTest(const FString&)
 	{
 		return false;
 	}
-	if (!TestTrue(TEXT("Resolve true N20 shield with its own armor depletion"),
+	if (!TestTrue(TEXT("Resolve true N5 shield with its own armor depletion"),
 		Resolver->ResolveArmorReserveForInstance(Shield, View)))
 	{
 		return false;
@@ -944,7 +944,7 @@ bool FGridClean062AFInstanceArmorReserve::RunTest(const FString&)
 	TestFalse(TEXT("Legacy level zero cannot become N1"),
 		Resolver->ResolveArmorReserveForInstance(Shield, View));
 	TestEqual(TEXT("Failure clears previous physical debt"), View.SpentPhysicalArmor, 0);
-	Shield.ItemLevel = 20;
+	Shield.ItemLevel = 5;
 
 	Shield.AbsorbedEquipmentMagicalArmor = -1;
 	TestFalse(TEXT("Invalid negative magical debt rejected"),
@@ -989,7 +989,7 @@ bool FGridClean062AGEquippedInstanceAttack::RunTest(const FString&)
 	FGridItemInstance Instance;
 	Instance.RuntimeObjectId = FGuid(2026, 11, 13, 1);
 	Instance.ItemDefinitionId = TEXT("TestSword");
-	Instance.ItemLevel = 20;
+	Instance.ItemLevel = 5;
 	Instance.Quantity = 1;
 	Instance.OwnerType = EGridItemOwnerType::EquipmentSlot;
 	Instance.EquipmentSlot = EGridEquipmentSlot::MainHand;
@@ -1019,7 +1019,7 @@ bool FGridClean062AGEquippedInstanceAttack::RunTest(const FString&)
 	{
 		return false;
 	}
-	if (!TestTrue(TEXT("Actual equipped sword N20 can attack from MainHand"),
+	if (!TestTrue(TEXT("Actual equipped sword N5 can attack from MainHand"),
 		Resolve(TEXT("BasicStrike"), EGridEquipmentSlot::MainHand,
 			LiveItemId, LiveCharacterId, LiveCharacterIndex)))
 	{
@@ -1029,7 +1029,7 @@ bool FGridClean062AGEquippedInstanceAttack::RunTest(const FString&)
 		FName(TEXT("BasicStrike")));
 	TestEqual(TEXT("Real authored presentation"), Out.PresentationId,
 		FName(TEXT("BasicMotion")));
-	TestEqual(TEXT("Source item level, not character level"), Out.ItemLevel, 20);
+	TestEqual(TEXT("Source item level, not character level"), Out.ItemLevel, 5);
 
 	TestFalse(TEXT("Stale hotbar GUID cannot borrow another equipped sword"),
 		Resolve(TEXT("BasicStrike"), EGridEquipmentSlot::MainHand,
@@ -1084,7 +1084,7 @@ bool FGridClean062AGEquippedInstanceAttack::RunTest(const FString&)
 			LiveItemId, LiveCharacterId, LiveCharacterIndex));
 	TestEqual(TEXT("Invalid source level is explicit"), Out.Error,
 		EGridBoundActionError::InvalidSourceInstance);
-	Instance.ItemLevel = 20;
+	Instance.ItemLevel = 5;
 
 	Instance.RuntimeObjectId.Invalidate();
 	TestFalse(TEXT("Missing instance GUID rejected"),
@@ -1127,7 +1127,7 @@ bool FGridClean062AGEquippedInstanceAttack::RunTest(const FString&)
 			LiveItemId, LiveCharacterId, LiveCharacterIndex, Resolved, Shared)))
 	{
 		TestTrue(TEXT("Resolved item matches physical identity and level"),
-			Resolved.IsValid() && Resolved.ItemId == Instance.ItemDefinitionId && Resolved.ItemLevel == 20);
+			Resolved.IsValid() && Resolved.ItemId == Instance.ItemDefinitionId && Resolved.ItemLevel == 5);
 		TestTrue(TEXT("Action projection equals existing public API"),
 			FGridResolvedBoundAction::StaticStruct()->CompareScriptStruct(&Out, &Shared, 0));
 		FGridResolvedItem Expected;
@@ -1169,7 +1169,7 @@ bool FGridClean062AGEquippedInstanceAttack::RunTest(const FString&)
 			FGridResolvedBoundAction::StaticStruct()->CompareScriptStruct(&Out, &Shared, 0));
 	}
 	FGridResolvedItem Wrong = Resolved;
-	Wrong.ItemLevel = 19;
+	Wrong.ItemLevel = 4;
 	TestFalse(TEXT("Snapshot at a different level is refused"), Project(Wrong, LiveItemId, TEXT("BasicStrike")));
 	TestEqual(TEXT("Mismatched snapshot error"), Shared.Error, EGridBoundActionError::ItemResolutionFailed);
 	Wrong = Resolved;

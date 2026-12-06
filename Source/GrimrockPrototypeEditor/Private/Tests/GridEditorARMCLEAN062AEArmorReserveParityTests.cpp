@@ -22,10 +22,10 @@ bool FGridClean062AEProductionArmorReserves::RunTest(const FString&)
     for (const FGridWeaponPipelineRow& Row : Manifest)
     {
         if (Row.IsPassive()) ++Passive;
-        for (int32 Level : {1, 20})
+        for (int32 Level : {1, 5})
         {
             FGridResolvedItem Item;
-            if (!TestTrue(TEXT("Real N1/N20 armor comes from unique ItemSystem"),
+            if (!TestTrue(TEXT("Real N1/N5 armor comes from unique ItemSystem"),
                 Fixture.Resolve(FName(Row.ItemDefinitionId), Level, Item))) continue;
             TestEqual(TEXT("Exact canonical armor archetype"),
                 Item.ArchetypeId, FName(Row.ArchetypeId));
@@ -54,7 +54,7 @@ bool FGridClean062AEProductionArmorReserves::RunTest(const FString&)
             ++Profiles;
         }
     }
-    TestEqual(TEXT("44 actual numeric N1 and N20 armor levels"), Profiles, 44);
+    TestEqual(TEXT("44 actual numeric N1 and N5 armor levels"), Profiles, 44);
     TestEqual(TEXT("Three passive ARM classes included"), Passive, 3);
     TestTrue(TEXT("Actual nonzero depletion cases examined"), Depleted > 0);
     return !HasAnyErrors();

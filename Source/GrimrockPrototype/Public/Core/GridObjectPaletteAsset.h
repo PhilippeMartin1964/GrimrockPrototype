@@ -37,9 +37,9 @@ struct FGridObjectPaletteEntry
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Palette|Item")
 	FName ItemId = NAME_None;
 
-	/** Explicit physical default for new placements: ARM N1-N20, other items N0. */
+	/** Explicit physical default for new placements: ARM N1-N5, other items N0. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Palette|Item",
-		meta = (ClampMin = "0", ClampMax = "20"))
+		meta = (ClampMin = "0", ClampMax = "5"))
 	int32 DefaultItemLevel = 0;
 
 	/** Required default when the definition places a MonsterSpawn. */

@@ -161,24 +161,24 @@ bool FARMEMENT0184LevelContractTest::RunTest(const FString&)
     TestTrue(TEXT("Per-entry level is serialized in monster asset"), Field && !Field->HasAnyPropertyFlags(CPF_Transient));
     TestNull(TEXT("Legacy loot pointer schema removed"), FGridMonsterLootEntry::StaticStruct()->FindPropertyByName(TEXT("ItemDefinitionAsset")));
 
-    FGridMonsterLootEntry Fixed = Fixture.MakeEntry(Fixture.Dagger, 9);
-    TestTrue(TEXT("Level 9 loot is valid"), Fixed.IsValidDefinition());
+    FGridMonsterLootEntry Fixed = Fixture.MakeEntry(Fixture.Dagger, 3);
+    TestTrue(TEXT("Level 3 loot is valid"), Fixed.IsValidDefinition());
     int32 Resolved = INDEX_NONE;
-    TestTrue(TEXT("Level 9 resolves from catalogue"), FGridMonsterLootResolver::TryResolveItemLevel(Fixed, Resolved, Fixture.LootRegistry.Registry));
-    TestEqual(TEXT("Fixed authored level unchanged"), Resolved, 9);
+    TestTrue(TEXT("Level 3 resolves from catalogue"), FGridMonsterLootResolver::TryResolveItemLevel(Fixed, Resolved, Fixture.LootRegistry.Registry));
+    TestEqual(TEXT("Fixed authored level unchanged"), Resolved, 3);
 
     FGridMonsterLootEntry InvalidBow = Fixture.MakeEntry(Fixture.Bow, 0);
     TestFalse(TEXT("ARM N0 cannot inherit a default"), FGridMonsterLootResolver::TryResolveItemLevel(InvalidBow, Resolved, Fixture.LootRegistry.Registry));
     TestEqual(TEXT("Refused level leaves no result"), Resolved, 0);
-    InvalidBow.ItemLevel = 12;
-    TestTrue(TEXT("Explicit bow N12 resolves"), FGridMonsterLootResolver::TryResolveItemLevel(InvalidBow, Resolved, Fixture.LootRegistry.Registry));
-    TestEqual(TEXT("Explicit bow level kept"), Resolved, 12);
+    InvalidBow.ItemLevel = 4;
+    TestTrue(TEXT("Explicit bow N4 resolves"), FGridMonsterLootResolver::TryResolveItemLevel(InvalidBow, Resolved, Fixture.LootRegistry.Registry));
+    TestEqual(TEXT("Explicit bow level kept"), Resolved, 4);
 
     // The authored item level must not add any random consumption to MON8.
     TArray<FGridMonsterLootEntry> LevelNineTable;
     LevelNineTable.Add(Fixed);
     const FGridMonsterLootRollResult LevelNineRoll = FGridMonsterLootResolver::ResolveLoot(LevelNineTable, 184)[0];
-    Fixed.ItemLevel = 18;
+    Fixed.ItemLevel = 5;
     TArray<FGridMonsterLootEntry> LevelEighteenTable;
     LevelEighteenTable.Add(Fixed);
     const FGridMonsterLootRollResult LevelEighteenRoll = FGridMonsterLootResolver::ResolveLoot(LevelEighteenTable, 184)[0];
@@ -186,7 +186,7 @@ bool FARMEMENT0184LevelContractTest::RunTest(const FString&)
     TestEqual(TEXT("Changing the level does not change the quantity"), LevelNineRoll.Quantity, LevelEighteenRoll.Quantity);
     TestTrue(TEXT("Guaranteed entry remains a drop"), LevelNineRoll.bDropped && LevelEighteenRoll.bDropped);
 
-    Fixed.ItemLevel = 21;
+    Fixed.ItemLevel = 6;
     TestFalse(TEXT("Above maximum level is invalid authoring"), Fixed.IsValidDefinition());
     TestFalse(TEXT("Invalid level is rejected by resolver"), FGridMonsterLootResolver::TryResolveItemLevel(Fixed, Resolved, Fixture.LootRegistry.Registry));
     Fixed.ItemLevel = -1;
@@ -195,7 +195,7 @@ bool FARMEMENT0184LevelContractTest::RunTest(const FString&)
     FGridMonsterLootEntry NonArm = Fixture.MakeEntry(TEXT("Stone"), 0);
     TestTrue(TEXT("Canonical non-ARM loot resolves at N0"), FGridMonsterLootResolver::TryResolveItemLevel(NonArm, Resolved, Fixture.LootRegistry.Registry));
     TestEqual(TEXT("Non-ARM stays unlevelled"), Resolved, 0);
-    NonArm.ItemLevel = 9;
+    NonArm.ItemLevel = 3;
     TestFalse(TEXT("Cannot assign weapon level to non-ARM item"), FGridMonsterLootResolver::TryResolveItemLevel(NonArm, Resolved, Fixture.LootRegistry.Registry));
     return true;
 }
@@ -210,8 +210,8 @@ bool FARMEMENT0184DeathTest::RunTest(const FString&)
     ARMEMENT0184::FFixture Fixture;
     if (!TestTrue(TEXT("Runtime level and pilot weapons exist"), Fixture.Ready())) return false;
     TArray<FGridMonsterLootEntry> Entries;
-    Entries.Add(Fixture.MakeEntry(Fixture.Dagger, 9));
-    Entries.Add(Fixture.MakeEntry(Fixture.Bow, 12));
+    Entries.Add(Fixture.MakeEntry(Fixture.Dagger, 3));
+    Entries.Add(Fixture.MakeEntry(Fixture.Bow, 4));
     AGridMonsterActor* Monster = Fixture.SpawnMonster(Entries);
     if (!TestNotNull(TEXT("Monster with two guaranteed drops exists"), Monster) ||
         !TestNotNull(TEXT("Death component exists"), Monster->DeathComponent.Get())) return false;
@@ -223,8 +223,8 @@ bool FARMEMENT0184DeathTest::RunTest(const FString&)
     const FGridItemInstance DroppedDagger = Monster->DeathComponent->GeneratedLoot[0];
     const FGridItemInstance DroppedBow = Monster->DeathComponent->GeneratedLoot[1];
     TestTrue(TEXT("Distinct physical object identities"), DroppedDagger.RuntimeObjectId != DroppedBow.RuntimeObjectId);
-    TestEqual(TEXT("Level 9 on generated dagger"), DroppedDagger.ItemLevel, 9);
-    TestEqual(TEXT("Explicit N12 materialized for bow"), DroppedBow.ItemLevel, 12);
+    TestEqual(TEXT("Level 3 on generated dagger"), DroppedDagger.ItemLevel, 3);
+    TestEqual(TEXT("Explicit N4 materialized for bow"), DroppedBow.ItemLevel, 4);
     TestNotNull(TEXT("Dagger pickup actor exists"), Fixture.FindWorldItem(DroppedDagger.RuntimeObjectId));
 
     if (!TestTrue(TEXT("Capture the monster's world loot"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
@@ -232,8 +232,8 @@ bool FARMEMENT0184DeathTest::RunTest(const FString&)
     const FGridRuntimeItemState* SavedBow = Fixture.SavedItem(DroppedBow.RuntimeObjectId);
     if (!TestNotNull(TEXT("Dagger has a saved world state"), SavedDagger) ||
         !TestNotNull(TEXT("Bow has a saved world state"), SavedBow)) return false;
-    TestEqual(TEXT("Saved dagger retains level 9"), SavedDagger->ItemLevel, 9);
-    TestEqual(TEXT("Saved bow retains N12"), SavedBow->ItemLevel, 12);
+    TestEqual(TEXT("Saved dagger retains level 3"), SavedDagger->ItemLevel, 3);
+    TestEqual(TEXT("Saved bow retains N4"), SavedBow->ItemLevel, 4);
 
     AGrimrockPartyPawn* Party = Fixture.SpawnParty();
     if (!TestNotNull(TEXT("Pickup pawn and inventory exist"), Party)) return false;
@@ -241,7 +241,7 @@ bool FARMEMENT0184DeathTest::RunTest(const FString&)
         Fixture.FindWorldItem(DroppedDagger.RuntimeObjectId), Party))) return false;
     const FGridItemInstance* Owned = Fixture.FindInBag(Party->PartyInventoryComponent, DroppedDagger.RuntimeObjectId);
     if (!TestNotNull(TEXT("Original dagger entered inventory"), Owned)) return false;
-    TestEqual(TEXT("Level 9 survives pickup"), Owned->ItemLevel, 9);
+    TestEqual(TEXT("Level 3 survives pickup"), Owned->ItemLevel, 3);
     const int32 PlacedBeforeRepeat = Monster->DeathComponent->PlacedLootCount;
     Monster->MarkDead();
     TestEqual(TEXT("Repeated death does not duplicate loot"), Monster->DeathComponent->PlacedLootCount, PlacedBeforeRepeat);
@@ -259,7 +259,7 @@ bool FARMEMENT0184SaveTest::RunTest(const FString&)
     ARMEMENT0184::FFixture Fixture;
     if (!TestTrue(TEXT("Runtime fixture exists"), Fixture.Ready())) return false;
     TArray<FGridMonsterLootEntry> Entries;
-    Entries.Add(Fixture.MakeEntry(Fixture.Dagger, 13));
+    Entries.Add(Fixture.MakeEntry(Fixture.Dagger, 4));
     AGridMonsterActor* Monster = Fixture.SpawnMonster(Entries);
     if (!TestNotNull(TEXT("Monster exists"), Monster)) return false;
     Monster->MarkDead();
@@ -270,16 +270,16 @@ bool FARMEMENT0184SaveTest::RunTest(const FString&)
     FGridLevelRuntimeState* Saved = Fixture.Runtime->GetOrCreateRuntimeStateForCurrentLevel();
     FGridRuntimeItemState* SavedDrop = Saved ? Saved->Items.Find(DropId) : nullptr;
     if (!TestNotNull(TEXT("Dropped dagger has serialized state"), SavedDrop)) return false;
-    TestEqual(TEXT("Initial saved fixed level"), SavedDrop->ItemLevel, 13);
+    TestEqual(TEXT("Initial saved fixed level"), SavedDrop->ItemLevel, 4);
 
     // Rehydration must use the saved instance level, not the loot-table authoring
     // value; no loot roll runs on restore.
-    SavedDrop->ItemLevel = 17;
+    SavedDrop->ItemLevel = 5;
     if (!TestTrue(TEXT("Restore saved world"), Fixture.Runtime->ApplyCurrentLevelRuntimeState())) return false;
     if (!TestTrue(TEXT("Recapture restored world"), Fixture.Runtime->CaptureCurrentLevelRuntimeState())) return false;
     const FGridRuntimeItemState* Restored = Fixture.SavedItem(DropId);
     if (!TestNotNull(TEXT("Restored pickup has world state"), Restored)) return false;
-    TestEqual(TEXT("Saved level overrides original drop level"), Restored->ItemLevel, 17);
+    TestEqual(TEXT("Saved level overrides original drop level"), Restored->ItemLevel, 5);
     TestEqual(TEXT("Death is not re-executed during restore"), Monster->DeathComponent->GeneratedLoot.Num(), 1);
 
     AGrimrockPartyPawn* Party = Fixture.SpawnParty();
@@ -287,7 +287,7 @@ bool FARMEMENT0184SaveTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Pickup restored dagger"), Fixture.Runtime->TryPickupItemActor(Fixture.FindWorldItem(DropId), Party))) return false;
     const FGridItemInstance* Owned = Fixture.FindInBag(Party->PartyInventoryComponent, DropId);
     if (!TestNotNull(TEXT("Restored original object is in inventory"), Owned)) return false;
-    TestEqual(TEXT("Saved level 17 survives pickup"), Owned->ItemLevel, 17);
+    TestEqual(TEXT("Saved level 5 survives pickup"), Owned->ItemLevel, 5);
     return true;
 }
 

@@ -48,13 +48,13 @@ bool FGridClean064X163InitialAuthoring::RunTest(const FString&)
             FAuthoring::TrySelectCanonicalId(Registry.Get(), Sword, Canonical)) ||
         !TestEqual(TEXT("New ARM N1"), Canonical.ItemLevel, 1) ||
         !TestTrue(TEXT("Pointerless ARM level editable"), FAuthoring::IsLevelEditable(Registry.Get(), Canonical)) ||
-        !TestTrue(TEXT("Pointerless ARM can author N20"),
-            FAuthoring::TrySetLevel(Registry.Get(), 20, Canonical)) ||
+        !TestTrue(TEXT("Pointerless ARM can author N5"),
+            FAuthoring::TrySetLevel(Registry.Get(), 5, Canonical)) ||
         !TestFalse(TEXT("Pointerless ARM N0 refused"),
             FAuthoring::TrySetLevel(Registry.Get(), 0, Canonical)) ||
-        !TestTrue(TEXT("Recommit same ID preserves N20"),
+        !TestTrue(TEXT("Recommit same ID preserves N5"),
             FAuthoring::TrySelectCanonicalId(Registry.Get(), Sword, Canonical)) ||
-        !TestEqual(TEXT("Physical level remains N20"), Canonical.ItemLevel, 20) ||
+        !TestEqual(TEXT("Physical level remains N5"), Canonical.ItemLevel, 5) ||
         !TestTrue(TEXT("Change back to unlevelled resets to physical N0"),
             FAuthoring::TrySelectCanonicalId(Registry.Get(), Arrows, Canonical)) ||
         !TestEqual(TEXT("Arrow now N0"), Canonical.ItemLevel, 0) ||
@@ -70,8 +70,8 @@ bool FGridClean064X163InitialAuthoring::RunTest(const FString&)
             FAuthoring::TrySetLevel(Registry.Get(), 0, Invalid)) ||
         !TestEqual(TEXT("Rejected level remains unchanged"), Invalid.ItemLevel, 0) ||
         !TestTrue(TEXT("Explicit valid edit repairs the draft"),
-            FAuthoring::TrySetLevel(Registry.Get(), 7, Invalid)) ||
-        !TestEqual(TEXT("Explicit N7 stored"), Invalid.ItemLevel, 7))
+            FAuthoring::TrySetLevel(Registry.Get(), 3, Invalid)) ||
+        !TestEqual(TEXT("Explicit N3 stored"), Invalid.ItemLevel, 3))
         return false;
 
     return TestEqual(TEXT("No mutation of real ItemSystem"),

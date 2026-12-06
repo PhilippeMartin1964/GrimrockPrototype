@@ -55,7 +55,7 @@ bool FGridEditorClean064X27CanonicalSelectedObject::RunTest(const FString&)
 	Loose.CellX = 1;
 	Loose.CellY = 1;
 	Loose.ItemId = Dagger;
-	Loose.ItemLevel = 20;
+	Loose.ItemLevel = 5;
 	Loose.Quantity = 1;
 	const FGuid StableLooseId = Loose.InstanceId;
 	Editor->LastSelectedObjectId = StableLooseId;
@@ -65,13 +65,13 @@ bool FGridEditorClean064X27CanonicalSelectedObject::RunTest(const FString&)
 	bOk &= TestNull(TEXT("Historical pointer cannot be represented"), FGridLooseItemInstance::StaticStruct()->FindPropertyByName(TEXT("ItemDefinition")));
 	bOk &= TestNull(TEXT("Historical picker no longer reflected"),
 		Editor->FindFunction(TEXT("SetSelectedObjectItemDefinitionAsset")));
-	bOk &= TestEqual(TEXT("Recommit preserves N20"), Loose.ItemLevel, 20);
+	bOk &= TestEqual(TEXT("Recommit preserves N5"), Loose.ItemLevel, 5);
 	// Explicitly changing the item family is new authoring: old source is
 	// dropped, but GUID, quantity and a valid physical level stay stable.
 	bOk &= TestTrue(TEXT("Select canonical sword by ID"),
 		Editor->SetSelectedObjectItemDefinitionId(Sword));
 	bOk &= TestEqual(TEXT("Canonical sword ID persisted"), Loose.ItemId, Sword);
-	bOk &= TestEqual(TEXT("Valid N20 kept on sword"), Loose.ItemLevel, 20);
+	bOk &= TestEqual(TEXT("Valid N5 kept on sword"), Loose.ItemLevel, 5);
 	bOk &= TestNull(TEXT("Old asset removed from new canonical selection"),
 		FGridLooseItemInstance::StaticStruct()->FindPropertyByName(TEXT("ItemDefinition")));
 	bOk &= TestFalse(TEXT("Unknown identity cannot contradict persisted canonical ID"),
@@ -79,7 +79,7 @@ bool FGridEditorClean064X27CanonicalSelectedObject::RunTest(const FString&)
 	bOk &= TestEqual(TEXT("Rejected identity has not changed canonical ID"),
 		Loose.ItemId, Sword);
 	bOk &= TestEqual(TEXT("Rejected identity has not changed physical level"),
-		Loose.ItemLevel, 20);
+		Loose.ItemLevel, 5);
 
 	bOk &= TestTrue(TEXT("Select unlevelled registered arrows"),
 		Editor->SetSelectedObjectItemDefinitionId(Arrows));

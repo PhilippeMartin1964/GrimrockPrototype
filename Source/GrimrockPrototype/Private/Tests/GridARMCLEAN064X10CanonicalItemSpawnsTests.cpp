@@ -174,14 +174,14 @@ bool FGridClean064X10C2WeaponN0::RunTest(const FString&)
         FGridItemSpawnReadModel::TryMaterialize(Spawn, Probe.Registry.Get(), Out));
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClean064X10C3WeaponN20,
-    "Grimrock.RPG.ARM.CLEAN06_4X10.ProbeC3WeaponN20",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridClean064X10C3WeaponN5,
+    "Grimrock.RPG.ARM.CLEAN06_4X10.ProbeC3WeaponN5",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FGridClean064X10C3WeaponN20::RunTest(const FString&)
+bool FGridClean064X10C3WeaponN5::RunTest(const FString&)
 {
     ARMCLEAN064X10::FCaseRegistry Probe;
     if (!TestTrue(TEXT("Real canonical registry ready"), Probe.bReady)) {return false;}
-    FGridItemSpawnInstance Spawn = ARMCLEAN064X10::MakeSpawn(TEXT("Weapon_StraightSword_01"), 20, 1);
+    FGridItemSpawnInstance Spawn = ARMCLEAN064X10::MakeSpawn(TEXT("Weapon_StraightSword_01"), 5, 1);
     FGridLooseItemInstance Out;
     return TestTrue(TEXT("Strict persisted physical identity condition"),
         FGridItemSpawnReadModel::TryMaterialize(Spawn, Probe.Registry.Get(), Out));

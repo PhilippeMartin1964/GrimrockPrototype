@@ -147,9 +147,9 @@ bool FGridBGLevelAndLegacy::RunTest(const FString&)
         F.Registry, SwordId, 0);
     TestFalse(TEXT("Persisted N0 weapon cannot inherit N1"), InvalidSword.bResolved);
     const auto Sword = FGridReceptacleItemMetadataReadModel::Resolve(
-        F.Registry, SwordId, 20);
-    TestTrue(TEXT("Real N20 item level retained"),
-        Sword.bRegisteredIdentity && Sword.bResolved && Sword.FixedItemLevel == 20);
+        F.Registry, SwordId, 5);
+    TestTrue(TEXT("Real N5 item level retained"),
+        Sword.bRegisteredIdentity && Sword.bResolved && Sword.FixedItemLevel == 5);
 
     return !HasAnyErrors();
 }

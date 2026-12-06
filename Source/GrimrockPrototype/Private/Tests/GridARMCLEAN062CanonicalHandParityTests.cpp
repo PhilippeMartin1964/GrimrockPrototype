@@ -53,7 +53,7 @@ bool FGridClean062ProductionARMHandsTest::RunTest(const FString&)
             AttackMain += N1.Weapon.HasAttackSourceInHand(EGridEquipmentSlot::MainHand) ? 1 : 0;
             AttackOff += N1.Weapon.HasAttackSourceInHand(EGridEquipmentSlot::OffHand) ? 1 : 0;
         }
-        for (int32 Level = 1; Level <= 20; ++Level)
+        for (int32 Level = 1; Level <= 5; ++Level)
         {
             FGridResolvedItem Resolved;
             if (!TestTrue(TEXT("Canonical hand policy at every physical level"),
@@ -72,7 +72,7 @@ bool FGridClean062ProductionARMHandsTest::RunTest(const FString&)
         }
     }
     TestEqual(TEXT("Exactly 22 hand-authorized ARM"), Arms, 22);
-    TestEqual(TEXT("All 440 canonical hand+numeric profiles"), Levels, 440);
+    TestEqual(TEXT("All 110 canonical hand+numeric profiles"), Levels, 110);
     TestEqual(TEXT("Three passive ARM"), Passive, 3);
     TestEqual(TEXT("Exactly one FocusPassive"), Focus, 1);
     TestEqual(TEXT("Nineteen real MainHand attacks"), AttackMain, 19);

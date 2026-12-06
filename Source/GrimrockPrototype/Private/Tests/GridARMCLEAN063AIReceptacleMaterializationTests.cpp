@@ -31,10 +31,10 @@ bool FGridClean063AIReceptacleMaterialization::RunTest(const FString&)
     for (const FName Id : Arms)
     {
         FixtureId = Id;
-        for (const int32 Level : {1, 20})
+        for (const int32 Level : {1, 5})
         {
             FGridResolvedItem Canonical;
-            if (!TestTrue(TEXT("Actual canonical N1/N20 exists"),
+            if (!TestTrue(TEXT("Actual canonical N1/N5 exists"),
                 Registry->ResolveItem(Id, Level, Canonical))) return false;
             const FGridReceptacleItemMetadataReadView View =
                 FGridReceptacleItemMetadataReadModel::Resolve(
@@ -61,9 +61,9 @@ bool FGridClean063AIReceptacleMaterialization::RunTest(const FString&)
         TestEqual(TEXT("Refused saved N0 has no old mass"), Persisted.UnitWeightKg, 0.0f);
         const FGridReceptacleItemMetadataReadView IdOnly =
             FGridReceptacleItemMetadataReadModel::Resolve(
-                Registry.Get(), Id, 20);
+                Registry.Get(), Id, 5);
         TestTrue(TEXT("Canonical fixed level can resolve without old pointer"), IdOnly.bResolved);
-        TestEqual(TEXT("Id-only valid level preserved"), IdOnly.FixedItemLevel, 20);
+        TestEqual(TEXT("Id-only valid level preserved"), IdOnly.FixedItemLevel, 5);
         TestFalse(TEXT("Id-only N0 cannot inherit an absent default"),
             FGridReceptacleItemMetadataReadModel::Resolve(
                 Registry.Get(), Id, 0).bResolved);
@@ -73,9 +73,9 @@ bool FGridClean063AIReceptacleMaterialization::RunTest(const FString&)
     TestFalse(TEXT("Invalid authored ARM default fails without legacy fallback"),
         FGridReceptacleItemMetadataReadModel::Resolve(
             Registry.Get(), FixtureId, 0).bResolved);
-    TestFalse(TEXT("Known ARM N21 rejected"),
+    TestFalse(TEXT("Known ARM N6 rejected"),
         FGridReceptacleItemMetadataReadModel::Resolve(
-            Registry.Get(), FixtureId, 21).bResolved);
+            Registry.Get(), FixtureId, 6).bResolved);
 
     FixtureId = TEXT("Item_Arrows_01");
     FGridResolvedItem Arrows;
@@ -111,13 +111,13 @@ bool FGridClean063AIReceptacleMaterialization::RunTest(const FString&)
     TestFalse(TEXT("Configured registry rejects unknown ID-only content"), IdOnlyLegacy.bResolved);
     // Registered physical identity wins over an obsolete definition.
     FGridResolvedItem RealSword;
-    if (!TestTrue(TEXT("Real N6 sword is in the canonical registry"),
-        Registry->ResolveItem(TEXT("Weapon_StraightSword_01"), 6, RealSword))) return false;
+    if (!TestTrue(TEXT("Real N3 sword is in the canonical registry"),
+        Registry->ResolveItem(TEXT("Weapon_StraightSword_01"), 3, RealSword))) return false;
     const auto RegisteredMismatch = FGridReceptacleItemMetadataReadModel::Resolve(
-        Registry.Get(), TEXT("Weapon_StraightSword_01"), 6);
-    TestTrue(TEXT("Obsolete definition cannot cancel a registered N6 sword"),
+        Registry.Get(), TEXT("Weapon_StraightSword_01"), 3);
+    TestTrue(TEXT("Obsolete definition cannot cancel a registered N3 sword"),
         RegisteredMismatch.bRegisteredIdentity && RegisteredMismatch.bResolved &&
-        RegisteredMismatch.FixedItemLevel == 6 &&
+        RegisteredMismatch.FixedItemLevel == 3 &&
         FMath::IsNearlyEqual(RegisteredMismatch.UnitWeightKg, RealSword.WeightKg));
     TestEqual(TEXT("Registered mismatch still uses canonical display name"),
         RegisteredMismatch.DisplayName.ToString(), RealSword.DisplayName.ToString());

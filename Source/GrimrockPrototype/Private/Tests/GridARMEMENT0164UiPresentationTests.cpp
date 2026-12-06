@@ -25,26 +25,26 @@ bool FARMEMENT0164InventoryIconTest::RunTest(const FString&)
     for (const ARMEMENT0164::FPilot& Pilot : ARMEMENT0164::Pilots)
     {
         FGridResolvedItem Resolved;
-        if (!TestTrue(TEXT("Approved canonical pilot N12"),
-            Fixture.Resolve(FName(Pilot.Id), 12, Resolved))) continue;
+        if (!TestTrue(TEXT("Approved canonical pilot N3"),
+            Fixture.Resolve(FName(Pilot.Id), 3, Resolved))) continue;
         TestEqual(TEXT("Exact numeric visual ID"), Resolved.VisualId, FName(Pilot.Visual));
         UTexture2D* Icon = Resolved.ItemIcon.LoadSynchronous();
         if (!TestNotNull(TEXT("Inventory icon loads from single catalogue"), Icon)) continue;
         FGridItemInstance Instance;
         Instance.RuntimeObjectId = FGuid::NewGuid();
         Instance.ItemDefinitionId = Resolved.ItemId;
-        Instance.ItemLevel = 12;
+        Instance.ItemLevel = 3;
         Instance.Quantity = 1;
         Instance.OwnerType = EGridItemOwnerType::CharacterInventory;
         Instance.OwnerCharacterIndex = 0;
         FGridWeaponTooltipPresentation View;
         TestTrue(TEXT("UI tooltip reads actual physical item level"),
             FGridWeaponTooltipProjection::Build( Instance, View, Fixture.Registry.Get()) &&
-            View.bHasProfile && View.ItemLevel == 12 &&
+            View.bHasProfile && View.ItemLevel == 3 &&
             View.ArchetypeId == FName(Pilot.Arm));
         FGridResolvedItem Higher;
-        TestTrue(TEXT("N20 reuses same authoritative item icon"),
-            Fixture.Resolve(Resolved.ItemId, 20, Higher) &&
+        TestTrue(TEXT("N5 reuses same authoritative item icon"),
+            Fixture.Resolve(Resolved.ItemId, 5, Higher) &&
             Higher.ItemIcon.ToSoftObjectPath() == Resolved.ItemIcon.ToSoftObjectPath());
         Instance.ItemLevel = 0;
         TestFalse(TEXT("Invalid ARM N0 never invents tooltip level"),

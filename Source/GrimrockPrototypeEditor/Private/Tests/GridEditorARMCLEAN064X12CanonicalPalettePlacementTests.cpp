@@ -107,10 +107,10 @@ bool FGridEditorClean064X12PalettePlacement::RunTest(const FString&)
     const int32 AuthoredLevel = Level->LooseItemInstances.Last().ItemLevel;
     // Editing label/notes on the selected ARM must not overwrite an authored
     // explicit N-level with the palette default.
-    Level->LooseItemInstances.Last().ItemLevel = 20;
+    Level->LooseItemInstances.Last().ItemLevel = 5;
     if (!TestTrue(TEXT("Selected ARM can be edited"), Editor->ApplyEditedSelectedObject()) ||
         !TestEqual(TEXT("Selected ARM keeps its manually authored physical level"),
-            Level->LooseItemInstances.Last().ItemLevel, 20) ||
+            Level->LooseItemInstances.Last().ItemLevel, 5) ||
         !TestTrue(TEXT("Selected item GUID never changed"),
             Level->LooseItemInstances.Last().InstanceId == ArmGuid) ||
         !TestEqual(TEXT("Selected ARM ItemId never changed"),
@@ -129,7 +129,7 @@ bool FGridEditorClean064X12PalettePlacement::RunTest(const FString&)
 
     AddInfo(FString::Printf(TEXT(
         "[ARM-CLEAN06.4X12] 2 real direct entries inserted, GUID/level persisted; "
-        "ARM authored N20 preserved on edit (palette default was N%d); "
+        "ARM authored N5 preserved on edit (palette default was N%d); "
         "no native palette/level package write."), AuthoredLevel));
     return TestEqual(TEXT("Two independent loose items were placed"),
             Level->LooseItemInstances.Num(), 2) &&

@@ -97,10 +97,10 @@ bool FGridClean064X20ArmWorldPresentation::RunTest(const FString&)
     Rule->bUseItemWeightAsWorldPhysicsMass = true;
     Rule->WorldPhysicsInitialTiltDegrees = 17.f;
 
-    for (const int32 N : {1, 20})
+    for (const int32 N : {1, 5})
     {
         FGridResolvedItem Resolved;
-        if (!TestTrue(TEXT("N1/N20 resolves"), Registry->ResolveItem(Item->ItemId, N, Resolved)) ||
+        if (!TestTrue(TEXT("N1/N5 resolves"), Registry->ResolveItem(Item->ItemId, N, Resolved)) ||
             !TestTrue(TEXT("Light enabled projected"), Resolved.LightEmitter.bDefaultEnabled) ||
             !TestTrue(TEXT("Point light projected"), Resolved.LightEmitter.bUsePointLight) ||
             !TestEqual(TEXT("Light intensity projected"), Resolved.LightEmitter.LightIntensity, 427.f) ||

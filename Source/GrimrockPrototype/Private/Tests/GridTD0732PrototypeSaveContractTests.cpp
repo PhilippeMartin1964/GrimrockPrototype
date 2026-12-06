@@ -36,18 +36,18 @@ bool FGridTD0732ExactVersionContractTest::RunTest(const FString& Parameters)
 {
 	(void)Parameters;
 
-	TestTrue(TEXT("TD07.3 exact-match contract remains on or beyond the v10 reset generation"), UGrimrockPartySaveGame::CurrentSaveVersion >= 10);
+	TestEqual(TEXT("ARMEMENT-LEVEL05 uses prototype save version 28"), UGrimrockPartySaveGame::CurrentSaveVersion, 28);
 
 	UGrimrockPartySaveGame* Current = NewObject<UGrimrockPartySaveGame>();
 	TestEqual(TEXT("A new SaveGame starts on the current schema"), Current->SaveVersion, UGrimrockPartySaveGame::CurrentSaveVersion);
 	TestTrue(TEXT("A fresh current-schema SaveGame is compatible"), Current->IsCompatible());
 
 	UGrimrockPartySaveGame* Previous = NewObject<UGrimrockPartySaveGame>();
-	Previous->SaveVersion = UGrimrockPartySaveGame::CurrentSaveVersion - 1;
+	Previous->SaveVersion = 27;
 	FText PreviousError;
-	TestFalse(TEXT("The previous prototype schema is rejected"), Previous->ValidateCurrentState(PreviousError));
-	TestFalse(TEXT("The previous prototype schema is incompatible"), Previous->IsCompatible());
-	TestEqual(TEXT("Validation never migrates the previous version"), Previous->SaveVersion, UGrimrockPartySaveGame::CurrentSaveVersion - 1);
+	TestFalse(TEXT("The v27 prototype schema is rejected"), Previous->ValidateCurrentState(PreviousError));
+	TestFalse(TEXT("The v27 prototype schema is incompatible"), Previous->IsCompatible());
+	TestEqual(TEXT("Validation never migrates the previous version"), Previous->SaveVersion, 27);
 	TestTrue(TEXT("Previous-version rejection reports an error"), !PreviousError.IsEmpty());
 
 	UGrimrockPartySaveGame* Future = NewObject<UGrimrockPartySaveGame>();

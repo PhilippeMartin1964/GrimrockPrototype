@@ -1,5 +1,7 @@
 # ARMEMENT01.4 — Authoring du catalogue d'armement N1–N20
 
+> Jalon historique. Utiliser le [contrat d’édition courant](ARM_CLEAN06_ITEM_AUTHORING_CONTRACT.md) et le [classeur N1–N5](ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_5.xlsx) pour toute intervention sur le catalogue.
+
 > **ARM-CLEAN06 — ARCHITECTURE CIBLE APPROUVÉE (13.11.2026).** [Contrat](../Architecture/ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md), [migration](../Architecture/ARM_CLEAN06_MIGRATION_PLAN.md). Les mécaniques/test historiques demeurent ; les anciens schémas DataAsset sont remplacés. **Migration clôturée. Les schémas et procédures de migration de cette page sont historiques.**
 
 

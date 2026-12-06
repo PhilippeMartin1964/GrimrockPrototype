@@ -32,12 +32,12 @@ bool FGridClean063AMStartingKitLevels::RunTest(const FString&)
 
     FRPGStartingEquipmentEntry& Inherited = Kit.Items.AddDefaulted_GetRef();
     Inherited.ItemId = TEXT("Weapon_StraightSword_01");
-    Inherited.ItemLevel = 6;
+    Inherited.ItemLevel = 2;
     Inherited.Quantity = 1;
 
     FRPGStartingEquipmentEntry& Explicit = Kit.Items.AddDefaulted_GetRef();
     Explicit.ItemId = TEXT("Weapon_StraightSword_01");
-    Explicit.ItemLevel = 20;
+    Explicit.ItemLevel = 5;
     Explicit.Quantity = 1;
 
     FRPGStartingEquipmentEntry& Ammunition = Kit.Items.AddDefaulted_GetRef();
@@ -59,7 +59,7 @@ bool FGridClean063AMStartingKitLevels::RunTest(const FString&)
         return false;
     }
     TestEqual(TEXT("Kit ID is stored after successful grant"), Character.StartingEquipmentKitId, Kit.KitId);
-    const int32 ExpectedLevels[] = {6, 20, 0};
+    const int32 ExpectedLevels[] = {2, 5, 0};
     const FName ExpectedIds[] = {
         TEXT("Weapon_StraightSword_01"),
         TEXT("Weapon_StraightSword_01"),

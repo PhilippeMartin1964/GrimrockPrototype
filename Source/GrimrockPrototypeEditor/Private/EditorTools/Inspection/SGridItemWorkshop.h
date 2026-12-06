@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Runtime/Items/GridItemLevel.h"
 #include "GridItemWorkshopSession.h"
 #include "GridItemWorkshopContext.h"
 #include "Widgets/SCompoundWidget.h"
@@ -59,7 +60,7 @@ private:
 	TSharedPtr<SGridItemWorkshopViewport> PreviewViewport;
 	TSharedPtr<SGridItemWorkshopViewport> ComparisonViewport;
 	TSharedPtr<SBox> ComparisonHost;
-	int32 ComparisonLevel = 20;
+	int32 ComparisonLevel = GridItemLevel::MaxArmament;
 	int32 PendingComparisonLevel = INDEX_NONE;
 	bool bSynchronizeViews = true;
 	bool bShowComparison = false;

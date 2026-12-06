@@ -208,10 +208,10 @@ bool FGridClean063AZStatusProjection::RunTest(const FString&)
     Invalid.Action.Effects.Add(Copy); // Copy before TArray mutation: no self-append reference.
     TestFalse(TEXT("Multiple effects remain unsupported"), Try(Invalid));
     Invalid = Bound;
-    Invalid.ItemLevel = 21;
+    Invalid.ItemLevel = 6;
     TestFalse(TEXT("Item level cannot be forged"), Try(Invalid));
 
-    const auto KnownInvalid = FGridQuickItemUseReadModel::Resolve(F.Registry, F.Make(21));
+    const auto KnownInvalid = FGridQuickItemUseReadModel::Resolve(F.Registry, F.Make(6));
     TestTrue(TEXT("Invalid registered identity is recognized"), KnownInvalid.bRegisteredIdentity);
     TestFalse(TEXT("No fallback on invalid item level"), KnownInvalid.bResolved);
     return !HasAnyErrors();

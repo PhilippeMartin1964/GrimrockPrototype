@@ -110,7 +110,7 @@ bool FGridMON1141ThrownWeaponLifecycleTest::RunTest(const FString& Parameters)
 	const FName KnifeId(TEXT("Weapon_ThrowingKnife_01"));
 	FGridResolvedItem Knife, Shuriken;
 	if (!TestTrue(TEXT("N7 knife has a specialized projectile"),
-		RegistryScope.Registry->ResolveItem(KnifeId, 7, Knife) && Knife.Weapon.Projectile.bEnabled) ||
+		RegistryScope.Registry->ResolveItem(KnifeId, 2, Knife) && Knife.Weapon.Projectile.bEnabled) ||
 		!TestTrue(TEXT("Registered shuriken is stackable and uses generic throw"),
 			RegistryScope.Registry->ResolveItem(TEXT("Shuriken"), 0, Shuriken) &&
 			!Shuriken.bIsArmament && Shuriken.MaxStack >= 2 && Shuriken.GenericThrow.InitialSpeed > 0.f)) return false;
@@ -132,7 +132,7 @@ bool FGridMON1141ThrownWeaponLifecycleTest::RunTest(const FString& Parameters)
 
 	FGridItemInstance EquippedKnife = MakeEquippedShuriken(Character.CharacterId, 1);
 	EquippedKnife.ItemDefinitionId = KnifeId;
-	EquippedKnife.ItemLevel = 7;
+	EquippedKnife.ItemLevel = 2;
 	MainHand = EquippedKnife;
 	Party->SyncHeldVisualFromSelectedCharacterEquipment();
 	TestNull(TEXT("A non-light weapon has no permanent held visual"), Party->HeldItemActor.Get());
@@ -224,7 +224,7 @@ bool FGridMON1141ThrownWeaponLifecycleTest::RunTest(const FString& Parameters)
 	const auto& Physical = ThrownItem->ThrownItemInstance;
 	TestEqual(TEXT("Specialized projectile carries one item"), Physical.Quantity, 1);
 	TestEqual(TEXT("Specialized projectile preserves ItemId"), Physical.ItemDefinitionId, KnifeId);
-	TestEqual(TEXT("Specialized projectile keeps physical level"), Physical.ItemLevel, 7);
+	TestEqual(TEXT("Specialized projectile keeps physical level"), Physical.ItemLevel, 2);
 	TestEqual(TEXT("Specialized projectile preserves its source GUID"), Physical.RuntimeObjectId, EquippedKnife.RuntimeObjectId);
 	TestEqual(TEXT("Projectile has world ownership"), Physical.OwnerType, EGridItemOwnerType::World);
 	UStaticMesh* ExpectedProjectileMesh = Knife.ProjectileMesh.LoadSynchronous();
@@ -272,7 +272,7 @@ bool FGridMON1141ThrownWeaponLifecycleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("A rejected attack creates no additional projectile"), Presentation->ThrownItemLaunchStartedCount, 1);
 	TestFalse(TEXT("Rejected diagnostics report no new launch"), Presentation->bThrownItemLaunchStarted);
 	if (!TestNotNull(TEXT("Pickup preserves the projectile GUID"), DroppedPickup)) return false;
-	TestEqual(TEXT("Pickup preserves the knife level"), DroppedPickup->WorldItemLevel, 7);
+	TestEqual(TEXT("Pickup preserves the knife level"), DroppedPickup->WorldItemLevel, 2);
 	TestTrue(TEXT("The physical pickup can be recovered"), Runtime->TryPickupItemActor(DroppedPickup, Party));
 	TestEqual(TEXT("Exactly one knife is recovered"), Inventory->CountItemDefinitionInCharacterInventory(0, KnifeId), 1);
 	TestNull(TEXT("No permanent weapon visual remains"), Party->HeldItemActor.Get());

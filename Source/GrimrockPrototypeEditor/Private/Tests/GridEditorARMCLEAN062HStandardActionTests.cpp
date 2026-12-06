@@ -75,9 +75,9 @@ bool FGridClean062HRejectModifiedActionTest::RunTest(const FString&)
     TestFalse(TEXT("Unknown substituted action ID cannot be borrowed"),
         Fixture.Registry->ResolveBoundAttackForHand(
             Dagger.ItemId, 1, TEXT("Counterfeit_Dagger_Attack"), EGridEquipmentSlot::MainHand, Bound));
-    TestFalse(TEXT("Invalid N21 level cannot borrow a real action"),
+    TestFalse(TEXT("Invalid N6 level cannot borrow a real action"),
         Fixture.Registry->ResolveBoundAttackForHand(
-            Dagger.ItemId, 21, RealAction, EGridEquipmentSlot::MainHand, Bound));
+            Dagger.ItemId, 6, RealAction, EGridEquipmentSlot::MainHand, Bound));
     TestFalse(TEXT("Empty action identity is never an attack"),
         Fixture.Registry->ResolveBoundAttackForHand(
             Dagger.ItemId, 1, NAME_None, EGridEquipmentSlot::MainHand, Bound));

@@ -19,7 +19,7 @@ struct FGridProjectileVisualView
 	FGridProjectilePolicy FlightPolicy;
 };
 
-/** No synthetic N1: armaments require N1-N20, ammunition retains canonical N0. */
+/** No synthetic N1: armaments require N1-N5, ammunition retains canonical N0. */
 struct FGridProjectileVisuals
 {
 	static FGridProjectileVisualView Resolve(

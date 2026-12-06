@@ -69,8 +69,8 @@ bool FGridClean063AOStartingKitHands::RunTest(const FString&)
 	const FName Sword(TEXT("Weapon_StraightSword_01"));
 
 	FGridResolvedItem RealBow, RealShield, RealSword;
-	if (!TestTrue(TEXT("Real ARM045 N6"), Registry->ResolveItem(Bow, 6, RealBow)) ||
-		!TestTrue(TEXT("Real ARM075 N7"), Registry->ResolveItem(Shield, 7, RealShield)) ||
+	if (!TestTrue(TEXT("Real ARM045 N2"), Registry->ResolveItem(Bow, 2, RealBow)) ||
+		!TestTrue(TEXT("Real ARM075 N3"), Registry->ResolveItem(Shield, 3, RealShield)) ||
 		!TestTrue(TEXT("Real ARM014 N4"), Registry->ResolveItem(Sword, 4, RealSword)))
 	{
 		return false;
@@ -81,19 +81,19 @@ bool FGridClean063AOStartingKitHands::RunTest(const FString&)
 
 	const FGridStartingKitEquipmentPolicyReadView BowPolicy =
 		FGridStartingKitEquipmentPolicyReadModel::Resolve(
-			Registry.Get(), Bow, 6, EGridEquipmentSlot::OffHand);
+			Registry.Get(), Bow, 2, EGridEquipmentSlot::OffHand);
 	TestTrue(TEXT("Canonical bow permitted from authored OffHand"), BowPolicy.bRegisteredIdentity && BowPolicy.bResolved);
 	TestTrue(TEXT("Canonical bow reserves both hands"), BowPolicy.bTwoHanded);
 	TestEqual(TEXT("Two-handed bow physical storage is MainHand"),
 		BowPolicy.PhysicalSlot, EGridEquipmentSlot::MainHand);
 	const auto ShieldPolicy = FGridStartingKitEquipmentPolicyReadModel::Resolve(
-		Registry.Get(), Shield, 7, EGridEquipmentSlot::OffHand);
+		Registry.Get(), Shield, 3, EGridEquipmentSlot::OffHand);
 	TestTrue(TEXT("Shield OffHand does not reserve both hands"),
 		ShieldPolicy.bResolved && !ShieldPolicy.bTwoHanded);
 	TestEqual(TEXT("Shield keeps its own OffHand slot"), ShieldPolicy.PhysicalSlot, EGridEquipmentSlot::OffHand);
 	TestFalse(TEXT("Shield MainHand rejected by actual policy"),
 		FGridStartingKitEquipmentPolicyReadModel::Resolve(
-			Registry.Get(), Shield, 7, EGridEquipmentSlot::MainHand).bResolved);
+			Registry.Get(), Shield, 3, EGridEquipmentSlot::MainHand).bResolved);
 	TestFalse(TEXT("Known ARM level N0 cannot fall back to old hand data"),
 		FGridStartingKitEquipmentPolicyReadModel::Resolve(
 			Registry.Get(), Bow, 0, EGridEquipmentSlot::OffHand).bResolved);
@@ -101,7 +101,7 @@ bool FGridClean063AOStartingKitHands::RunTest(const FString&)
 	// Build an actual kit, ensuring the physical instance and stored fixed
 	// level are exactly what the existing combat/equipment runtime expects.
 	TStrongObjectPtr<URPGClassAsset> BowClass(ARMCLEAN063AO::NewClass());
-	ARMCLEAN063AO::Add(BowClass.Get(), Bow, 6, EGridEquipmentSlot::OffHand);
+	ARMCLEAN063AO::Add(BowClass.Get(), Bow, 2, EGridEquipmentSlot::OffHand);
 	FGridCharacterInventoryState BowCharacter = ARMCLEAN063AO::NewCharacter();
 	FGridCharacterEquipmentState BowEquipment;
 
@@ -114,10 +114,10 @@ bool FGridClean063AOStartingKitHands::RunTest(const FString&)
 	}
 	TestTrue(TEXT("Physical bow stored in MainHand"), BowEquipment.MainHand.IsValid());
 	TestFalse(TEXT("No duplicate object in OffHand"), BowEquipment.OffHand.IsValid());
-	TestEqual(TEXT("Physical bow has real N6 level"), BowEquipment.MainHand.ItemLevel, 6);
+	TestEqual(TEXT("Physical bow has real N2 level"), BowEquipment.MainHand.ItemLevel, 2);
 
 	// The second item cannot steal the virtual OffHand of a two-handed bow.
-	ARMCLEAN063AO::Add(BowClass.Get(), Shield, 7, EGridEquipmentSlot::OffHand);
+	ARMCLEAN063AO::Add(BowClass.Get(), Shield, 3, EGridEquipmentSlot::OffHand);
 	FGridCharacterInventoryState FailedCharacter = ARMCLEAN063AO::NewCharacter();
 	FGridCharacterEquipmentState FailedEquipment;
 	const FGuid OriginalCharacterId = FailedCharacter.CharacterId;
@@ -135,8 +135,8 @@ bool FGridClean063AOStartingKitHands::RunTest(const FString&)
 	// Reverse order is also transactional: a shield already in OffHand
 	// must prevent an afterwards authored two-handed bow.
 	TStrongObjectPtr<URPGClassAsset> Reverse(ARMCLEAN063AO::NewClass());
-	ARMCLEAN063AO::Add(Reverse.Get(), Shield, 7, EGridEquipmentSlot::OffHand);
-	ARMCLEAN063AO::Add(Reverse.Get(), Bow, 6, EGridEquipmentSlot::MainHand);
+	ARMCLEAN063AO::Add(Reverse.Get(), Shield, 3, EGridEquipmentSlot::OffHand);
+	ARMCLEAN063AO::Add(Reverse.Get(), Bow, 2, EGridEquipmentSlot::MainHand);
 
 	Error.Reset();
 	TestFalse(TEXT("Two-handed bow cannot follow equipped shield"),
@@ -146,7 +146,7 @@ bool FGridClean063AOStartingKitHands::RunTest(const FString&)
 	// The obsolete two-handed flag on a shield must not hide the player's
 	// MainHand: the sword and shield remain two separate physical objects.
 	TStrongObjectPtr<URPGClassAsset> Normal(ARMCLEAN063AO::NewClass());
-	ARMCLEAN063AO::Add(Normal.Get(), Shield, 7, EGridEquipmentSlot::OffHand);
+	ARMCLEAN063AO::Add(Normal.Get(), Shield, 3, EGridEquipmentSlot::OffHand);
 	ARMCLEAN063AO::Add(Normal.Get(), Sword, 4, EGridEquipmentSlot::MainHand);
 	FGridCharacterInventoryState NormalCharacter = ARMCLEAN063AO::NewCharacter();
 	FGridCharacterEquipmentState NormalEquipment;
@@ -161,7 +161,7 @@ bool FGridClean063AOStartingKitHands::RunTest(const FString&)
 	TestTrue(TEXT("Sword physically in MainHand"), NormalEquipment.MainHand.IsValid());
 	TestTrue(TEXT("Shield physically in OffHand"), NormalEquipment.OffHand.IsValid());
 	TestEqual(TEXT("Sword fixed N4"), NormalEquipment.MainHand.ItemLevel, 4);
-	TestEqual(TEXT("Shield fixed N7"), NormalEquipment.OffHand.ItemLevel, 7);
+	TestEqual(TEXT("Shield fixed N3"), NormalEquipment.OffHand.ItemLevel, 3);
 	TestTrue(TEXT("Distinct physical GUIDs"),
 		NormalEquipment.MainHand.RuntimeObjectId != NormalEquipment.OffHand.RuntimeObjectId);
 

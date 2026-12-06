@@ -46,9 +46,9 @@ bool FGridEditorARMCLEAN064X37WorldPresentationProjection::RunTest(const FString
         if (!TestNotNull(TEXT("Native numeric physics authoring"), Numeric) ||
             !TestNotNull(TEXT("Native world visual authoring"), Visual))
             continue;
-        FGridResolvedItem N1, N20;
-        if (!TestTrue(TEXT("Native physical ARM N1/N20 resolve"),
-            Fixture.Resolve(Id, 1, N1) && Fixture.Resolve(Id, 20, N20)))
+        FGridResolvedItem N1, N5;
+        if (!TestTrue(TEXT("Native physical ARM N1/N5 resolve"),
+            Fixture.Resolve(Id, 1, N1) && Fixture.Resolve(Id, 5, N5)))
             continue;
         ++Checked;
         TestEqual(TEXT("Authoring identity exact join"), N1.ArchetypeId, Archetype);
@@ -74,15 +74,15 @@ bool FGridEditorARMCLEAN064X37WorldPresentationProjection::RunTest(const FString
             FGridLightEmitterConfig::StaticStruct()->CompareScriptStruct(
                 &N1.LightEmitter, &Visual->LightEmitter, 0));
 		TestTrue(TEXT("Niagara world presentation belongs to unique visual source"),
-			FGridItemVisualEffectsConfig::StaticStruct()->CompareScriptStruct(&N20.VisualEffects, &Visual->VisualEffects, 0));
+			FGridItemVisualEffectsConfig::StaticStruct()->CompareScriptStruct(&N5.VisualEffects, &Visual->VisualEffects, 0));
 		TestTrue(TEXT("N1 only projects the authored persistent Niagara threshold"),
 			Visual->VisualEffectsMinimumItemLevel == 1
 				? FGridItemVisualEffectsConfig::StaticStruct()->CompareScriptStruct(&N1.VisualEffects, &Visual->VisualEffects, 0)
 				: N1.VisualEffects.Effects.IsEmpty());
 		TestTrue(TEXT("World profile is not duplicated by item level"),
-            N20.WorldMesh.ToSoftObjectPath() == N1.WorldMesh.ToSoftObjectPath() &&
-            N20.WorldVisualTransform.Equals(N1.WorldVisualTransform) &&
-            N20.bEnableWorldSparkle == N1.bEnableWorldSparkle);
+            N5.WorldMesh.ToSoftObjectPath() == N1.WorldMesh.ToSoftObjectPath() &&
+            N5.WorldVisualTransform.Equals(N1.WorldVisualTransform) &&
+            N5.bEnableWorldSparkle == N1.bEnableWorldSparkle);
     }
     TestEqual(TEXT("All 22 native ARM visual and physics joins"), Checked, 22);
     TestEqual(TEXT("All 22 concrete item identities unique"), ItemIds.Num(), 22);

@@ -4,7 +4,7 @@
 
 
 **12 novembre 2026 — code de lecture/conversion et tests publiés, migration binaire non exécutée.**
-**Autorité éditoriale inchangée :** le classeur ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_20_ARMEMENT01_2.xlsx.
+**Source éditoriale de ce jalon historique** : le classeur N1–N20 conservé dans Git. Le contrat courant et le classeur N1–N5 relèvent de [LEVEL05](../Design/Armement/ARMEMENT_LEVEL05_SPECIFICATION.md).
 **Autorité runtime :** DA_WeaponCatalogue. Les représentations anciennes et compactes sont mutuellement exclusives.
 
 ## Contrat

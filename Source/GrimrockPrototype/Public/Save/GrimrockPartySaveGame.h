@@ -14,7 +14,7 @@ class GRIMROCKPROTOTYPE_API UGrimrockPartySaveGame : public USaveGame
 
 public:
 	/** EVENTHUD01.11: durable gameplay clock added. Exact-match, no backward migration. */
-	static constexpr int32 CurrentSaveVersion = 27;
+	static constexpr int32 CurrentSaveVersion = 28;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, SaveGame, Category = "Save")
 	int32 SaveVersion = CurrentSaveVersion;

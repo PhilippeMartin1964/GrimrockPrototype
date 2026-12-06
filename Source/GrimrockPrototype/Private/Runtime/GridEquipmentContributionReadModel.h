@@ -4,7 +4,7 @@
 
 /**
  * One read-only equipment contribution model shared by gameplay and diagnostics.
- * ItemSystem owns the armor maximum of every registered ARM N1-N20.
+ * ItemSystem owns the armor maximum of every registered ARM N1-N5.
  * Non-ARM equipment already owns its native bonuses and resistances.
  * Registered ARM have only catalogued armor contributions. The native
  * 22-source retirement gate proved that no authored extras are lost.

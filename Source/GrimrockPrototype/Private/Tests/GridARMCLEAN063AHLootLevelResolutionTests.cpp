@@ -34,7 +34,7 @@ bool FGridClean063AHLootLevelResolution::RunTest(const FString&)
     for (const FName Id : Arms)
     {
         Entry.ItemDefinitionId = Id;
-        for (const int32 Level : {1, 20})
+        for (const int32 Level : {1, 5})
         {
             Entry.ItemLevel = Level;
             if (!TestTrue(TEXT("Authoring valid"), Entry.IsValidDefinition())) return false;
@@ -52,7 +52,7 @@ bool FGridClean063AHLootLevelResolution::RunTest(const FString&)
     TestTrue(TEXT("Canonical arrows remain N0"),
         FGridMonsterLootResolver::TryResolveItemLevel(Entry, FixedLevel, Registry.Get()));
     TestEqual(TEXT("Arrows remain unlevelled"), FixedLevel, 0);
-    for (const int32 Level : {1, 20, 21, -1})
+    for (const int32 Level : {1, 5, 6, -1})
     {
         Entry.ItemLevel = Level;
         TestFalse(TEXT("Invalid non-ARM level rejected"),
@@ -73,7 +73,7 @@ bool FGridClean063AHLootLevelResolution::RunTest(const FString&)
     Entry.ItemLevel = 1;
     const TArray<FGridMonsterLootRollResult> Low =
         FGridMonsterLootResolver::ResolveLoot(TArray<FGridMonsterLootEntry>{Entry}, 631);
-    Entry.ItemLevel = 20;
+    Entry.ItemLevel = 5;
     const TArray<FGridMonsterLootRollResult> High =
         FGridMonsterLootResolver::ResolveLoot(TArray<FGridMonsterLootEntry>{Entry}, 631);
     if (!TestEqual(TEXT("Both loot tables yield one deterministic roll"), Low.Num(), 1) ||

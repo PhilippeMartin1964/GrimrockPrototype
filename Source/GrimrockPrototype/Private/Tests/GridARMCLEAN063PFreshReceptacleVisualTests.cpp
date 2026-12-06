@@ -33,12 +33,12 @@ bool FGridClean063PFreshReceptacleMesh::RunTest(const FString&)
 		Actual.RuntimeObjectId = FGuid::NewGuid();
 		Actual.ItemDefinitionId = ID;
 		Actual.Quantity = 2;
-		const int32 Levels[] = {1, 20};
+		const int32 Levels[] = {1, 5};
 		for (const int32 Level : Levels)
 		{
 			Actual.ItemLevel = Level;
 			FGridResolvedItem FromRegistry;
-			if (!TestTrue(TEXT("Real N1/N20 item resolves"), Registry->ResolveItem(ID, Level, FromRegistry)))
+			if (!TestTrue(TEXT("Real N1/N5 item resolves"), Registry->ResolveItem(ID, Level, FromRegistry)))
 				return false;
 			const FGridItemMeshView Fresh =
 				FGridItemMeshResolver::Resolve(Registry.Get(), Actual);

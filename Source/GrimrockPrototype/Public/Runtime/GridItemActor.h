@@ -89,7 +89,7 @@ public:
 	 * Failure leaves the actor untouched. Caller owns runtime light state. */
 	bool InitializeFromItemInstance(const FGridItemInstance& Instance, const UGridItemSubsystem* Registry);
 
-	/** Materialize world art using the real N1-N20 instance, preserving noncanonical objects. */
+	/** Materialize world art using the real N1-N5 instance, preserving noncanonical objects. */
 	bool ApplyResolvedWorldVisual(const FGridItemInstance& Instance);
 
 	void SetPresentationMesh(UStaticMesh* Mesh);

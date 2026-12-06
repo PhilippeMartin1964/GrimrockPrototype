@@ -1,6 +1,6 @@
 # ARMEMENT-LEVEL05 — Cinq niveaux physiques d'armement
 
-**Décision fonctionnelle approuvée le 06.12.2026.** Base Git `6f3d6b0c598cdc40a7e127ac21b10da7b9ffcd90` : SilentTask et LocalAuto SUCCESS. Le propriétaire valide le passage de vingt à cinq niveaux et confirme la séparation niveau / rareté / identité unique. Ce document définit la cible et le premier lot documentaire ; le runtime reste N1–N20 jusqu'à une bascule validée. Ne pas interpréter le présent document comme une migration déjà exécutée.
+**Décision fonctionnelle approuvée le 06.12.2026.** Base Git `6f3d6b0c598cdc40a7e127ac21b10da7b9ffcd90` : SilentTask et LocalAuto SUCCESS. Le propriétaire valide le passage de vingt à cinq niveaux et confirme la séparation niveau / rareté / identité unique. Le contrat courant est celui de la [bascule LEVEL05.4](#17-bascule-level054). Les sections 7 à 16 retracent les étapes antérieures.
 
 ## 1. Invariants et périmètre
 
@@ -9,13 +9,13 @@
 - Les cinq raretés existantes restent indépendantes du niveau : Commun (#92999F), Rare (#42A75B), Épique (#368DDF), Légendaire (#9B59D0), Unique (#D4A23A). Le dernier libellé est une catégorie narrative, pas un sixième niveau ni une garantie de puissance. Une arme Commune N5 et une Rare N1 sont légitimes. Aucun multiplicateur WD automatique de rareté. Les nombres d'affixes et chasses du classeur restent des propositions existantes ; ne pas les implémenter ici.
 - Les objets uniques nommés conservent leur identité, archétype de base, niveau fixe, pouvoir propre et acquisition. Leur niveau ne dérive pas du nom ou de la rareté ; les douze concepts UNI001–UNI012 du classeur restent des concepts tant qu'ils ne sont pas matérialisés. Ne pas créer de nouvelles définitions ni de bonus inventés.
 - Conserver les 82 ArchetypeId, 48 définitions concrètes dont 22 ARM, la possession unique, ItemId, RuntimeObjectId, les quatre catalogues et DA_ItemSystem. UGridItemSubsystem::ResolveItem reste l'unique point de lecture. Aucun second registre, aucune table de 410 DataAssets, aucun nouveau mesh ni changement de politique de main, PA, portée, classe, type de dégâts, projectile ou action.
-- Suspendre la suite d'ARMEMENT-INSPECTION02.3B.7 (dorure) et 02.4A/B jusqu'au nouveau socle. Ne pas perdre les matériaux/masques et la recette artistique locale. Les paramètres effectifs de rugosité/gravures existants restent fonctionnels dans la version N1–20 de transition.
+- Suspendre la suite d'ARMEMENT-INSPECTION02.3B.7 (dorure) et 02.4A/B jusqu'au nouveau socle. Ne pas perdre les matériaux/masques et la recette artistique locale. La bascule reprend les réglages authorés de rugosité et de gravures.
 
-## 2. Source éditoriale vérifiée
+## 2. Provenance et source éditoriale courante
 
-Classeur source : [ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_20_ARMEMENT01_2.xlsx](../ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_20_ARMEMENT01_2.xlsx), blob Git `c89e0b1a6c14956820b5d8f2fcb765d239768d71` au SHA de base. Lecture du ZIP/XML interne via les octets fournis par GitHub : 14 onglets (les documents historiques en annoncent 12), 82 lignes d'archétypes (4–85), 1640 profils (4–1643), 22 colonnes A:V dans la table de niveaux. Les colonnes M:N:O (nombre de dés, faces officielles, constante) sont l'autorité des dégâts ; E/F/L/U sont les projections, Q/R/S les cibles et écarts. G/H sont les protections, I/J/K les PA/portée/poids. Les dés légaux restent d4/d6/d8/d10/d12/d20 ; 260 profils passifs historiques n'ont pas de dés offensifs. La courbe de cibles utilise k1=0,11 et k2=0,016 sur le niveau historique ; elle ne régénère pas les dés.
+Classeur source : `ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_20_ARMEMENT01_2.xlsx` (historique Git), blob Git `c89e0b1a6c14956820b5d8f2fcb765d239768d71` au SHA de base. Lecture du ZIP/XML interne via les octets fournis par GitHub : 14 onglets (les documents historiques en annoncent 12), 82 lignes d'archétypes (4–85), 1640 profils (4–1643), 22 colonnes A:V dans la table de niveaux. Les colonnes M:N:O (nombre de dés, faces officielles, constante) sont l'autorité des dégâts ; E/F/L/U sont les projections, Q/R/S les cibles et écarts. G/H sont les protections, I/J/K les PA/portée/poids. Les dés légaux restent d4/d6/d8/d10/d12/d20 ; 260 profils passifs historiques n'ont pas de dés offensifs. La courbe de cibles utilise k1=0,11 et k2=0,016 sur le niveau historique ; elle ne régénère pas les dés.
 
-Le classeur cible garde les 14 onglets, les formats, références, unités et textes approuvés. Un seul fichier éditorial courant (renommage vers Niveaux_1_5 après recette ; l'ancien reste dans Git). Pendant préparation, le candidat est explicitement non autoritaire. Ne pas substituer un classeur condensé ou des valeurs inventées.
+Le [classeur N1–N5](../ARMEMENT01_Catalogue_Armes_Boucliers_Niveaux_1_5.xlsx) est l’autorité éditoriale courante. Il garde les 14 onglets, les formats, les unités et les textes approuvés. Le classeur N1–N20 reste consultable dans l’historique Git.
 
 | Onglet | Travail LEVEL05.2 |
 | --- | --- |
@@ -96,7 +96,11 @@ Adopter les deux packages convertis et vérifiés dans un seul lot avec le code 
 
 Les jalons techniques ne sont pas des commits arbitraires par fichier. Respecter AGENTS.md : master exclusivement, parent/diff vérifiés, un commit par lot cohérent réversible, deux statuts Windows SUCCESS avant le lot technique suivant. Les statuts GPU/PIE et cook sont distincts. Aucune modification du moteur UE. Les nouveaux textes UI passent par UI.csv → ST_UI → WBP et le workflow localisé. Supprimer les anciennes constantes/règles/champs réellement devenus inutiles, après conversion native vérifiée. Ne pas transformer le chantier en audit général.
 
-**Tests minimum de la cible :** résolution exacte des 410 profils depuis oracle XLSX indépendant, identités et passivité, vrais dés et moyennes, limites ARM N0/N6 refusées, non ARM N0, déterminisme, absence de mutation mécanique par rareté/effets, tous les niveaux historiques 1..20 vers bande attendue, refus du format v27, round-trip du format courant, maintien des GUID et réserves dans les parties neuves, sources de loot/placements/réceptacles, cinq grades et MID indépendants, parité atelier/Examiner/runtime, thresholds, tests UI/GPU/PIE et packaging.
+**Tests minimum de la cible :** résolution exacte des 410 profils depuis oracle XLSX indépendant, identités et passivité, vrais dés et moyennes, limites ARM N0/N6 refusées, non ARM N0, déterminisme, absence de mutation mécanique par rareté/effets, refus du format v27, round-trip du format courant, maintien des GUID et réserves dans les parties neuves, sources de loot/placements/réceptacles, cinq grades et MID indépendants, parité atelier/Examiner/runtime, thresholds, tests UI/GPU/PIE et packaging.
+
+## Historique de préparation
+
+Les sections suivantes décrivent le code et les preuves de chaque étape à sa date.
 
 ## 7. Situation du premier lot
 
@@ -155,3 +159,13 @@ Correction : supprimer DuplicateObject des deux chemins LEVEL05. L'exporteur ré
 ## 16. Décision finale de périmètre — prototype sans migration de sauvegarde
 
 Le propriétaire demande explicitement d'arrêter la conservation/migration des anciennes parties : elles sont jetables. Cette décision remplace toutes les exigences de migration et de protection spécifique des parties v27 figurant dans les sections historiques précédentes. Les outils LEVEL05 de conversion native et de sauvegarde (commandlet Stage, NativePlan, Conversion, tests de préflight historiques, SaveProjection, SaveExport et SaveHandoff) sont retirés après l'export des deux packages vérifiés. Les deux catalogues cibles et l'oracle indépendant restent utiles. Le journal de l'exécution locale indique une compilation réussie puis un export de sauvegarde refusé par le commandlet (code 1) ; ne pas le diagnostiquer ni le relancer. Aucun fichier de sauvegarde local supprimé par ce lot. À la bascule, porter MaxArmament à 5 et CurrentSaveVersion à 28, adapter les limites, les finitions, les métadonnées et les tests au modèle cible, refuser v27 et valider une partie neuve. Le nouveau catalogue XLSX est publié. L'ancien classeur sera retiré de l'autorité courante lors de la bascule. Le code actif reste N1–20 tant que les deux packages n'ont pas été adoptés simultanément avec la cible C++.
+
+## 17. Bascule LEVEL05.4
+
+Les armements utilisent N1–N5 et les autres objets utilisent N0. Les limites d’édition, d’inspection, de placement et de butin appliquent ce contrat. Le niveau des personnages et le d20 sont indépendants.
+
+La bascule adopte les deux DataAssets de l’export natif vérifié au §14. Le test `Grimrock.RPG.ARMEMENT.LEVEL05.CatalogueProfiles` compare les 410 profils natifs aux valeurs issues du classeur. Il contrôle les 65 profils passifs et le refus des niveaux N0 et N6 pour les armements.
+
+Les cinq finitions correspondent directement à N1–N5. L’effet persistant des cinq catalyseurs s’applique à N5. Deux redirections de propriété Unreal chargent les réglages sérialisés de rugosité et de gravures dans `BladeRoughnessDeltaN5` et `EngravingHighlightN5`. Les deux canaux utilisent le même coefficient calculé sur quatre intervalles.
+
+Une nouvelle partie utilise le format v28. Le lecteur exige cette version exacte et refuse v27. Le raccordement de la dorure et la recette visuelle des cinq grades relèvent de la suite du chantier.

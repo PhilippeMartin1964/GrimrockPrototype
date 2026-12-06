@@ -52,59 +52,59 @@ bool FWeaponTooltipFixedLevelsTest::RunTest(const FString&)
 {
     FGridCanonicalRegistryFixture Fixture;
     const FName DaggerId(TEXT("Weapon_AssassinDagger_01"));
-    FGridResolvedItem P1, P9;
+    FGridResolvedItem P1, P3;
     if (!TestTrue(TEXT("Canonical production ARM002 N1 resolves"),
         Fixture.Resolve(DaggerId, 1, P1)) ||
-        !TestTrue(TEXT("Canonical production ARM002 N9 resolves"),
-            Fixture.Resolve(DaggerId, 9, P9)) ||
+        !TestTrue(TEXT("Canonical production ARM002 N3 resolves"),
+            Fixture.Resolve(DaggerId, 3, P3)) ||
         !TestTrue(TEXT("Both levels are offensive armament"),
-            P1.bIsArmament && P9.bIsArmament &&
-            P1.Weapon.DamageDice.bEnabled && P9.Weapon.DamageDice.bEnabled))
+            P1.bIsArmament && P3.bIsArmament &&
+            P1.Weapon.DamageDice.bEnabled && P3.Weapon.DamageDice.bEnabled))
         return false;
     UGridItemSystemAsset* Root = Fixture.Registry->LoadConfiguredItemSystemForPreview();
     if (!TestNotNull(TEXT("Production ItemSystem root"), Root)) return false;
     const bool bRootDirty = Root->GetOutermost()->IsDirty();
 
     FGridWeaponTooltipPresentation N1;
-    FGridWeaponTooltipPresentation N9;
+    FGridWeaponTooltipPresentation N3;
     const bool bN1 = FGridWeaponTooltipProjection::Build( WeaponTooltipTests::MakeCanonicalItem(DaggerId, 1),
         N1, Fixture.Registry.Get());
-    const bool bN9 = FGridWeaponTooltipProjection::Build( WeaponTooltipTests::MakeCanonicalItem(DaggerId, 9),
-        N9, Fixture.Registry.Get());
+    const bool bN3 = FGridWeaponTooltipProjection::Build( WeaponTooltipTests::MakeCanonicalItem(DaggerId, 3),
+        N3, Fixture.Registry.Get());
     if (!TestTrue(TEXT("N1 profile resolved"), bN1) ||
-        !TestTrue(TEXT("N9 profile resolved"), bN9))
+        !TestTrue(TEXT("N3 profile resolved"), bN3))
         return false;
     TestEqual(TEXT("N1 real level"), N1.ItemLevel, 1);
-    TestEqual(TEXT("N9 real level"), N9.ItemLevel, 9);
+    TestEqual(TEXT("N3 real level"), N3.ItemLevel, 3);
     TestFalse(TEXT("ARM002 is an attacking weapon"), N1.bPassive);
     const FGridWeaponTooltipFact* Dice1 = WeaponTooltipTests::Find(N1, TEXT("WeaponDice"));
-    const FGridWeaponTooltipFact* Dice9 = WeaponTooltipTests::Find(N9, TEXT("WeaponDice"));
-    const FGridWeaponTooltipFact* Minimum9 = WeaponTooltipTests::Find(N9, TEXT("WeaponMinDamage"));
-    const FGridWeaponTooltipFact* Maximum9 = WeaponTooltipTests::Find(N9, TEXT("WeaponMaxDamage"));
+    const FGridWeaponTooltipFact* Dice3 = WeaponTooltipTests::Find(N3, TEXT("WeaponDice"));
+    const FGridWeaponTooltipFact* Minimum3 = WeaponTooltipTests::Find(N3, TEXT("WeaponMinDamage"));
+    const FGridWeaponTooltipFact* Maximum3 = WeaponTooltipTests::Find(N3, TEXT("WeaponMaxDamage"));
     if (!TestNotNull(TEXT("N1 dice fact"), Dice1) ||
-        !TestNotNull(TEXT("N9 dice fact"), Dice9) ||
-        !TestNotNull(TEXT("N9 minimum"), Minimum9) ||
-        !TestNotNull(TEXT("N9 maximum"), Maximum9))
+        !TestNotNull(TEXT("N3 dice fact"), Dice3) ||
+        !TestNotNull(TEXT("N3 minimum"), Minimum3) ||
+        !TestNotNull(TEXT("N3 maximum"), Maximum3))
         return false;
     const FString N1Suffix = P1.Weapon.DamageDice.FlatBonus == 0
         ? FString() : FString::Printf(TEXT(" + %d"), P1.Weapon.DamageDice.FlatBonus);
     TestEqual(TEXT("N1 formula exactly"), Dice1->ValueText.ToString(),
         FString::Printf(TEXT("%dd%d%s"), P1.Weapon.DamageDice.DiceCount,
             P1.Weapon.DamageDice.DiceSides, *N1Suffix));
-    TestEqual(TEXT("N9 minimum from actual dice"), Minimum9->ValueText.ToString(),
-        FString::FromInt(P9.Weapon.DamageDice.GetMinimumDamage()));
-    TestEqual(TEXT("N9 maximum from actual dice"), Maximum9->ValueText.ToString(),
-        FString::FromInt(P9.Weapon.DamageDice.GetMaximumDamage()));
-    const FGridWeaponTooltipFact* ActionPoints = WeaponTooltipTests::Find(N9, TEXT("WeaponAP"));
-    if (TestNotNull(TEXT("N9 PA fact"), ActionPoints))
+    TestEqual(TEXT("N3 minimum from actual dice"), Minimum3->ValueText.ToString(),
+        FString::FromInt(P3.Weapon.DamageDice.GetMinimumDamage()));
+    TestEqual(TEXT("N3 maximum from actual dice"), Maximum3->ValueText.ToString(),
+        FString::FromInt(P3.Weapon.DamageDice.GetMaximumDamage()));
+    const FGridWeaponTooltipFact* ActionPoints = WeaponTooltipTests::Find(N3, TEXT("WeaponAP"));
+    if (TestNotNull(TEXT("N3 PA fact"), ActionPoints))
     {
-        TestEqual(TEXT("N9 PA consistent with canonical catalogue"),
+        TestEqual(TEXT("N3 PA consistent with canonical catalogue"),
             ActionPoints->ValueText.ToString(),
-            FString::FromInt(P9.Weapon.ActionPointCost));
+            FString::FromInt(P3.Weapon.ActionPointCost));
     }
-    TestTrue(TEXT("N1 and N9 formulas differ when catalogue changes"),
-        P1.Weapon.DamageDice.FlatBonus == P9.Weapon.DamageDice.FlatBonus ||
-            !Dice1->ValueText.EqualTo(Dice9->ValueText));
+    TestTrue(TEXT("N1 and N3 formulas differ when catalogue changes"),
+        P1.Weapon.DamageDice.FlatBonus == P3.Weapon.DamageDice.FlatBonus ||
+            !Dice1->ValueText.EqualTo(Dice3->ValueText));
     TestEqual(TEXT("Production ItemSystem root untouched"),
         Root->GetOutermost()->IsDirty(), bRootDirty);
     return true;
@@ -119,17 +119,17 @@ bool FWeaponTooltipPassiveLegacyTest::RunTest(const FString&)
     FGridCanonicalRegistryFixture Fixture;
     const FName ShieldId(TEXT("Weapon_RoundShield_01"));
     FGridResolvedItem Shield;
-    if (!TestTrue(TEXT("Canonical ARM075 N12 resolves"),
-            Fixture.Resolve(ShieldId, 12, Shield)) ||
+    if (!TestTrue(TEXT("Canonical ARM075 N4 resolves"),
+            Fixture.Resolve(ShieldId, 4, Shield)) ||
         !TestTrue(TEXT("Shield is a passive ARM with physical armor"),
             Shield.bIsArmament && Shield.Weapon.PhysicalArmor > 0 &&
             !Shield.Weapon.DamageDice.bEnabled))
         return false;
 
     FGridWeaponTooltipPresentation Passive;
-    if (!TestTrue(TEXT("Passive level 12 resolved"),
+    if (!TestTrue(TEXT("Passive level 4 resolved"),
         FGridWeaponTooltipProjection::Build(
-            WeaponTooltipTests::MakeCanonicalItem(ShieldId, 12),
+            WeaponTooltipTests::MakeCanonicalItem(ShieldId, 4),
             Passive, Fixture.Registry.Get())))
         return false;
     TestTrue(TEXT("Passive shield flagged as passive"), Passive.bPassive);
@@ -142,7 +142,7 @@ bool FWeaponTooltipPassiveLegacyTest::RunTest(const FString&)
         WeaponTooltipTests::Find(Passive, TEXT("WeaponPhysicalArmor"));
     if (!TestNotNull(TEXT("Shield physical armor shown"), Armor))
         return false;
-    TestEqual(TEXT("Physical armor uses actual level 12"),
+    TestEqual(TEXT("Physical armor uses actual level 4"),
         Armor->ValueText.ToString(),
         FString::FromInt(Shield.Weapon.PhysicalArmor));
 
@@ -157,9 +157,9 @@ bool FWeaponTooltipPassiveLegacyTest::RunTest(const FString&)
         LegacyView.bHasProfile);
 
     FGridWeaponTooltipPresentation InvalidLevel;
-    TestFalse(TEXT("No guessing a level outside N1-N20"),
+    TestFalse(TEXT("No guessing a level outside N1-N5"),
         FGridWeaponTooltipProjection::Build(
-            WeaponTooltipTests::MakeCanonicalItem(ShieldId, 21),
+            WeaponTooltipTests::MakeCanonicalItem(ShieldId, 6),
             InvalidLevel, Fixture.Registry.Get()));
     TestFalse(TEXT("Invalid level remains empty"),
         InvalidLevel.bHasProfile);
@@ -178,9 +178,9 @@ bool FWeaponTooltipSlotIntegrationTest::RunTest(const FString&)
     const FName DaggerId(TEXT("Weapon_AssassinDagger_01"));
     FGridResolvedItem Dagger;
     if (!TestNotNull(TEXT("World-bound ItemSystem registry"), Registry) ||
-        !TestTrue(TEXT("Canonical ARM002 N9 resolves"),
-            Registry && Registry->ResolveItem(DaggerId, 9, Dagger)) ||
-        !TestTrue(TEXT("N9 dagger has a real weapon profile"),
+        !TestTrue(TEXT("Canonical ARM002 N3 resolves"),
+            Registry && Registry->ResolveItem(DaggerId, 3, Dagger)) ||
+        !TestTrue(TEXT("N3 dagger has a real weapon profile"),
             Dagger.bIsArmament && Dagger.Weapon.DamageDice.bEnabled))
         return false;
     UGridPartyInventoryComponent* Inventory = Fixture.MakeInventory();
@@ -202,7 +202,7 @@ bool FWeaponTooltipSlotIntegrationTest::RunTest(const FString&)
     UGridInventorySlotWidget* Slot = NewObject<UGridInventorySlotWidget>();
     Slot->SetOwnerInventoryWidget(Parent);
     Slot->InitializeInventorySlot(EGridInventoryUiSlotType::Inventory, 0);
-    FGridItemInstance Item = WeaponTooltipTests::MakeCanonicalItem(DaggerId, 9);
+    FGridItemInstance Item = WeaponTooltipTests::MakeCanonicalItem(DaggerId, 3);
     Slot->SetItem(Item);
 
     // Attach a genuinely equipped N1 to exercise the existing inventory comparison route.
@@ -213,15 +213,15 @@ bool FWeaponTooltipSlotIntegrationTest::RunTest(const FString&)
 
     const FGridItemTooltipView View = Slot->GetTooltipView();
     TestTrue(TEXT("Existing tooltip remains valid"), View.bValid);
-    TestTrue(TEXT("Actual N9 reaches WBP-facing read model"), View.WeaponProfile.bHasProfile);
-    TestEqual(TEXT("Real level reaches tooltip"), View.WeaponProfile.ItemLevel, 9);
+    TestTrue(TEXT("Actual N3 reaches WBP-facing read model"), View.WeaponProfile.bHasProfile);
+    TestEqual(TEXT("Real level reaches tooltip"), View.WeaponProfile.ItemLevel, 3);
     const FGridWeaponTooltipFact* Dice = WeaponTooltipTests::Find(
         View.WeaponProfile, TEXT("WeaponDice"));
     if (!TestNotNull(TEXT("Dice forwarded to slot view"), Dice))
         return false;
     const auto& Profile = Dagger.Weapon.DamageDice;
     const FString Suffix = Profile.FlatBonus == 0 ? FString() : FString::Printf(TEXT(" + %d"), Profile.FlatBonus);
-    TestEqual(TEXT("Slot presents the actual N9 dice"), Dice->ValueText.ToString(),
+    TestEqual(TEXT("Slot presents the actual N3 dice"), Dice->ValueText.ToString(),
         FString::Printf(TEXT("%dd%d%s"), Profile.DiceCount, Profile.DiceSides, *Suffix));
     const FGridItemTooltipEquipmentComparison* WeaponComp =
         View.EquipmentComparisons.FindByPredicate(
@@ -265,10 +265,10 @@ bool FWeaponTooltipRealComparisonTest::RunTest(const FString&)
     FGridCanonicalRegistryFixture Fixture;
     const FName DaggerId(TEXT("Weapon_AssassinDagger_01"));
     const FName ShieldId(TEXT("Weapon_RoundShield_01"));
-    FGridResolvedItem P9, P1, S12, S1;
-    if (!TestTrue(TEXT("Canonical ARM002 N9 resolves"), Fixture.Resolve(DaggerId, 9, P9)) ||
+    FGridResolvedItem P3, P1, S4, S1;
+    if (!TestTrue(TEXT("Canonical ARM002 N3 resolves"), Fixture.Resolve(DaggerId, 3, P3)) ||
         !TestTrue(TEXT("Canonical ARM002 N1 resolves"), Fixture.Resolve(DaggerId, 1, P1)) ||
-        !TestTrue(TEXT("Canonical ARM075 N12 resolves"), Fixture.Resolve(ShieldId, 12, S12)) ||
+        !TestTrue(TEXT("Canonical ARM075 N4 resolves"), Fixture.Resolve(ShieldId, 4, S4)) ||
         !TestTrue(TEXT("Canonical ARM075 N1 resolves"), Fixture.Resolve(ShieldId, 1, S1)))
         return false;
     UGridItemSystemAsset* Root = Fixture.Registry->LoadConfiguredItemSystemForPreview();
@@ -276,10 +276,10 @@ bool FWeaponTooltipRealComparisonTest::RunTest(const FString&)
     const bool bBeforeRoot = Root->GetOutermost()->IsDirty();
 
     TArray<FGridWeaponTooltipComparisonFact> Facts;
-    const FGridItemInstance N9 = WeaponTooltipTests::MakeCanonicalItem(DaggerId, 9);
+    const FGridItemInstance N3 = WeaponTooltipTests::MakeCanonicalItem(DaggerId, 3);
     const FGridItemInstance N1 = WeaponTooltipTests::MakeCanonicalItem(DaggerId, 1);
     if (!TestTrue(TEXT("Two canonical ARM002 weapon levels comparable"),
-        FGridWeaponTooltipProjection::BuildComparison( N9, N1, Facts, Fixture.Registry.Get())))
+        FGridWeaponTooltipProjection::BuildComparison( N3, N1, Facts, Fixture.Registry.Get())))
         return false;
     const auto* Min = Facts.FindByPredicate([](const FGridWeaponTooltipComparisonFact& F)
     {
@@ -294,21 +294,21 @@ bool FWeaponTooltipRealComparisonTest::RunTest(const FString&)
         return false;
     TestTrue(TEXT("Same damage semantics permit numeric delta"), Min->bHasDelta);
     TestEqual(TEXT("Minimum damage from exact canonical levels"), Min->Delta,
-        static_cast<float>(P9.Weapon.DamageDice.GetMinimumDamage() -
+        static_cast<float>(P3.Weapon.DamageDice.GetMinimumDamage() -
             P1.Weapon.DamageDice.GetMinimumDamage()));
     TestFalse(TEXT("Dice formulas are not arithmetic deltas"), Dice->bHasDelta);
 
     TArray<FGridWeaponTooltipComparisonFact> Incompatible;
     TestFalse(TEXT("Weapon and shield have incomparable attack roles"),
-        FGridWeaponTooltipProjection::BuildComparison( N9,
-            WeaponTooltipTests::MakeCanonicalItem(ShieldId, 12),
+        FGridWeaponTooltipProjection::BuildComparison( N3,
+            WeaponTooltipTests::MakeCanonicalItem(ShieldId, 4),
             Incompatible, Fixture.Registry.Get()));
     TestEqual(TEXT("Incompatible roles leave no partial comparison"),
         Incompatible.Num(), 0);
 
     TArray<FGridWeaponTooltipComparisonFact> ShieldFacts;
     if (!TestTrue(TEXT("Two canonical passive shield levels comparable"),
-        FGridWeaponTooltipProjection::BuildComparison( WeaponTooltipTests::MakeCanonicalItem(ShieldId, 12), WeaponTooltipTests::MakeCanonicalItem(ShieldId, 1),
+        FGridWeaponTooltipProjection::BuildComparison( WeaponTooltipTests::MakeCanonicalItem(ShieldId, 4), WeaponTooltipTests::MakeCanonicalItem(ShieldId, 1),
             ShieldFacts, Fixture.Registry.Get())))
         return false;
     TestTrue(TEXT("No fictitious shield dice"),
@@ -322,8 +322,8 @@ bool FWeaponTooltipRealComparisonTest::RunTest(const FString&)
     });
     if (!TestNotNull(TEXT("Canonical shield armor comparison"), Armor))
         return false;
-    TestEqual(TEXT("Shield delta from canonical N12 and N1"), Armor->Delta,
-        static_cast<float>(S12.Weapon.PhysicalArmor - S1.Weapon.PhysicalArmor));
+    TestEqual(TEXT("Shield delta from canonical N4 and N1"), Armor->Delta,
+        static_cast<float>(S4.Weapon.PhysicalArmor - S1.Weapon.PhysicalArmor));
     TestEqual(TEXT("ItemSystem root not mutated"),
         Root->GetOutermost()->IsDirty(), bBeforeRoot);
     return true;

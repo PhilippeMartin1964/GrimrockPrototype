@@ -55,7 +55,7 @@ bool FGridClean064X24PointerlessKits::RunTest(const FString&)
 	Class->ClassId = TEXT("Warrior");
 	FRPGStartingEquipmentKit& Kit = Class->StartingEquipmentKits.AddDefaulted_GetRef();
 	Kit.KitId = TEXT("X24_PointerlessKit");
-	ARMCLEAN064X24::Add(Class.Get(), TEXT("Weapon_Dagger_01"), 20,
+	ARMCLEAN064X24::Add(Class.Get(), TEXT("Weapon_Dagger_01"), 5,
 		EGridEquipmentSlot::MainHand);
 	ARMCLEAN064X24::Add(Class.Get(), TEXT("Item_Torch"), 0);
 	ARMCLEAN064X24::Add(Class.Get(), TEXT("Item_Arrows_01"), 0,
@@ -71,7 +71,7 @@ bool FGridClean064X24PointerlessKits::RunTest(const FString&)
 	FGridCharacterEquipmentState Equipment;
 
 	FString Error;
-	if (!TestTrue(TEXT("Mixed N20 ARM / N0 non-ARM kit succeeds"),
+	if (!TestTrue(TEXT("Mixed N5 ARM / N0 non-ARM kit succeeds"),
 		FRPGStartingEquipmentService::TryBuildKit(Class.Get(), Kit.KitId,
 			Character, Equipment, Error, Registry.Get())))
 	{
@@ -84,7 +84,7 @@ bool FGridClean064X24PointerlessKits::RunTest(const FString&)
 		!TestEqual(TEXT("Chosen kit persisted"), Character.StartingEquipmentKitId, Kit.KitId) ||
 		!TestEqual(TEXT("ARM in main hand"), Equipment.MainHand.ItemDefinitionId,
 			FName(TEXT("Weapon_Dagger_01"))) ||
-		!TestEqual(TEXT("ARM physical N20 kept"), Equipment.MainHand.ItemLevel, 20) ||
+		!TestEqual(TEXT("ARM physical N5 kept"), Equipment.MainHand.ItemLevel, 5) ||
 		!TestTrue(TEXT("ARM has stable instance GUID"), Equipment.MainHand.RuntimeObjectId.IsValid()) ||
 		!TestFalse(TEXT("No off hand invented"), Equipment.OffHand.IsValid()) ||
 		!TestEqual(TEXT("Torch in first bag slot"),
@@ -118,7 +118,7 @@ bool FGridClean064X24PointerlessKits::RunTest(const FString&)
 	{
 		return false;
 	}
-	Kit.Items[0].ItemLevel = 20;
+	Kit.Items[0].ItemLevel = 5;
 
 	// Registered non-ARM N1 is invalid. Even a later kit entry cannot
 	// commit a partial set of otherwise valid items.
@@ -170,7 +170,7 @@ bool FGridClean064X24PointerlessKits::RunTest(const FString&)
 	Hands->ClassId = TEXT("Warrior");
 	FRPGStartingEquipmentKit& HandKit = Hands->StartingEquipmentKits.AddDefaulted_GetRef();
 	HandKit.KitId = TEXT("X24_CanonicalHands");
-	ARMCLEAN064X24::Add(Hands.Get(), TEXT("Weapon_ShortBow_01"), 6,
+	ARMCLEAN064X24::Add(Hands.Get(), TEXT("Weapon_ShortBow_01"), 2,
 		EGridEquipmentSlot::OffHand);
 	FGridCharacterInventoryState BowCharacter = ARMCLEAN064X24::NewCharacter();
 	FGridCharacterEquipmentState BowEquipment;
@@ -187,7 +187,7 @@ bool FGridClean064X24PointerlessKits::RunTest(const FString&)
 		return false;
 	}
 
-	ARMCLEAN064X24::Add(Hands.Get(), TEXT("Weapon_RoundShield_01"), 7,
+	ARMCLEAN064X24::Add(Hands.Get(), TEXT("Weapon_RoundShield_01"), 3,
 		EGridEquipmentSlot::OffHand);
 	BowCharacter = ARMCLEAN064X24::NewCharacter();
 	BowEquipment = FGridCharacterEquipmentState();
@@ -204,7 +204,7 @@ bool FGridClean064X24PointerlessKits::RunTest(const FString&)
 		return false;
 	}
 
-	AddInfo(TEXT("[ARM-CLEAN06.4X.24] pointerless ARM N20, non-ARM N0, "
+	AddInfo(TEXT("[ARM-CLEAN06.4X.24] pointerless ARM N5, non-ARM N0, "
 		"stacking, both-hand policy, invalid levels and transactional failures."));
 	return true;
 }
@@ -232,7 +232,7 @@ bool FGridClean064X43CanonicalStarterAuthority::RunTest(const FString&)
     }
 
     FGridResolvedItem Sword, Arrows, Torch;
-    if (!TestTrue(TEXT("Real sword N20"), Registry->ResolveItem(TEXT("Weapon_StraightSword_01"), 20, Sword)) ||
+    if (!TestTrue(TEXT("Real sword N5"), Registry->ResolveItem(TEXT("Weapon_StraightSword_01"), 5, Sword)) ||
         !TestTrue(TEXT("Real arrows N0"), Registry->ResolveItem(TEXT("Item_Arrows_01"), 0, Arrows)) ||
         !TestTrue(TEXT("Real torch N0"), Registry->ResolveItem(TEXT("Item_Torch"), 0, Torch)) ||
         !TestTrue(TEXT("Canonical arrows are stackable"), Arrows.MaxStack >= 3) ||
@@ -247,7 +247,7 @@ bool FGridClean064X43CanonicalStarterAuthority::RunTest(const FString&)
     FRPGStartingEquipmentKit& Kit = Class->StartingEquipmentKits.AddDefaulted_GetRef();
     Kit.KitId = TEXT("X43_MixedExplicitNative");
 
-    ARMCLEAN064X24::Add(Class.Get(), Sword.ItemId, 20);
+    ARMCLEAN064X24::Add(Class.Get(), Sword.ItemId, 5);
     ARMCLEAN064X24::Add(Class.Get(), Arrows.ItemId, 0, EGridEquipmentSlot::None, 3);
     ARMCLEAN064X24::Add(Class.Get(), Torch.ItemId, 0, EGridEquipmentSlot::OffHand);
 
@@ -263,8 +263,8 @@ bool FGridClean064X43CanonicalStarterAuthority::RunTest(const FString&)
         return false;
     }
 
-    return TestEqual(TEXT("Canonical sword N20 level retained"),
-            Character.InventorySlots[0].Item.ItemLevel, 20) &&
+    return TestEqual(TEXT("Canonical sword N5 level retained"),
+            Character.InventorySlots[0].Item.ItemLevel, 5) &&
         TestEqual(TEXT("Canonical sword light not overwritten by old definition"),
             Character.InventorySlots[0].Item.bLightsEnabled,
             Sword.LightEmitter.bDefaultEnabled) &&

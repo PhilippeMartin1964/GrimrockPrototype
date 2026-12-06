@@ -31,10 +31,10 @@ bool FGridClean063AJWorldItemLevels::RunTest(const FString&)
 	for (const FName Id : Arms)
 	{
 		FixtureId = Id;
-		for (const int32 Level : {1, 20})
+		for (const int32 Level : {1, 5})
 		{
 			FGridResolvedItem Canonical;
-			if (!TestTrue(TEXT("Real N1/N20 ARM profile exists"),
+			if (!TestTrue(TEXT("Real N1/N5 ARM profile exists"),
 				Registry->ResolveItem(Id, Level, Canonical))) return false;
 			const auto Placed = FGridWorldItemLevelReadModel::ResolveAuthoredPlacement(
 				Registry.Get(), Id, Level);
@@ -61,26 +61,26 @@ bool FGridClean063AJWorldItemLevels::RunTest(const FString&)
 		TestFalse(TEXT("Authored N0 without definition cannot invent default"),
 			FGridWorldItemLevelReadModel::ResolveAuthoredPlacement(
 				Registry.Get(), Id, 0).bResolved);
-		TestTrue(TEXT("Id-only fixed N20 uses canonical"), 
+		TestTrue(TEXT("Id-only fixed N5 uses canonical"),
 			FGridWorldItemLevelReadModel::ResolvePersistedInstance(
-				Registry.Get(), Id, 20).bResolved);
+				Registry.Get(), Id, 5).bResolved);
 	}
 	FixtureId = TEXT("Weapon_RoundShield_01");
 	TestFalse(TEXT("Invalid authored default N0 rejected, no forced N1"),
 		FGridWorldItemLevelReadModel::ResolveAuthoredPlacement(
 			Registry.Get(), FixtureId, 0).bResolved);
-	TestFalse(TEXT("Known ARM invalid N21 has no legacy fallback"),
+	TestFalse(TEXT("Known ARM invalid N6 has no legacy fallback"),
 		FGridWorldItemLevelReadModel::ResolvePersistedInstance(
-			Registry.Get(), FixtureId, 21).bResolved);
+			Registry.Get(), FixtureId, 6).bResolved);
 	// A registered ItemId does not borrow the obsolete definition ID.
 	FGridResolvedItem RealGreatAxe;
-	if (!TestTrue(TEXT("Real N7 great axe in canonical catalogue"),
-		Registry->ResolveItem(TEXT("Weapon_GreatAxe_01"), 7, RealGreatAxe))) return false;
+	if (!TestTrue(TEXT("Real N3 great axe in canonical catalogue"),
+		Registry->ResolveItem(TEXT("Weapon_GreatAxe_01"), 3, RealGreatAxe))) return false;
 	const auto RegisteredMismatch = FGridWorldItemLevelReadModel::ResolvePersistedInstance(
-		Registry.Get(), TEXT("Weapon_GreatAxe_01"), 7);
-	TestTrue(TEXT("World registered N7 cannot be rejected by stale pointer"),
+		Registry.Get(), TEXT("Weapon_GreatAxe_01"), 3);
+	TestTrue(TEXT("World registered N3 cannot be rejected by stale pointer"),
 		RegisteredMismatch.bRegisteredIdentity && RegisteredMismatch.bResolved &&
-		RegisteredMismatch.FixedItemLevel == 7 &&
+		RegisteredMismatch.FixedItemLevel == 3 &&
 		FMath::IsNearlyEqual(RegisteredMismatch.UnitWeightKg, RealGreatAxe.WeightKg));
 	TestEqual(TEXT("World registered name remains canonical"),
 		RegisteredMismatch.DisplayName.ToString(), RealGreatAxe.DisplayName.ToString());
@@ -102,9 +102,9 @@ bool FGridClean063AJWorldItemLevels::RunTest(const FString&)
 	TestFalse(TEXT("Canonical ammo cannot be assigned N1 in placement"),
 		FGridWorldItemLevelReadModel::ResolveAuthoredPlacement(
 			Registry.Get(), FixtureId, 1).bResolved);
-	TestFalse(TEXT("Canonical ammo cannot be assigned N20 in world drop"),
+	TestFalse(TEXT("Canonical ammo cannot be assigned N5 in world drop"),
 		FGridWorldItemLevelReadModel::ResolvePersistedInstance(
-			Registry.Get(), FixtureId, 20).bResolved);
+			Registry.Get(), FixtureId, 5).bResolved);
 
 	FixtureId = TEXT("LegacyWorld_AJ");
 	const auto Legacy = FGridWorldItemLevelReadModel::ResolvePersistedInstance(

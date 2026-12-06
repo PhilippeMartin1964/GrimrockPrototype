@@ -96,11 +96,11 @@ bool FGridClean064X25PointerlessEditorPreview::RunTest(const FString&)
 	Placement.CellX = 0;
 	Placement.CellY = 0;
 	Placement.ItemId = TEXT("Weapon_Dagger_01");
-	Placement.ItemLevel = 20;
+	Placement.ItemLevel = 5;
 	Placement.Quantity = 1;
 
 	FGridResolvedItem Expected;
-	if (!TestTrue(TEXT("Real N20 ARM resolves"), F.Registry->ResolveItem(
+	if (!TestTrue(TEXT("Real N5 ARM resolves"), F.Registry->ResolveItem(
 			Placement.ItemId, Placement.ItemLevel, Expected)))
 	{
 		return false;
@@ -109,7 +109,7 @@ bool FGridClean064X25PointerlessEditorPreview::RunTest(const FString&)
 		F.Registry, Placement);
 	if (!TestTrue(TEXT("Explicit canonical ItemId recognized without legacy asset"),
 			Preflight.bRegisteredIdentity && Preflight.bResolved) ||
-		!TestEqual(TEXT("Physical N20 level preserved"), Preflight.EffectiveItemLevel, 20) ||
+		!TestEqual(TEXT("Physical N5 level preserved"), Preflight.EffectiveItemLevel, 5) ||
 		!TestTrue(TEXT("Preview mesh is canonical"), Preflight.WorldMesh == Expected.WorldMesh) ||
 		!TestTrue(TEXT("Preview transform is canonical"),
 			Preflight.WorldTransform.Equals(Expected.WorldVisualTransform)))
@@ -164,7 +164,7 @@ bool FGridClean064X25PointerlessEditorPreview::RunTest(const FString&)
 		return false;
 	}
 
-	Placement.ItemLevel = 20;
+	Placement.ItemLevel = 5;
 	Placement.ItemId = TEXT("Weapon_Dagger_01");
 	if (!TestNull(TEXT("Old placement source cannot be represented"), FGridLooseItemInstance::StaticStruct()->FindPropertyByName(TEXT("ItemDefinition"))))
 		return false;
@@ -190,7 +190,7 @@ bool FGridClean064X25PointerlessEditorPreview::RunTest(const FString&)
 		return false;
 	}
 
-	AddInfo(TEXT("[ARM-CLEAN06.4X.25] pointerless registered ARM N20 editor preview actor, "
+	AddInfo(TEXT("[ARM-CLEAN06.4X.25] pointerless registered ARM N5 editor preview actor, "
 		"N1/N0 physical validation, non-ARM N0, missing registry and bad source."));
 	return true;
 }

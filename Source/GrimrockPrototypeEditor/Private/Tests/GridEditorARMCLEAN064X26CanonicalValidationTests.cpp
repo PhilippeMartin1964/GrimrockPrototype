@@ -33,8 +33,8 @@ bool FGridEditorClean064X26CanonicalAuthoring::RunTest(const FString&)
 	const FName Arrows(TEXT("Item_Arrows_01"));
 	if (!TestTrue(TEXT("Persisted ARM N1 legal"),
 			FGridEditorItemLevelPolicy::CanAuthorItemLevel(Registry.Get(), Dagger, 1)) ||
-		!TestTrue(TEXT("Persisted ARM N20 legal"),
-			FGridEditorItemLevelPolicy::CanAuthorItemLevel(Registry.Get(), Dagger, 20)) ||
+		!TestTrue(TEXT("Persisted ARM N5 legal"),
+			FGridEditorItemLevelPolicy::CanAuthorItemLevel(Registry.Get(), Dagger, 5)) ||
 		!TestFalse(TEXT("Persisted ARM N0 forbidden"),
 			FGridEditorItemLevelPolicy::CanAuthorItemLevel(Registry.Get(), Dagger, 0)) ||
 		!TestTrue(TEXT("Unlevelled ammo N0 legal"),
@@ -83,7 +83,7 @@ bool FGridEditorClean064X26CanonicalAuthoring::RunTest(const FString&)
 	Loose.CellX = 1;
 	Loose.CellY = 1;
 	Loose.ItemId = Dagger;
-	Loose.ItemLevel = 20;
+	Loose.ItemLevel = 5;
 	Loose.Quantity = 1;
 	const FGuid LooseId = Loose.InstanceId;
 
@@ -113,7 +113,7 @@ bool FGridEditorClean064X26CanonicalAuthoring::RunTest(const FString&)
 			HasSpecificError(Initially, LooseId, TEXT("ItemDefinition"))) ||
 		!TestFalse(TEXT("Valid pointerless spawn has no definition error"),
 			HasSpecificError(Initially, SpawnId, TEXT("ItemDefinition"))) ||
-		!TestFalse(TEXT("Valid physical ARM N20 has no canonical error"),
+		!TestFalse(TEXT("Valid physical ARM N5 has no canonical error"),
 			HasSpecificError(Initially, LooseId, TEXT("Canonical item placement"))) ||
 		!TestFalse(TEXT("Valid physical arrows N0 have no canonical error"),
 			HasSpecificError(Initially, SpawnId, TEXT("Canonical item placement"))))
@@ -152,7 +152,7 @@ bool FGridEditorClean064X26CanonicalAuthoring::RunTest(const FString&)
 	TArray<FGridLevelValidationMessage> Messages = Editor->ValidateCurrentLevel();
 	const bool bRejectN0 = HasSpecificError(
 		Messages, LooseId, TEXT("Canonical item placement"));
-	Loose.ItemLevel = 20;
+	Loose.ItemLevel = 5;
 	const bool bSchemaClean = TestNull(TEXT("Contradictory source is no longer representable"), FGridLooseItemInstance::StaticStruct()->FindPropertyByName(TEXT("ItemDefinition")));
 	const FName SavedId = Loose.ItemId;
 	Loose.ItemId = NAME_None;

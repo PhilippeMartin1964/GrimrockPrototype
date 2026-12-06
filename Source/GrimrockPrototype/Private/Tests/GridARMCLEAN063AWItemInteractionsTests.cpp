@@ -106,13 +106,13 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
     if (!TestTrue(TEXT("Production canonical ItemSystem and party"), F.Ready())) return false;
 
     const FName KnifeId(TEXT("Weapon_ThrowingKnife_01"));
-    for (int32 Level : {1, 20})
+    for (int32 Level : {1, 5})
     {
         const FGridItemInstance Knife = F.Make(KnifeId, Level);
         FGridResolvedItem Canonical;
         const bool bResolved = F.Registry->ResolvePhysicalItem(Knife, Canonical);
         const auto Use = FGridQuickItemUseReadModel::Project(F.Registry, bResolved ? &Canonical : nullptr, F.Registry->ContainsItem(KnifeId));
-        TestTrue(TEXT("Actual N1/N20 armament has canonical identity"),
+        TestTrue(TEXT("Actual N1/N5 armament has canonical identity"),
             F.Registry->ContainsItem(KnifeId) && bResolved);
         TestTrue(TEXT("Specialized throwing ARM supports physical utility hotbar"),
             GridItemInteraction::CanBindHotbar(Knife, Canonical, Use) &&
@@ -127,13 +127,13 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
             F.HasAction(Knife, EGridItemActionType::AddToHotbar, &Enabled) && Enabled);
     }
 
-    for (int32 InvalidLevel : {0, 21})
+    for (int32 InvalidLevel : {0, 6})
     {
         const FGridItemInstance BadItem = F.Make(KnifeId, InvalidLevel);
         FGridResolvedItem Bad;
         const bool bResolved = F.Registry->ResolvePhysicalItem(BadItem, Bad);
         const auto Use = FGridQuickItemUseReadModel::Project(F.Registry, bResolved ? &Bad : nullptr, true);
-        TestTrue(TEXT("Known N0/N21 is classified before instance validation"), F.Registry->ContainsItem(KnifeId));
+        TestTrue(TEXT("Known N0/N6 is classified before instance validation"), F.Registry->ContainsItem(KnifeId));
         TestFalse(TEXT("Invalid registered level refuses legacy capabilities"), bResolved ||
             GridItemInteraction::CanRead(BadItem, Bad) || GridItemInteraction::CanBindHotbar(BadItem, Bad, Use));
     }
@@ -182,7 +182,7 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
     TestFalse(TEXT("Resolved snapshot for another identity cannot authorize Read"),
         GridItemInteraction::CanRead(UnknownWithText, GenuineRead));
 
-    const FGridItemInstance Incoming = F.Make(KnifeId, 20);
+    const FGridItemInstance Incoming = F.Make(KnifeId, 5);
     if (!TestTrue(TEXT("Real canonical knife enters inventory without old DA"),
         F.Inventory->AddItemToCharacterInventory(0, Incoming))) return false;
     const FGridCharacterInventoryState& Character = F.Inventory->PartyInventoryState.ActiveCharacters[0];
@@ -191,12 +191,12 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
         {
             return !S.IsEmpty() && S.Item.ItemDefinitionId == KnifeId;
         });
-    if (!TestNotNull(TEXT("N20 physical inventory slot"), Slot)) return false;
+    if (!TestNotNull(TEXT("N5 physical inventory slot"), Slot)) return false;
     if (!TestTrue(TEXT("Context menu can bind the real inventory item"),
         F.HasAction(Slot->Item, EGridItemActionType::AddToHotbar))) return false;
     FGridItemInstance Stale = Slot->Item;
     Stale.ItemLevel = 1;
-    TestFalse(TEXT("Same GUID and ID cannot bind a stale N1 drag of an N20 knife"),
+    TestFalse(TEXT("Same GUID and ID cannot bind a stale N1 drag of an N5 knife"),
         F.Inventory->SetCharacterCombatHotbarBindingFromItem(
             0, 2, Stale, EGridEquipmentSlot::None));
     FGridCombatHotbarBinding Before;
@@ -233,7 +233,7 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
     TestTrue(TEXT("Failed self-consumption retains source item"),
         F.Inventory->CountItemDefinitionInCharacterInventory(0, KnifeId) == 1);
     // The same contract applies to equipped weapon shortcuts.
-    FGridItemInstance Sword = F.Make(TEXT("Weapon_StraightSword_01"), 20);
+    FGridItemInstance Sword = F.Make(TEXT("Weapon_StraightSword_01"), 5);
     Sword.OwnerGuid = Character.CharacterId;
     Sword.OwnerCharacterIndex = 0;
     Sword.OwnerType = EGridItemOwnerType::EquipmentSlot;
@@ -244,7 +244,7 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
     Main = Sword;
     FGridItemInstance StaleSword = Sword;
     StaleSword.ItemLevel = 1;
-    TestFalse(TEXT("Stale N1 equipped snapshot cannot authorize an N20 shortcut"),
+    TestFalse(TEXT("Stale N1 equipped snapshot cannot authorize an N5 shortcut"),
         F.Inventory->SetCharacterCombatHotbarBindingFromItem(0, 3, StaleSword, EGridEquipmentSlot::MainHand));
     Main.Quantity = 2;
     TestFalse(TEXT("Malformed equipped quantity cannot authorize a shortcut"),
@@ -254,7 +254,7 @@ bool FGridARMCLEAN063AWInteractionIdentityTest::RunTest(const FString&)
     TestFalse(TEXT("Actual equipped source must belong to selected character"),
         F.Inventory->SetCharacterCombatHotbarBindingFromItem(0, 3, Sword, EGridEquipmentSlot::MainHand));
     Main.OwnerGuid = Sword.OwnerGuid;
-    TestTrue(TEXT("Actual N20 equipped item binds a canonical attack"),
+    TestTrue(TEXT("Actual N5 equipped item binds a canonical attack"),
         F.Inventory->SetCharacterCombatHotbarBindingFromItem(0, 3, Sword, EGridEquipmentSlot::MainHand));
     return !HasAnyErrors();
 }

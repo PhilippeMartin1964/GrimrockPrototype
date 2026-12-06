@@ -179,9 +179,9 @@ namespace ARMCLEAN063BD
             Test.TestTrue(TEXT("Known ARM N0 fails closed"),
                 FGridWorldPickupIdentityReadModel::Resolve(
                     Sword, Sword->ItemDefinitionId, 0).IsNone());
-            Test.TestEqual(TEXT("Known ARM N20 preserved"),
+            Test.TestEqual(TEXT("Known ARM N5 preserved"),
                 FGridWorldPickupIdentityReadModel::Resolve(
-                    Sword, Sword->ItemDefinitionId, 20), Sword->ItemDefinitionId);
+                    Sword, Sword->ItemDefinitionId, 5), Sword->ItemDefinitionId);
 
             // Creation accepts only a registered definition ID in this world.
             Test.TestNull(TEXT("Configured world refuses unknown canonical identity"),

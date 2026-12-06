@@ -27,7 +27,7 @@ bool FGridClean063ADEquipmentContributions::RunTest(const FString&)
 	FName FixtureId;
 	const FName Ids[] = {TEXT("Weapon_MainGauche_01"), TEXT("Weapon_RoundShield_01"),
 		TEXT("Weapon_HolyAegis_01"), TEXT("Weapon_StraightSword_01")};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName Id : Ids)
 	{
 		for (const int32 Level : Levels)
@@ -45,9 +45,9 @@ bool FGridClean063ADEquipmentContributions::RunTest(const FString&)
 
 			const FGridEquipmentStatBonus Bonuses =
 				FGridEquipmentContributionReadModel::ResolveStatBonuses(Registry.Get(), Equipped);
-			TestEqual(TEXT("Physical armor uses canonical N1-N20"), Bonuses.ArmorBonus,
+			TestEqual(TEXT("Physical armor uses canonical N1-N5"), Bonuses.ArmorBonus,
 				Canonical.Weapon.PhysicalArmor);
-			TestEqual(TEXT("Magical armor uses canonical N1-N20"), Bonuses.MagicalArmorBonus,
+			TestEqual(TEXT("Magical armor uses canonical N1-N5"), Bonuses.MagicalArmorBonus,
 				Canonical.Weapon.MagicalArmor);
 			FGridEquipmentStatBonus Expected;
 			Expected.ArmorBonus = Canonical.Weapon.PhysicalArmor;
@@ -71,7 +71,7 @@ bool FGridClean063ADEquipmentContributions::RunTest(const FString&)
 				FGridEquipmentStatBonus::StaticStruct()->CompareScriptStruct(&WrongIdentity, &Expected, 0));
 			TestTrue(TEXT("Wrong identity cannot affect resistance"),
 				FGridEquipmentContributionReadModel::ResolveResistances(Registry.Get(), Equipped).IsEmpty());
-			for (const int32 InvalidLevel : {0, 21})
+			for (const int32 InvalidLevel : {0, 6})
 			{
 				Equipped.ItemLevel = InvalidLevel;
 				const FGridEquipmentStatBonus Invalid =
@@ -87,11 +87,11 @@ bool FGridClean063ADEquipmentContributions::RunTest(const FString&)
 	FGridItemInstance NoOld;
 	NoOld.RuntimeObjectId = FGuid::NewGuid();
 	NoOld.ItemDefinitionId = TEXT("Weapon_RoundShield_01");
-	NoOld.ItemLevel = 20;
+	NoOld.ItemLevel = 5;
 	NoOld.Quantity = 1;
 	FGridResolvedItem Shield;
-	if (!TestTrue(TEXT("Canonical N20 round shield exists"),
-		Registry->ResolveItem(NoOld.ItemDefinitionId, 20, Shield))) return false;
+	if (!TestTrue(TEXT("Canonical N5 round shield exists"),
+		Registry->ResolveItem(NoOld.ItemDefinitionId, 5, Shield))) return false;
 	const FGridEquipmentStatBonus WithoutDefinition =
 		FGridEquipmentContributionReadModel::ResolveStatBonuses(Registry.Get(), NoOld);
 	TestEqual(TEXT("Canonical shield armor survives missing old definition"),

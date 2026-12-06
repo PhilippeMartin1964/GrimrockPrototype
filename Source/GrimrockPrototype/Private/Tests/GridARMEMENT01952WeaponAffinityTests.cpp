@@ -36,11 +36,11 @@ bool FGridARMEMENT01952ProjectionCoverage::RunTest(const FString&)
         const FName Id(*FString::Printf(TEXT("ARM%03d"), Index));
         const FGridWeaponArchetype* Row = Root->WeaponCatalogue->Find(Id);
         if (!TestNotNull(TEXT("Canonical numeric archetype is authored"), Row)) continue;
-        FGridResolvedWeapon N1, N20;
+        FGridResolvedWeapon N1, N5;
         if (TestTrue(TEXT("Both physical edge profiles from canonical authoring"),
-            Row->TryResolve(1, N1) && Row->TryResolve(20, N20))) NumericProfiles += 20;
+            Row->TryResolve(1, N1) && Row->TryResolve(5, N5))) NumericProfiles += 5;
     }
-    TestEqual(TEXT("1640 complete source profiles"), NumericProfiles, 1640);
+    TestEqual(TEXT("410 complete source profiles"), NumericProfiles, 410);
     return !HasAnyErrors();
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridARMEMENT01952Examples,

@@ -49,19 +49,19 @@ bool FGridClean063APDualWield::RunTest(const FString&)
 	FGridCharacterEquipmentState& Equipment = Inventory->PartyInventoryState.ActiveEquipment[0];
 	Equipment.MainHand = ARMCLEAN063AP::MakeItem(TEXT("Weapon_Dagger_01"), 3,
 		Character.CharacterId, EGridEquipmentSlot::MainHand);
-	Equipment.OffHand = ARMCLEAN063AP::MakeItem(TEXT("Weapon_MainGauche_01"), 19,
+	Equipment.OffHand = ARMCLEAN063AP::MakeItem(TEXT("Weapon_MainGauche_01"), 4,
 		Character.CharacterId, EGridEquipmentSlot::OffHand);
 	const FGuid MainId = Equipment.MainHand.RuntimeObjectId;
 	const FGuid OffId = Equipment.OffHand.RuntimeObjectId;
-	FGridResolvedItem MainN3, OffN19;
+	FGridResolvedItem MainN3, OffN4;
 	if (!TestTrue(TEXT("Real ARM001 N3 profile"), Registry->ResolveItem(
 			Equipment.MainHand.ItemDefinitionId, 3, MainN3)) ||
-		!TestTrue(TEXT("Real ARM013 N19 profile"), Registry->ResolveItem(
-			Equipment.OffHand.ItemDefinitionId, 19, OffN19))) return false;
+		!TestTrue(TEXT("Real ARM013 N4 profile"), Registry->ResolveItem(
+			Equipment.OffHand.ItemDefinitionId, 4, OffN4))) return false;
 	TestTrue(TEXT("Main is authorized attack source"),
 		MainN3.Weapon.HasAttackSourceInHand(EGridEquipmentSlot::MainHand));
 	TestTrue(TEXT("Off is authorized attack source"),
-		OffN19.Weapon.HasAttackSourceInHand(EGridEquipmentSlot::OffHand));
+		OffN4.Weapon.HasAttackSourceInHand(EGridEquipmentSlot::OffHand));
 	FGridDualWieldPair Pair;
 	if (!TestTrue(TEXT("Two actual canonical sources form a dual pair"),
 		FGridDualWieldPolicy::TryResolve(Inventory.Get(), 0, Pair, Registry.Get()))) return false;
@@ -70,11 +70,11 @@ bool FGridClean063APDualWield::RunTest(const FString&)
 	TestEqual(TEXT("Off physical GUID"), Pair.Off.Item.RuntimeObjectId, OffId);
 	TestTrue(TEXT("Distinct physical items"), MainId != OffId);
 	TestEqual(TEXT("Main N3 unchanged"), Pair.Main.Item.ItemLevel, 3);
-	TestEqual(TEXT("Off N19 unchanged"), Pair.Off.Item.ItemLevel, 19);
+	TestEqual(TEXT("Off N4 unchanged"), Pair.Off.Item.ItemLevel, 4);
 	TestEqual(TEXT("Primary N3 canonical dice"), Pair.Main.Profile.AttackDefinition.DamageDice.GetMaximumDamage(),
 		MainN3.Weapon.DamageDice.GetMaximumDamage());
-	TestEqual(TEXT("Secondary N19 canonical dice"), Pair.Off.Profile.AttackDefinition.DamageDice.GetMaximumDamage(),
-		OffN19.Weapon.DamageDice.GetMaximumDamage());
+	TestEqual(TEXT("Secondary N4 canonical dice"), Pair.Off.Profile.AttackDefinition.DamageDice.GetMaximumDamage(),
+		OffN4.Weapon.DamageDice.GetMaximumDamage());
 	TestTrue(TEXT("Independent attack ActionIds"), Pair.Main.Action.ActionId != Pair.Off.Action.ActionId);
 	TestEqual(TEXT("Main action and profile share AttackId"), Pair.Main.Action.ActionId, Pair.Main.Profile.AttackId);
 	TestEqual(TEXT("Off action and profile share AttackId"), Pair.Off.Action.ActionId, Pair.Off.Profile.AttackId);
@@ -92,7 +92,7 @@ bool FGridClean063APDualWield::RunTest(const FString&)
 	OffRequest.PresentationSource = FGridAttackPresentationReadModel::Capture(
 		Registry.Get(), Inventory.Get(), 0, OffRequest.OffensiveItemDefinitionId, OffRequest.OffensiveEquipmentSlot, OffRequest.AttackId, false);
 	TestEqual(TEXT("First strike captures real N3"), MainRequest.PresentationSource.ItemLevel, 3);
-	TestEqual(TEXT("Second strike captures real N19"), OffRequest.PresentationSource.ItemLevel, 19);
+	TestEqual(TEXT("Second strike captures real N4"), OffRequest.PresentationSource.ItemLevel, 4);
 	TestEqual(TEXT("First strike source GUID"), MainRequest.PresentationSource.RuntimeObjectId, MainId);
 	TestEqual(TEXT("Second strike source GUID"), OffRequest.PresentationSource.RuntimeObjectId, OffId);
 	// Simulate removal of the source before the delayed presentation runs.
@@ -114,7 +114,7 @@ bool FGridClean063APDualWield::RunTest(const FString&)
 	for (const FName Tag : Pair.Main.SourceTags)
 		TestTrue(TEXT("Main tags belong to N3 registry"), MainN3.Tags.Contains(Tag));
 	for (const FName Tag : Pair.Off.SourceTags)
-		TestTrue(TEXT("Off tags belong to N19 registry"), OffN19.Tags.Contains(Tag));
+		TestTrue(TEXT("Off tags belong to N4 registry"), OffN4.Tags.Contains(Tag));
 	TestEqual(TEXT("Composite cost stays 3 AP"), FGridDualWieldPolicy::ActionPointCost, 3);
 	TestEqual(TEXT("Offhand coefficient stays 50 percent"), FGridDualWieldPolicy::OffHandDamagePercent, 50);
 	FGridCombatActionDefinition Single;
@@ -135,7 +135,7 @@ bool FGridClean063APDualWield::RunTest(const FString&)
 	Equipment.OffHand.ItemLevel = 0;
 	TestFalse(TEXT("Persisted ARM N0 cannot inherit N1"), FGridDualWieldPolicy::TryResolve(
 		Inventory.Get(), 0, Pair, Registry.Get()));
-	Equipment.OffHand.ItemLevel = 19;
+	Equipment.OffHand.ItemLevel = 4;
 	Equipment.OffHand.ItemDefinitionId = TEXT("Weapon_RoundShield_01");
 	TestFalse(TEXT("Passive shield cannot attack twice"), FGridDualWieldPolicy::TryResolve(
 		Inventory.Get(), 0, Pair, Registry.Get()));

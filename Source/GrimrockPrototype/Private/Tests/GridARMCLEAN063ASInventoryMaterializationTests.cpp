@@ -239,17 +239,17 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     TestFalse(TEXT("CanAdd refuses ARM N0 even with empty bag"),
         Fixture.Inventory->CanAddItemToCharacterInventory(0, SwordN0));
 
-    FGridResolvedItem Sword19;
-    if (!TestTrue(TEXT("Registered ARM N19 resolves"),
-        Fixture.Registry->ResolveItem(SwordId, 19, Sword19))) return false;
-    FGridItemInstance Sword = ARMCLEAN063AS::MakeItem(SwordId, 19);
-    TestTrue(TEXT("Canonical ARM N19 is addable with no old definition"),
+    FGridResolvedItem Sword4;
+    if (!TestTrue(TEXT("Registered ARM N4 resolves"),
+        Fixture.Registry->ResolveItem(SwordId, 4, Sword4))) return false;
+    FGridItemInstance Sword = ARMCLEAN063AS::MakeItem(SwordId, 4);
+    TestTrue(TEXT("Canonical ARM N4 is addable with no old definition"),
         Fixture.Inventory->AddItemToCharacterInventory(0, Sword));
-    TestEqual(TEXT("N19 level preserved"), Character.InventorySlots[0].Item.ItemLevel, 19);
+    TestEqual(TEXT("N4 level preserved"), Character.InventorySlots[0].Item.ItemLevel, 4);
     TestEqual(TEXT("ARM remains nonstackable"), Character.InventorySlots[0].Item.Quantity, 1);
     const FGridResolvedItem SwordMeta = GridInventoryItemPresentation::Resolve(Fixture.Registry, Character.InventorySlots[0].Item);
-    TestTrue(TEXT("ARM N19 weight from canonical root"), SwordMeta.IsValid() &&
-        FMath::IsNearlyEqual(SwordMeta.WeightKg, Sword19.WeightKg));
+    TestTrue(TEXT("ARM N4 weight from canonical root"), SwordMeta.IsValid() &&
+        FMath::IsNearlyEqual(SwordMeta.WeightKg, Sword4.WeightKg));
     TestFalse(TEXT("ARM cannot gain a SplitStack menu"),
         ARMCLEAN063AS::HasSplitAction(Fixture.Pawn, Character.InventorySlots[0].Item));
 
@@ -287,21 +287,21 @@ bool FGridClean063ASNoLegacyInventory::RunTest(const FString&)
     TestEqual(TEXT("Invalid source remains owned"), Hand.RuntimeObjectId, SwordN0.RuntimeObjectId);
     TestFalse(TEXT("No world item produced on refusal"), WorldItem.IsValid());
     Hand = FGridItemInstance();
-    TestTrue(TEXT("Valid N19 sword enters bag"), Fixture.Inventory->AddItemToCharacterInventory(0, Sword));
+    TestTrue(TEXT("Valid N4 sword enters bag"), Fixture.Inventory->AddItemToCharacterInventory(0, Sword));
     TestTrue(TEXT("Valid sword equips"), Fixture.Inventory->EquipItemFromInventorySlot(0, 0, EGridEquipmentSlot::MainHand));
-    if (!TestTrue(TEXT("Valid N19 leaves physical hand"), Fixture.Inventory->TryExtractOneEquippedItemForWorldTransfer(0, EGridEquipmentSlot::MainHand, SwordId, WorldItem))) return false;
+    if (!TestTrue(TEXT("Valid N4 leaves physical hand"), Fixture.Inventory->TryExtractOneEquippedItemForWorldTransfer(0, EGridEquipmentSlot::MainHand, SwordId, WorldItem))) return false;
     TestTrue(TEXT("Hand empty after extraction"), !Hand.IsValid());
-    TestEqual(TEXT("World item preserves level"), WorldItem.ItemLevel, 19);
+    TestEqual(TEXT("World item preserves level"), WorldItem.ItemLevel, 4);
     TestTrue(TEXT("Valid world item restores"), Fixture.Inventory->TryRestoreExtractedItemToEquipment(0, EGridEquipmentSlot::MainHand, WorldItem));
     TestEqual(TEXT("Rollback preserves GUID"), Hand.RuntimeObjectId, Sword.RuntimeObjectId);
-    TestEqual(TEXT("Rollback preserves level"), Hand.ItemLevel, 19);
+    TestEqual(TEXT("Rollback preserves level"), Hand.ItemLevel, 4);
     TestEqual(TEXT("Rollback preserves armor debt"), Hand.AbsorbedEquipmentPhysicalArmor, Sword.AbsorbedEquipmentPhysicalArmor);
     TestFalse(TEXT("Cannot replay same GUID into occupied hand"), Fixture.Inventory->TryRestoreExtractedItemToEquipment(0, EGridEquipmentSlot::MainHand, WorldItem));
     FGridItemInstance OtherLevel = WorldItem;
     OtherLevel.RuntimeObjectId = FGuid::NewGuid();
-    OtherLevel.ItemLevel = 20;
+    OtherLevel.ItemLevel = 5;
     TestFalse(TEXT("Cannot merge a different physical level"), Fixture.Inventory->TryRestoreExtractedItemToEquipment(0, EGridEquipmentSlot::MainHand, OtherLevel));
-    OtherLevel.ItemLevel = 19;
+    OtherLevel.ItemLevel = 4;
     TestFalse(TEXT("Cannot exceed canonical non-stackable capacity"), Fixture.Inventory->TryRestoreExtractedItemToEquipment(0, EGridEquipmentSlot::MainHand, OtherLevel));
     TestEqual(TEXT("Rejected restores do not duplicate sword"), Hand.Quantity, 1);
     Hand = FGridItemInstance();

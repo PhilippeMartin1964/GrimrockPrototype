@@ -26,7 +26,7 @@ bool FGridClean063TThrowBallistics::RunTest(const FString&)
 	const FName Ids[] = {
 		TEXT("Weapon_ThrowingKnife_01"), TEXT("Weapon_Javelin_01"), TEXT("Weapon_Dart_01")
 	};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName Id : Ids)
 	{
 		for (const int32 Level : Levels)
@@ -41,7 +41,7 @@ bool FGridClean063TThrowBallistics::RunTest(const FString&)
 				return false;
 			const FGridThrowBallisticsReadView Shot =
 				FGridThrowBallisticsReadModel::Resolve(Registry.Get(), Item);
-			TestTrue(TEXT("Canonical N1/N20 physical throw has one source"), Shot.bRegisteredIdentity);
+			TestTrue(TEXT("Canonical N1/N5 physical throw has one source"), Shot.bRegisteredIdentity);
 			TestTrue(TEXT("Canonical specialized throw is resolved"), Shot.bResolved && Shot.bSpecializedProjectile);
 			TestTrue(TEXT("Throw speed ignores contradictory DA_Weapon value"),
 				FMath::IsNearlyEqual(Shot.InitialSpeed, Canonical.Weapon.Projectile.InitialSpeed));

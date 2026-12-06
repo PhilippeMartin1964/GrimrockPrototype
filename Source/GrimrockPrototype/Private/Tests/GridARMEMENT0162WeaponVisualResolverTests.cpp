@@ -95,7 +95,7 @@ bool FARMEMENT0162SharedVisualTest::RunTest(const FString&)
 
 	for (const FName Id : { Sword, Shield })
 	{
-		const auto Item = MakeInstance(Id, 7);
+		const auto Item = MakeInstance(Id, 2);
 		const auto Mesh = FGridItemMeshResolver::Resolve(F.Registry.Get(), Item);
 		const auto Ui = FGridWeaponVisualUiResolver::ResolveInventoryItemIcon(F.Registry.Get(), Item);
 		TestTrue(TEXT("Registered armament resolves mesh and icon"), Mesh.bResolved && Mesh.bRegisteredIdentity && Ui.bRegisteredIdentity);
@@ -105,7 +105,7 @@ bool FARMEMENT0162SharedVisualTest::RunTest(const FString&)
 		TestEqual(TEXT("Fixture world mesh"), Mesh.WorldMesh.ToSoftObjectPath(), WorldMesh);
 		TestEqual(TEXT("Absent equipped mesh uses the authored world mesh"), Mesh.EquippedMesh.ToSoftObjectPath(), WorldMesh);
 		TestTrue(TEXT("World transform is preserved"), Mesh.WorldTransform.Equals(Offset));
-		TestEqual(TEXT("Item keeps its physical level"), Item.ItemLevel, 7);
+		TestEqual(TEXT("Item keeps its physical level"), Item.ItemLevel, 2);
 	}
 	return true;
 }
@@ -120,9 +120,9 @@ bool FARMEMENT0162LegacyFallbackTest::RunTest(const FString&)
 	if (!F.Prepare(*this) || !F.Register(*this))
 		return false;
 
-	const auto Unknown = MakeInstance(TEXT("ARM0162_NoRegisteredDefinition"), 7);
+	const auto Unknown = MakeInstance(TEXT("ARM0162_NoRegisteredDefinition"), 2);
 	FGridResolvedItem Rejected;
-	TestFalse(TEXT("Unknown identity cannot resolve any definition"), F.Registry->ResolveItem(Unknown.ItemDefinitionId, 7, Rejected));
+	TestFalse(TEXT("Unknown identity cannot resolve any definition"), F.Registry->ResolveItem(Unknown.ItemDefinitionId, 2, Rejected));
 	TestTrue(TEXT("Explicit unknown-identity diagnostic"), Rejected.Error == EGridItemResolveError::UnknownItemId);
 	const auto IconView = FGridWeaponVisualUiResolver::ResolveInventoryItemIcon(F.Registry.Get(), Unknown);
 	const auto Mesh = FGridItemMeshResolver::Resolve(F.Registry.Get(), Unknown);
@@ -147,7 +147,7 @@ bool FARMEMENT0162PartialResourceTest::RunTest(const FString&)
 	if (!F.Register(*this))
 		return false;
 
-	const auto Item = MakeInstance(Sword, 7);
+	const auto Item = MakeInstance(Sword, 2);
 	const auto Mesh = FGridItemMeshResolver::Resolve(F.Registry.Get(), Item);
 	const auto Ui = FGridWeaponVisualUiResolver::ResolveInventoryItemIcon(F.Registry.Get(), Item);
 	TestTrue(TEXT("Known presentation can lack a world mesh"), Mesh.bResolved && Mesh.WorldMesh.IsNull());
@@ -191,7 +191,7 @@ bool FARMEMENT0162LookupFailuresTest::RunTest(const FString&)
 		TArray<FString> Errors;
 		TestFalse(TEXT("Incomplete visual authority is refused before registration"), F.Registry->RegisterItemSystem(F.Root.Get(), Errors));
 		TestTrue(TEXT("Refusal emits a diagnostic"), !Errors.IsEmpty());
-		const auto Item = MakeInstance(Sword, 7);
+		const auto Item = MakeInstance(Sword, 2);
 		TestFalse(TEXT("Refused registration exposes no newly indexed identity"), F.Registry->ContainsItem(Sword));
 		TestFalse(TEXT("Refused registration exposes no world mesh"), FGridItemMeshResolver::Resolve(F.Registry.Get(), Item).bResolved);
 	}
@@ -208,7 +208,7 @@ bool FARMEMENT0162MalformedTest::RunTest(const FString&)
 	if (!F.Prepare(*this) || !F.Register(*this))
 		return false;
 
-	for (const int32 Level : { -1, 0, 21 })
+	for (const int32 Level : { -1, 0, 6 })
 	{
 		FGridResolvedItem Rejected;
 		TestFalse(TEXT("Invalid physical level cannot resolve"), F.Registry->ResolveItem(Sword, Level, Rejected));
@@ -217,7 +217,7 @@ bool FARMEMENT0162MalformedTest::RunTest(const FString&)
 		TestTrue(TEXT("Invalid level exposes no icon"),
 			FGridWeaponVisualUiResolver::ResolveInventoryItemIcon(F.Registry.Get(), MakeInstance(Sword, Level)).Icon.IsNull());
 	}
-	auto Invalid = MakeInstance(Sword, 7);
+	auto Invalid = MakeInstance(Sword, 2);
 	Invalid.RuntimeObjectId.Invalidate();
 	TestFalse(TEXT("Malformed physical identity is rejected by the mesh view"), FGridItemMeshResolver::Resolve(F.Registry.Get(), Invalid).bResolved);
 	TestFalse(TEXT("Malformed physical identity never reaches icon lookup"),
@@ -235,7 +235,7 @@ bool FARMEMENT0162NoMutationTest::RunTest(const FString&)
 	if (!F.Prepare(*this) || !F.Register(*this))
 		return false;
 
-	auto Item = MakeInstance(Sword, 7);
+	auto Item = MakeInstance(Sword, 2);
 	Item.OwnerType = EGridItemOwnerType::CharacterInventory;
 	Item.OwnerCharacterIndex = 2;
 	const auto Before = Item;

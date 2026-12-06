@@ -25,7 +25,7 @@ bool FGridClean063UPhysicalThrowStrength::RunTest(const FString&)
 	}
 	const FName Ids[] = {TEXT("Weapon_ThrowingKnife_01"), TEXT("Weapon_Javelin_01"),
 		TEXT("Weapon_Dart_01")};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName Id : Ids)
 	{
 		for (const int32 Level : Levels)
@@ -36,7 +36,7 @@ bool FGridClean063UPhysicalThrowStrength::RunTest(const FString&)
 			Item.RuntimeObjectId = FGuid::NewGuid();
 			Item.Quantity = 1;
 			FGridResolvedItem Canonical;
-			if (!TestTrue(TEXT("Real thrown ARM N1/N20 exists"), Registry->ResolveItem(Id, Level, Canonical)))
+			if (!TestTrue(TEXT("Real thrown ARM N1/N5 exists"), Registry->ResolveItem(Id, Level, Canonical)))
 				return false;
 			const FGridPhysicalThrowStrengthReadView Gate =
 				FGridPhysicalThrowStrengthReadModel::Resolve(Registry.Get(), Item, 100);

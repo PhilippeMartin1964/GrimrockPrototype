@@ -123,7 +123,7 @@ bool UGridPartyInventoryComponent::CanEquipItemToSlot(int32 CharacterIndex, cons
 	}
 
 	// A canonical configured game accepts ONLY registered ItemIds and their
-	// exact N0/N1-N20 policies. No unknown-ID historical slot fallback.
+	// exact N0/N1-N5 policies. No unknown-ID historical slot fallback.
 	const UGridItemSubsystem* Registry = GridPartyInventoryRegistry(this);
 	if (Registry && Registry->ContainsItem(Item.ItemDefinitionId))
 	{

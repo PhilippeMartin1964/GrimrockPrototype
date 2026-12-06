@@ -248,11 +248,11 @@ bool FGridEquipmentMagicPresentationTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		Inventory->PartyInventoryState.ActiveEquipment[0].OffHand.ItemLevel = 6;
+		Inventory->PartyInventoryState.ActiveEquipment[0].OffHand.ItemLevel = 2;
 		Inventory->PartyInventoryState.ActiveCharacters[0].Resources.CurrentMagicalArmor = 3;
 		TArray<FGridEquipmentDefenseEvent> Events;
 		TestEqual(TEXT("Personal magical armor absorbs damage"), Inventory->ApplyMagicalArmorDamage(0, 3, &Events), 3);
-		TestTrue(TEXT("Production N6 orb has no defense cue when only personal armor is spent"), Events.IsEmpty());
+		TestTrue(TEXT("Production N2 orb has no defense cue when only personal armor is spent"), Events.IsEmpty());
 	}
 
 	// Exercise the positive path without changing a production numeric profile.
@@ -274,7 +274,7 @@ bool FGridEquipmentMagicPresentationTest::RunTest(const FString&)
 		return false;
 	}
 	FGridItemInstance& Orb = Inventory->PartyInventoryState.ActiveEquipment[0].OffHand;
-	Orb.ItemLevel = 6;
+	Orb.ItemLevel = 2;
 	const int32 Capacity = Inventory->GetEffectiveCurrentMagicalArmor(0);
 	if (!TestTrue(TEXT("ARM070 fixture supplies magical armor"), Capacity > 0))
 	{
@@ -287,7 +287,7 @@ bool FGridEquipmentMagicPresentationTest::RunTest(const FString&)
 		const FGridEquipmentDefenseEvent& Cue = Events[0];
 		TestTrue(TEXT("Cue carries ARM070 identity, level, hand and absorbed points"),
 			Cue.Cue == EGridEquipmentDefenseCue::MagicalAbsorption && Cue.ItemDefinitionId == Orb.ItemDefinitionId &&
-				Cue.RuntimeObjectId == Orb.RuntimeObjectId && Cue.ItemLevel == 6 && Cue.Slot == EGridEquipmentSlot::OffHand && Cue.Absorbed == Capacity);
+				Cue.RuntimeObjectId == Orb.RuntimeObjectId && Cue.ItemLevel == 2 && Cue.Slot == EGridEquipmentSlot::OffHand && Cue.Absorbed == Capacity);
 		const FGridActionPresentation* Profile = Fixture.Scope.Registry->FindEquipmentDefensePresentation(Cue);
 		TestTrue(TEXT("ARM070 resolves a distinct magic absorption effect"),
 			Profile && !Profile->MagicalBlockVFX.Systems.IsEmpty() && Profile->BlockVFX.Systems.IsEmpty());

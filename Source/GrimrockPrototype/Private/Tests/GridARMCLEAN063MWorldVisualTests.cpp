@@ -26,13 +26,13 @@ bool FGridClean063MCanonicalWorldMesh::RunTest(const FString&)
 
 	const FName IDs[] = {TEXT("Weapon_StraightSword_01"), TEXT("Weapon_GreatAxe_01"),
 		TEXT("Weapon_RoundShield_01"), TEXT("Weapon_HolyAegis_01")};
-	const int32 Levels[] = {1, 20};
+	const int32 Levels[] = {1, 5};
 	for (const FName Id : IDs)
 	{
 		for (const int32 Level : Levels)
 		{
 			FGridResolvedItem Source;
-			if (!TestTrue(TEXT("Real ARM N1/N20 resolves"), Registry->ResolveItem(Id, Level, Source)))
+			if (!TestTrue(TEXT("Real ARM N1/N5 resolves"), Registry->ResolveItem(Id, Level, Source)))
 			{
 				return false;
 			}

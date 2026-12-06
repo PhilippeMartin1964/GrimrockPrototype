@@ -80,7 +80,7 @@ bool FGridEditorARMCLEAN064X48PostNativeRefs::RunTest(const FString&)
                 !Item.InstanceId.IsValid() || SeenLoose.Contains(Item.InstanceId) ||
                 Item.ItemId.IsNone() || !Known.Contains(Item.ItemId) ||
                 Item.Quantity < 1 || !Level->IsValidCoord(Item.CellX, Item.CellY) ||
-                Item.ItemLevel < 0 || Item.ItemLevel > 20)
+                Item.ItemLevel < 0 || Item.ItemLevel > 5)
             {
                 AddError(TEXT("Migrated loose row is no longer canonical pointerless."));
                 return false;
@@ -94,7 +94,7 @@ bool FGridEditorARMCLEAN064X48PostNativeRefs::RunTest(const FString&)
             {
                 ++InitialTotal;
                 if (Item.ItemId.IsNone() || !Known.Contains(Item.ItemId) ||
-                    Item.Quantity < 1 || Item.ItemLevel < 0 || Item.ItemLevel > 20)
+                    Item.Quantity < 1 || Item.ItemLevel < 0 || Item.ItemLevel > 5)
                 {
                     AddError(TEXT("Initial receptacle content identity changed unexpectedly."));
                     return false;

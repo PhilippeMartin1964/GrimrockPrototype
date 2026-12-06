@@ -30,7 +30,7 @@ bool FGridArmamentProjectilePresentationTest::RunTest(const FString&)
 		Source.OwnerCharacterIndex = 0;
 		Source.EquipmentSlot = EGridEquipmentSlot::MainHand;
 		Source.ItemDefinitionId = bBow ? TEXT("Weapon_RecurveBow_01") : TEXT("Weapon_ThrowingKnife_01");
-		Source.ItemLevel = bBow ? 11 : 8;
+		Source.ItemLevel = bBow ? 3 : 2;
 		Projectile->ThrownItemInstance = Source;
 		if (bBow)
 		{

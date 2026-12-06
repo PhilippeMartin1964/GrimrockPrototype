@@ -246,8 +246,8 @@ bool FGridClean064X8LooseCutover::RunTest(const FString&)
     if (!TestNull(TEXT("Missing authored ItemId cannot spawn"), PlaceAtOrigin(MissingId)))
         return false;
 
-    // Pointerless canonical ARM remain supported at both N1 and N20.
-    for (const int32 Level : {1, 20})
+    // Pointerless canonical ARM remain supported at both N1 and N5.
+    for (const int32 Level : {1, 5})
     {
         FGridLooseItemInstance Pointerless = Arm;
         Pointerless.ItemLevel = Level;

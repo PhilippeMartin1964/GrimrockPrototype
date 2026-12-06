@@ -83,7 +83,7 @@ struct FWorld
             FGridReceptacleInitialItemConfig& Initial =
                 Placed.InstanceConfig.ReceptacleInitialContent.AddDefaulted_GetRef();
             Initial.ItemId = TEXT("Weapon_Dagger_01");
-            Initial.ItemLevel = Index == 0 ? 1 : Index == 1 ? 20 : 0;
+            Initial.ItemLevel = Index == 0 ? 1 : Index == 1 ? 5 : 0;
             Initial.Quantity = 1;
         }
     }
@@ -134,9 +134,9 @@ bool FGridClean064X21PointerlessInitialArm::RunTest(const FString&)
             }
             continue;
         }
-        const int32 Level = Index == 0 ? 1 : 20;
+        const int32 Level = Index == 0 ? 1 : 5;
         FGridResolvedItem Expected;
-        if (!TestTrue(TEXT("Real canonical ARM resolves at N1/N20"),
+        if (!TestTrue(TEXT("Real canonical ARM resolves at N1/N5"),
                 F.Registry->ResolveItem(TEXT("Weapon_Dagger_01"), Level, Expected)) ||
             !TestEqual(TEXT("Initial pointerless ARM contained"),
                 Receptacle->GetContainedItemCount(), 1))
@@ -186,14 +186,14 @@ bool FGridClean064X21PointerlessInitialArm::RunTest(const FString&)
                 Saved.ContainedItems.Num(), 1) ||
             !TestEqual(TEXT("Stable GUID captured"),
                 Saved.ContainedItems[0].ObjectId, Item.RuntimeObjectId) ||
-            !TestEqual(TEXT("Fixed N1/N20 captured"),
+            !TestEqual(TEXT("Fixed N1/N5 captured"),
                 Saved.ContainedItems[0].ItemLevel, Level))
         {
             return false;
         }
     }
 
-    AddInfo(TEXT("[ARM-CLEAN06.4X.21] Canonical ARM N1/N20 initial contents no longer "
+    AddInfo(TEXT("[ARM-CLEAN06.4X.21] Canonical ARM N1/N5 initial contents no longer "
                  "need old ItemDefinition; real serialized ARM N0 is rejected. "
                  "No native package or SaveGame written."));
     return true;
@@ -215,15 +215,15 @@ bool FGridClean064X22PointerlessArmRestore::RunTest(const FString&)
     F.Runtime->RebuildLevel();
     AGridReceptacleActor* Receptacle =
         F.Runtime->FindRuntimeObjectActor<AGridReceptacleActor>(F.Ids[1]);
-    if (!TestNotNull(TEXT("Canonical N20 receptacle exists"), Receptacle) ||
-        !TestEqual(TEXT("One initial N20 item"), Receptacle->GetContainedItemCount(), 1))
+    if (!TestNotNull(TEXT("Canonical N5 receptacle exists"), Receptacle) ||
+        !TestEqual(TEXT("One initial N5 item"), Receptacle->GetContainedItemCount(), 1))
     {
         return false;
     }
 
     FGridRuntimeReceptacleState Saved;
     Receptacle->CaptureRuntimeReceptacleState(Saved);
-    if (!TestEqual(TEXT("Captured one N20 item"), Saved.ContainedItems.Num(), 1))
+    if (!TestEqual(TEXT("Captured one N5 item"), Saved.ContainedItems.Num(), 1))
     {
         return false;
     }
@@ -254,7 +254,7 @@ bool FGridClean064X22PointerlessArmRestore::RunTest(const FString&)
             Prebuilt->ResolvedWorldPresentation.IsValid()) &&
         TestEqual(TEXT("Stable GUID preserved"), Item.RuntimeObjectId, ItemState.ObjectId) &&
         TestEqual(TEXT("ItemId preserved"), Item.ItemDefinitionId, ItemState.ItemDefinitionId) &&
-        TestEqual(TEXT("Physical N20 preserved"), Item.ItemLevel, 20) &&
+        TestEqual(TEXT("Physical N5 preserved"), Item.ItemLevel, 5) &&
         TestEqual(TEXT("State light preserved"), Item.bLightsEnabled, ItemState.bLightsEnabled);
 }
 
@@ -271,7 +271,7 @@ bool FGridClean065D2CanonicalReceptacleInsertRestore::RunTest(const FString&)
     if (!TestNotNull(TEXT("Native receptacle"), R)) return false;
     FGridRuntimeReceptacleState Saved;
     R->CaptureRuntimeReceptacleState(Saved);
-    if (!TestEqual(TEXT("Initial N20 row"), Saved.ContainedItems.Num(), 1)) return false;
+    if (!TestEqual(TEXT("Initial N5 row"), Saved.ContainedItems.Num(), 1)) return false;
     FGridRuntimeItemState State = Saved.ContainedItems[0];
     R->ForceClearRuntimeContents(false);
     auto* Actor = F.World->SpawnActor<AGridItemActor>();
@@ -283,19 +283,19 @@ bool FGridClean065D2CanonicalReceptacleInsertRestore::RunTest(const FString&)
     if (!TestTrue(TEXT("Restore materializes the exact saved presentation"),
         R->RestoreRuntimeContainedItem(State, Actor))) return false;
     TestTrue(TEXT("Complete canonical presentation"), Actor->ResolvedWorldPresentation.IsValid());
-    TestEqual(TEXT("N20 persists"), Actor->WorldItemLevel, 20);
+    TestEqual(TEXT("N5 persists"), Actor->WorldItemLevel, 5);
     TestEqual(TEXT("GUID persists"), Actor->GetRuntimeObjectId(), State.ObjectId);
     TestTrue(TEXT("Mutable text survives"), Actor->ReadTitleOverride.EqualTo(State.ReadTitleOverride));
     R->ForceClearRuntimeContents(false);
     if (!TestTrue(TEXT("Restore without a prebuilt actor"), R->RestoreRuntimeContainedItem(State, nullptr))) return false;
     auto* Restored = R->GetContainedItemActor(0);
-    if (!TestNotNull(TEXT("Physical N20 actor spawned"), Restored)) return false;
+    if (!TestNotNull(TEXT("Physical N5 actor spawned"), Restored)) return false;
     TestTrue(TEXT("Pointerless restore has complete presentation"), Restored->ResolvedWorldPresentation.IsValid());
     R->ForceClearRuntimeContents(false);
     State.ItemLevel = 0;
     TestFalse(TEXT("Persisted N0 ARM rejected"), R->RestoreRuntimeContainedItem(State, nullptr));
     TestEqual(TEXT("No invalid row added"), R->GetContainedItemCount(), 0);
-    State.ItemLevel = 20;
+    State.ItemLevel = 5;
     State.Quantity = MAX_int32;
     TestFalse(TEXT("Persisted over-capacity ARM rejected"), R->RestoreRuntimeContainedItem(State, nullptr));
     State.Quantity = 1;
@@ -306,7 +306,7 @@ bool FGridClean065D2CanonicalReceptacleInsertRestore::RunTest(const FString&)
     State.ItemDefinitionId = TEXT("CLEAN06_5G50_Unknown");
     TestFalse(TEXT("Persisted unknown identity rejected"), R->RestoreRuntimeContainedItem(State, nullptr));
     State.ItemDefinitionId = PreviousId;
-    TestTrue(TEXT("Physical N20 restores with exact identity"), R->RestoreRuntimeContainedItem(State, nullptr));
+    TestTrue(TEXT("Physical N5 restores with exact identity"), R->RestoreRuntimeContainedItem(State, nullptr));
     R->MaxContainedItems = 2;
     TestFalse(TEXT("Duplicate restored GUID refused"), R->RestoreRuntimeContainedItem(State, nullptr));
     TestEqual(TEXT("Exactly one physical object remains"), R->GetContainedItemCount(), 1);

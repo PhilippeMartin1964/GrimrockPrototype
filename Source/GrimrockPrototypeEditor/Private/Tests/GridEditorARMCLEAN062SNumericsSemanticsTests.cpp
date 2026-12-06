@@ -23,10 +23,10 @@ bool FGridClean062SProductionNumbers::RunTest(const FString&)
     {
         if (Row.ProductionState != TEXT("Active")) continue;
         ++Active;
-        for (int32 Level = 1; Level <= 20; ++Level)
+        for (int32 Level = 1; Level <= 5; ++Level)
         {
             FGridResolvedItem Item;
-            if (!TestTrue(TEXT("Every authored physical N1-N20 level resolves"),
+            if (!TestTrue(TEXT("Every authored physical N1-N5 level resolves"),
                 Registry.Resolve(FName(Row.ItemDefinitionId), Level, Item))) continue;
             ++Profiles;
             TestEqual(TEXT("Archetype stable across physical levels"),
@@ -46,13 +46,13 @@ bool FGridClean062SProductionNumbers::RunTest(const FString&)
         }
     }
     TestEqual(TEXT("22 ARM have proven concrete semantics"), Active, 22);
-    TestEqual(TEXT("440 item-level numeric profiles from one catalogue"), Profiles, 440);
-    TestTrue(TEXT("Passive N1-N20 profiles remain represented"), Passive >= 40);
+    TestEqual(TEXT("110 item-level numeric profiles from one catalogue"), Profiles, 110);
+    TestEqual(TEXT("Three playable passive armaments across five levels"), Passive, 15);
     FGridResolvedItem Invalid;
     TestFalse(TEXT("N0 cannot borrow N1 weapon numbers"),
         Registry.Registry->ResolveItem(TEXT("Weapon_StraightSword_01"), 0, Invalid));
-    TestFalse(TEXT("N21 cannot borrow N20 numbers"),
-        Registry.Registry->ResolveItem(TEXT("Weapon_StraightSword_01"), 21, Invalid));
+    TestFalse(TEXT("N6 cannot borrow N5 numbers"),
+        Registry.Registry->ResolveItem(TEXT("Weapon_StraightSword_01"), 6, Invalid));
     return !HasAnyErrors();
 }
 #endif // WITH_DEV_AUTOMATION_TESTS

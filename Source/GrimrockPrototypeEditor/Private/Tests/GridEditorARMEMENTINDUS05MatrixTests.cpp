@@ -21,7 +21,7 @@
  * produced weapons; no new test class or hard-coded stats per new weapon.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FWeaponIndustrial05ActiveMatrix,
-    "Grimrock.RPG.ARMEMENT.Industrial05.ActiveN1ToN20TooltipAndNarrative",
+    "Grimrock.RPG.ARMEMENT.Industrial05.ActiveN1ToN5TooltipAndNarrative",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FWeaponIndustrial05ActiveMatrix::RunTest(const FString&)
@@ -44,7 +44,7 @@ bool FWeaponIndustrial05ActiveMatrix::RunTest(const FString&)
         if (Row.ProductionState != TEXT("Active")) continue;
         ++ActiveCount;
         int32 Count = 0, Passive = 0;
-        for (int32 Level = 1; Level <= 20; ++Level)
+        for (int32 Level = 1; Level <= 5; ++Level)
         {
             FGridResolvedItem Definition;
             if (!TestTrue(*FString::Printf(TEXT("%s canonical N%d"), *Row.ArchetypeId, Level),
@@ -92,9 +92,9 @@ bool FWeaponIndustrial05ActiveMatrix::RunTest(const FString&)
             }
         }
         TestEqual(*FString::Printf(TEXT("%s has twenty physical profiles"), *Row.ArchetypeId),
-            Count, 20);
+            Count, 5);
         if (Row.IsPassive())
-            TestEqual(TEXT("All twenty passive profiles remain passive"), Passive, 20);
+            TestEqual(TEXT("All five passive profiles remain passive"), Passive, 5);
         FGridResolvedItem N1;
         const bool bHasN1 = Canonical.Resolve(FName(Row.ItemDefinitionId), 1, N1);
         const bool bDescription = bHasN1 &&
@@ -103,11 +103,11 @@ bool FWeaponIndustrial05ActiveMatrix::RunTest(const FString&)
         Report.Add(FString::Printf(TEXT("%s,%s,%s,%d,%d,%s,%s"),
             *Row.ArchetypeId, *Row.BuildKind, *Row.ItemDefinitionId,
             Count, Passive, bDescription ? TEXT("true") : TEXT("false"),
-            Count == 20 ? TEXT("CHECKED") : TEXT("INCOMPLETE")));
+            Count == 5 ? TEXT("CHECKED") : TEXT("INCOMPLETE")));
     }
     TestEqual(TEXT("Exactly 22 active canonical ARM"), ActiveCount, 22);
-    TestEqual(TEXT("Every N1-N20 ARM profile was read"), ProfilesChecked, ActiveCount * 20);
-    TestTrue(TEXT("Passive category retains all 20 levels"), PassiveProfiles >= 20);
+    TestEqual(TEXT("Every N1-N5 ARM profile was read"), ProfilesChecked, ActiveCount * 5);
+    TestTrue(TEXT("Passive category retains all 5 levels"), PassiveProfiles >= 5);
     const FString Folder = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("ARMEMENT-INDUS"));
     IFileManager::Get().MakeDirectory(*Folder, true);
     const FString Filename = FPaths::Combine(Folder, TEXT("INDUS05_ActiveMatrix.csv"));
