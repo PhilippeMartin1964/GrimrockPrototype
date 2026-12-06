@@ -715,6 +715,10 @@ FText SGridItemWorkshop::MediaDetails() const
 		Details = FString::Printf(TEXT("Action : %s\nAudio : %d | VFX : %d\nVolume source : %.3f | Pitch source : %.3f–%.3f"),
 			*Channel.ActionId.ToString(), Channel.Audio.Sounds.Num(), Channel.VFX.Systems.Num(),
 			Channel.Audio.VolumeMultiplier, Channel.Audio.PitchMin, Channel.Audio.PitchMax);
+		if (Channel.bPreviewOnlyWithoutReserve)
+		{
+			Details += TEXT("\nFocaliseur passif — réserve magique nominale nulle : audition expérimentale, aucun déclenchement en combat.");
+		}
 		TSoftObjectPtr<USoundBase> Sound;
 		if (Channel.TrySelectAudio(MediaVariant - 1, Sound))
 		{
@@ -1006,8 +1010,11 @@ FReply SGridItemWorkshop::PlayDefense()
 	}
 	PreloadCue(Channel.Audio, Channel.VFX, AudioIndex, SystemIndex);
 	EmitCue(Channel.Audio, Channel.VFX, AudioIndex, SystemIndex, MediaAudio, *Channel.Event.ToString());
-	MediaStatus = FText::FromString(FString::Printf(TEXT("Défense : %s — démonstration, réserve physique %d / magique %d ; aucune absorption calculée.%s"),
-		*Channel.Event.ToString(), Session.GetView().GetNominalPhysicalArmor(), Session.GetView().GetNominalMagicalArmor(), *StrikeWarnings));
+	const TCHAR* Scenario = Channel.bPreviewOnlyWithoutReserve
+		? TEXT(" — audition expérimentale : aucune réserve magique en production, aucun déclenchement en combat.")
+		: TEXT(" — démonstration : aucune absorption calculée.");
+	MediaStatus = FText::FromString(FString::Printf(TEXT("Défense : %s | Réserve nominale physique %d / magique %d%s%s"),
+		*Channel.Event.ToString(), Session.GetView().GetNominalPhysicalArmor(), Session.GetView().GetNominalMagicalArmor(), Scenario, *StrikeWarnings));
 	return FReply::Handled();
 }
 

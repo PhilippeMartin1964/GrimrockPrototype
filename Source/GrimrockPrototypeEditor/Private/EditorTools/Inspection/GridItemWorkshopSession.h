@@ -30,6 +30,8 @@ struct FGridWorkshopMediaChannel
 	FName Event;
 	FGridAudioVariants Audio;
 	FGridVFXVariants VFX;
+	// A passive magical cue can be auditioned even when production has no reserve.
+	bool bPreviewOnlyWithoutReserve = false;
 
 	bool TrySelectAudio(int32 VariantIndex, TSoftObjectPtr<USoundBase>& Out) const
 	{

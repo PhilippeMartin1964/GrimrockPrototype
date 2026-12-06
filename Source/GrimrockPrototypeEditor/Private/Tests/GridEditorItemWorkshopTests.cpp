@@ -253,6 +253,51 @@ bool FGridEditorItemWorkshopDefenseProjectileTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopFocusTest,
+	"Grimrock.Editor.Items.Inspection.Playback.PassiveFocus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopFocusTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	if (!TestTrue(TEXT("Production registry"), Session.Rebuild()) ||
+		!TestTrue(TEXT("Canonical arcane orb"), Session.Select(TEXT("Weapon_ArcaneOrb_01")))) return false;
+
+	for (int32 Level = 1; Level <= GridItemLevel::MaxArmament; ++Level)
+	{
+		if (!TestTrue(TEXT("Exact orb level"), Session.SelectLevel(Level))) return false;
+		const auto& View = Session.GetView();
+		TestTrue(TEXT("Focus is passive and offhand"), View.Item.Weapon.Kind == EGridArmamentKind::Focus &&
+			View.Item.Weapon.CanEquipInHand(EGridEquipmentSlot::OffHand) && !View.HasAttackStats());
+		TArray<TSharedPtr<FGridWorkshopMediaChannel>> Channels;
+		TArray<FName> Unresolved;
+		Session.GetMediaChannels(Channels, Unresolved);
+		if (!TestEqual(TEXT("Only the passive magical event is offered"), Channels.Num(), 1)) return false;
+		const auto& Row = *Channels[0];
+		TestTrue(TEXT("No synthetic attack binding"), Row.ActionId.IsNone() && Row.Event == FName(TEXT("MagicalBlock")));
+		FGridWorkshopMediaChannel Cue;
+		if (!TestTrue(TEXT("Native magical absorption media"), Session.ResolveDefense(TEXT("MagicalBlock"), Cue))) return false;
+		TestTrue(TEXT("Native Niagara available"), !Cue.VFX.Systems.IsEmpty());
+		TestTrue(TEXT("Same catalogue media as selector"), Cue.PresentationId == Row.PresentationId && Cue.VFX.Systems == Row.VFX.Systems &&
+			Cue.Audio.Sounds == Row.Audio.Sounds);
+		TestEqual(TEXT("Zero reserve marked as experimental"), Cue.bPreviewOnlyWithoutReserve, View.GetNominalMagicalArmor() <= 0);
+		TestEqual(TEXT("Selector and resolver agree"), Row.bPreviewOnlyWithoutReserve, Cue.bPreviewOnlyWithoutReserve);
+		if (Level == 2)
+		{
+			TestEqual(TEXT("Production N2 orb still has no magical reserve"), View.GetNominalMagicalArmor(), 0);
+			TestTrue(TEXT("Production N2 is media-only"), Cue.bPreviewOnlyWithoutReserve);
+		}
+		TestFalse(TEXT("Focus has no parry"), Session.ResolveDefense(TEXT("Parry"), Cue));
+		TestFalse(TEXT("Focus has no physical block"), Session.ResolveDefense(TEXT("Block"), Cue));
+		TestFalse(TEXT("Rejected event clears previous cue"), Cue.bPreviewOnlyWithoutReserve || !Cue.VFX.Systems.IsEmpty());
+		FGridWorkshopStrikePlan Strike;
+		FGridWorkshopProjectilePlan Projectile;
+		TestFalse(TEXT("No invented offensive action"), Session.ResolveStrike(NAME_None, true, false, EGridAttackImpactSurface::Unknown, false, Strike));
+		TestFalse(TEXT("No invented projectile"), Session.ResolveProjectile(NAME_None, .5f, true, Projectile));
+	}
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopOrbitTest,
 	"Grimrock.Editor.Items.Inspection.Orbit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

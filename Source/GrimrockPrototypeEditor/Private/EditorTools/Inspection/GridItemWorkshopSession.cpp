@@ -168,9 +168,14 @@ void FGridItemWorkshopSession::GetMediaChannels(TArray<TSharedPtr<FGridWorkshopM
 	{
 		if (Defense->IsValid())
 		{
-			Add(NAME_None, *Defense, TEXT("Parry"), Defense->ParryAudio, Defense->ParryVFX);
-			Add(NAME_None, *Defense, TEXT("Block"), Defense->BlockAudio, Defense->BlockVFX);
+			const bool bFocus = View.Item.Weapon.Kind == EGridArmamentKind::Focus;
+			if (!bFocus)
+			{
+				Add(NAME_None, *Defense, TEXT("Parry"), Defense->ParryAudio, Defense->ParryVFX);
+				Add(NAME_None, *Defense, TEXT("Block"), Defense->BlockAudio, Defense->BlockVFX);
+			}
 			Add(NAME_None, *Defense, TEXT("MagicalBlock"), Defense->MagicalBlockAudio, Defense->MagicalBlockVFX);
+			Out.Last()->bPreviewOnlyWithoutReserve = bFocus && View.GetNominalMagicalArmor() <= 0;
 		}
 	}
 }
@@ -211,7 +216,10 @@ bool FGridItemWorkshopSession::ResolveDefense(FName Event, FGridWorkshopMediaCha
 	if (!Registry.IsValid() || !View.HasLevel()) return false;
 	const FGridActionPresentation* Profile = Registry->FindEquipmentDefensePresentationForItem(View.Item.ItemId, View.Item.ItemLevel);
 	if (!Profile || !Profile->IsValid()) return false;
+	const bool bFocus = View.Item.Weapon.Kind == EGridArmamentKind::Focus;
+	if (bFocus && Event != FName(TEXT("MagicalBlock"))) return false;
 	FGridWorkshopMediaChannel Channel;
+	Channel.bPreviewOnlyWithoutReserve = bFocus && View.GetNominalMagicalArmor() <= 0;
 	Channel.PresentationId = Profile->PresentationId;
 	Channel.Event = Event;
 	if (Event == FName(TEXT("Parry")))
