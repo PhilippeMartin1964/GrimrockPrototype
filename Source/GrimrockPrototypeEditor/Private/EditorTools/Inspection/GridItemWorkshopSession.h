@@ -392,6 +392,13 @@ struct FGridWorkshopProjectileClock
 	}
 };
 
+/** Resolved direct references, not a complete dependency graph. */
+struct FGridWorkshopSourceLink
+{
+	FString Role;
+	FSoftObjectPath Path;
+};
+
 /** Session-only registry projection; no world, physical instance or asset writes. */
 class FGridItemWorkshopSession
 {
@@ -410,6 +417,8 @@ public:
 	bool ResolveDefense(FName Event, FGridWorkshopMediaChannel& Out) const;
 	bool ResolveProjectile(FName ActionId, float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const;
 	void GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const;
+	void GetSourceLinks(TArray<FGridWorkshopSourceLink>& Out) const;
+	void GetKnownItemUsers(const FSoftObjectPath& Path, TArray<FName>& Out) const;
 	void Filter(const FString& Search, EGridWorkshopFilter Mode, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const;
 
 	const FGridItemInspectionView& GetView() const { return View; }
@@ -419,6 +428,10 @@ public:
 	const FString& GetError() const { return Error; }
 
 private:
+	void GatherMediaChannels(const FGridItemInspectionView& InView, TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out,
+		TArray<FName>& UnresolvedBindings) const;
+	void GatherSourceLinks(const FGridItemInspectionView& InView, TArray<FGridWorkshopSourceLink>& Out) const;
+
 	TStrongObjectPtr<UGameInstance> GameInstance;
 	TStrongObjectPtr<UGridItemSubsystem> Registry;
 	TArray<TSharedPtr<FGridWorkshopEntry>> Entries;

@@ -20,6 +20,7 @@ struct FGridWorkshopAssetLink
 {
 	FText Label;
 	FSoftObjectPath Path;
+	TArray<FString> Roles;
 };
 
 /** Editor-only Slate UI; no WBP or runtime author controls. */
@@ -38,6 +39,10 @@ private:
 	void RefreshList();
 	void RefreshSelection(bool bRecenter);
 	void UpdateAssets();
+	FText DescribeAssetReferences(const FGridWorkshopAssetLink& Entry) const;
+	FReply InspectAssetReferences(TSharedPtr<FGridWorkshopAssetLink> Entry);
+	FReply OpenNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry);
+	FReply LocateNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry);
 	TSharedRef<SWidget> MakeMediaControls();
 	TSharedRef<SWidget> MakeFinishTrialControls();
 	TSharedRef<SWidget> MakeMediaTrialControls();

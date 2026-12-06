@@ -66,6 +66,42 @@ bool FGridEditorItemWorkshopSelectionTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopSourcesTest,
+	"Grimrock.Editor.Items.Inspection.Trial.NativeSources",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopSourcesTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	const FName Sword(TEXT("Weapon_StraightSword_01"));
+	if (!TestTrue(TEXT("Canonical pilot"), Session.Rebuild() && Session.Select(Sword) && Session.SelectLevel(5))) return false;
+	const auto Before = Session.GetView();
+	TArray<FGridWorkshopSourceLink> Links;
+	Session.GetSourceLinks(Links);
+	const FSoftObjectPath Material = Before.Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath();
+	TestFalse(TEXT("Pilot progression exists"), Material.IsNull());
+	TestTrue(TEXT("Progression source present"), Links.ContainsByPredicate([&](const auto& Link) { return Link.Path == Material; }));
+	TArray<TSharedPtr<FGridWorkshopMediaChannel>> Channels;
+	TArray<FName> Unresolved;
+	Session.GetMediaChannels(Channels, Unresolved);
+	const auto* Attack = Channels.FindByPredicate([](const auto& Row) { return Row->Event == FName(TEXT("Attack")) && !Row->Audio.Sounds.IsEmpty(); });
+	if (!TestTrue(TEXT("Native audio channel"), Attack != nullptr)) return false;
+	const FSoftObjectPath Sound = (*Attack)->Audio.Sounds[0].ToSoftObjectPath();
+	TestTrue(TEXT("Audio source present"), Links.ContainsByPredicate([&](const auto& Link) { return Link.Path == Sound; }));
+	TArray<FName> Users;
+	Session.GetKnownItemUsers(Sound, Users);
+	TestTrue(TEXT("Known user contains pilot"), Users.Contains(Sword));
+	TestEqual(TEXT("One user per item, not per level"), Users.FilterByPredicate([&](FName Id) { return Id == Sword; }).Num(), 1);
+	Session.GetKnownItemUsers(Material, Users);
+	TestTrue(TEXT("Progression logical user"), Users.Contains(Sword));
+	TestEqual(TEXT("Selection preserved"), Session.GetSelectedId(), Sword);
+	TestEqual(TEXT("Level preserved"), Session.GetSelectedLevel(), 5);
+	TestTrue(TEXT("Finish preserved"), Session.GetView().Item.WeaponFinish == Before.Item.WeaponFinish);
+	Session.GetKnownItemUsers(FSoftObjectPath(), Users);
+	TestTrue(TEXT("Null query clears results"), Users.IsEmpty());
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopMotionTrialTest,
 	"Grimrock.Editor.Items.Inspection.Trial.LocalMotion",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

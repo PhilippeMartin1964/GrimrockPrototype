@@ -14,6 +14,10 @@
 #include "Materials/MaterialInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Subsystems/AssetEditorSubsystem.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "Modules/ModuleManager.h"
+#include "Misc/MessageDialog.h"
 #include "Misc/TransactionObjectEvent.h"
 #include "UObject/UObjectGlobals.h"
 #include "UObject/Package.h"
@@ -211,7 +215,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(6)
 				[
-					SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("Sources", "Sources — ouvrir l'asset natif (édition réelle)"))
+					SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("Sources", "Sources — localiser, inspecter les références ou ouvrir en édition native réelle"))
 				]
 				+ SVerticalBox::Slot().FillHeight(0.35f)
 				[
@@ -2208,13 +2212,17 @@ void SGridItemWorkshop::UpdateAssets()
 	const FGridItemInspectionView& View = Session.GetView();
 	const auto Add = [this](const FText& Label, const FSoftObjectPath& Path)
 	{
-		if (!Path.IsNull() && !Assets.ContainsByPredicate([&Path](const TSharedPtr<FGridWorkshopAssetLink>& Existing) { return Existing->Path == Path; }))
+		if (Path.IsNull()) return;
+		if (const auto* Existing = Assets.FindByPredicate([&Path](const TSharedPtr<FGridWorkshopAssetLink>& Entry) { return Entry->Path == Path; }))
 		{
-			TSharedPtr<FGridWorkshopAssetLink> Entry = MakeShared<FGridWorkshopAssetLink>();
-			Entry->Label = Label;
-			Entry->Path = Path;
-			Assets.Add(Entry);
+			(*Existing)->Roles.AddUnique(Label.ToString());
+			return;
 		}
+		TSharedPtr<FGridWorkshopAssetLink> Entry = MakeShared<FGridWorkshopAssetLink>();
+		Entry->Label = Label;
+		Entry->Path = Path;
+		Entry->Roles.Add(Label.ToString());
+		Assets.Add(Entry);
 	};
 	UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
 	if (IsValid(Root))
@@ -2235,20 +2243,16 @@ void SGridItemWorkshop::UpdateAssets()
 				Add(LOCTEXT("VisualCatalog", "Catalogue visuel"), FSoftObjectPath(Root->WeaponVisualCatalogue.Get()));
 			}
 			if (View.HasActionBindings())
-			{
 				Add(LOCTEXT("ActionCatalog", "Catalogue d'actions"), FSoftObjectPath(Root->ActionCatalogue.Get()));
+			if (View.HasActionBindings() || !MediaChannels.IsEmpty())
 				Add(LOCTEXT("PresentationCatalog", "Catalogue de présentation"), FSoftObjectPath(Root->ActionPresentationCatalogue.Get()));
-			}
 		}
 	}
 	if (View.IsValid())
 	{
-		Add(LOCTEXT("WorldMesh", "Mesh monde"), View.Item.WorldMesh.ToSoftObjectPath());
-		Add(LOCTEXT("ProgressionMaterial", "Matériau de progression"), View.Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath());
-		Add(LOCTEXT("OrnamentMesh", "Ornement monde"), View.Item.OrnamentMesh.ToSoftObjectPath());
-		Add(LOCTEXT("EquippedMesh", "Mesh équipé"), View.Item.EquippedMesh.ToSoftObjectPath());
-		Add(LOCTEXT("ProjectileMesh", "Mesh projectile"), View.Item.ProjectileMesh.ToSoftObjectPath());
-		Add(LOCTEXT("Icon", "Icône"), View.Item.ItemIcon.ToSoftObjectPath());
+		TArray<FGridWorkshopSourceLink> Links;
+		Session.GetSourceLinks(Links);
+		for (const auto& Link : Links) Add(FText::FromString(Link.Role), Link.Path);
 		if (UStaticMesh* Mesh = View.Item.WorldMesh.Get())
 		{
 			for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials())
@@ -2259,9 +2263,11 @@ void SGridItemWorkshop::UpdateAssets()
 				}
 			}
 		}
-		for (const FGridItemNiagaraEffectConfig& Effect : View.Item.VisualEffects.Effects)
+		for (const auto& Binding : View.Item.AvailableActions)
 		{
-			Add(FText::FromName(Effect.EffectId), Effect.NiagaraSystem.ToSoftObjectPath());
+			FGridWorkshopProjectilePlan Flight;
+			if (Session.ResolveProjectile(Binding.ActionId, .5f, true, Flight))
+				Add(LOCTEXT("FlightSourceMesh", "Mesh réel en vol"), Flight.FlightView.Item.WorldMesh.ToSoftObjectPath());
 		}
 	}
 	if (AssetList.IsValid())
@@ -2270,25 +2276,99 @@ void SGridItemWorkshop::UpdateAssets()
 	}
 }
 
+FText SGridItemWorkshop::DescribeAssetReferences(const FGridWorkshopAssetLink& Entry) const
+{
+	TArray<FName> Users;
+	Session.GetKnownItemUsers(Entry.Path, Users);
+	FString Report = Entry.Path.ToString() + TEXT("\n\nRôles : ") + FString::Join(Entry.Roles, TEXT(" ; "));
+	Report += FString::Printf(TEXT("\n\nObjets avec référence directe résolue (N0 ou N1–N5) : %d"), Users.Num());
+	for (FName User : Users) Report += TEXT("\n") + User.ToString();
+
+	using namespace UE::AssetRegistry;
+	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+	TArray<FName> Referencers;
+	const bool bReady = !Registry.IsLoadingAssets();
+	const bool bQuery = Registry.GetReferencers(FName(*Entry.Path.GetLongPackageName()), Referencers,
+		EDependencyCategory::Package, FDependencyQuery());
+	Referencers.Sort([](FName A, FName B) { return A.LexicalLess(B); });
+	Report += FString::Printf(TEXT("\n\nPackages référents connus : %d%s"), Referencers.Num(),
+		bReady && bQuery ? TEXT("") : TEXT(" (index incomplet ou requête indisponible)"));
+	const int32 Shown = FMath::Min(Referencers.Num(), 30);
+	for (int32 Index = 0; Index < Shown; ++Index) Report += TEXT("\n") + Referencers[Index].ToString();
+	if (Referencers.Num() > Shown) Report += FString::Printf(TEXT("\n… %d autres packages"), Referencers.Num() - Shown);
+	Report += TEXT("\n\nAttention : les catalogues, matériaux parents, dépendances indirectes et changements non sauvegardés peuvent concerner d'autres objets. ")
+		TEXT("Ces résultats ne prouvent jamais l'exclusivité. Les modifications dans l'éditeur natif sont réelles et peuvent être partagées.");
+	return FText::FromString(Report);
+}
+
+FReply SGridItemWorkshop::InspectAssetReferences(TSharedPtr<FGridWorkshopAssetLink> Entry)
+{
+	if (Entry && GEditor && !GEditor->PlayWorld)
+		FMessageDialog::Open(EAppMsgType::Ok, DescribeAssetReferences(*Entry));
+	return FReply::Handled();
+}
+
+FReply SGridItemWorkshop::OpenNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry)
+{
+	if (!Entry || !GEditor || GEditor->PlayWorld) return FReply::Handled();
+	StopMedia();
+	const FText Warning = FText::Format(LOCTEXT("OpenNativeWarning", "{0}\n\nOuvrir l'éditeur natif ? Les essais locaux ne sont pas transférés dans l'asset."),
+		DescribeAssetReferences(*Entry));
+	if (FMessageDialog::Open(EAppMsgType::YesNo, Warning) != EAppReturnType::Yes) return FReply::Handled();
+	if (UObject* Object = Entry->Path.TryLoad())
+	{
+		if (auto* Editors = GEditor->GetEditorSubsystem<UAssetEditorSubsystem>())
+		{
+			Editors->OpenEditorForAsset(Object);
+			return FReply::Handled();
+		}
+	}
+	FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("NativeAssetUnavailable", "Asset ou éditeur natif indisponible."));
+	return FReply::Handled();
+}
+
+FReply SGridItemWorkshop::LocateNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry)
+{
+	if (!Entry || !GEditor || GEditor->PlayWorld) return FReply::Handled();
+	if (UObject* Object = Entry->Path.TryLoad())
+	{
+		TArray<UObject*> Objects{Object};
+		GEditor->SyncBrowserToObjects(Objects);
+	}
+	else FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("LocateAssetUnavailable", "Asset source indisponible."));
+	return FReply::Handled();
+}
+
 TSharedRef<ITableRow> SGridItemWorkshop::MakeAssetRow(TSharedPtr<FGridWorkshopAssetLink> Entry, const TSharedRef<STableViewBase>& Owner)
 {
 	return SNew(STableRow<TSharedPtr<FGridWorkshopAssetLink>>, Owner)
 	[
-		SNew(SButton).Text(Entry->Label).ToolTipText(FText::FromString(Entry->Path.ToString()))
-		.OnClicked_Lambda([Entry]()
-		{
-			if (GEditor)
-			{
-				if (UObject* Object = Entry->Path.TryLoad())
-				{
-					if (UAssetEditorSubsystem* Editors = GEditor->GetEditorSubsystem<UAssetEditorSubsystem>())
-					{
-						Editors->OpenEditorForAsset(Object);
-					}
-				}
-			}
-			return FReply::Handled();
-		})
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(Entry->Label)
+			.ToolTipText(FText::FromString(Entry->Path.ToString() + TEXT("\n") + FString::Join(Entry->Roles, TEXT("\n"))))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			.IsEnabled_Lambda([]() { return GEditor && !GEditor->PlayWorld; })
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SButton).Text(LOCTEXT("LocateSource", "Localiser"))
+				.OnClicked(this, &SGridItemWorkshop::LocateNativeAsset, Entry)
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SButton).Text(LOCTEXT("InspectSourceRefs", "Références"))
+				.OnClicked(this, &SGridItemWorkshop::InspectAssetReferences, Entry)
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SButton).Text(LOCTEXT("OpenSource", "Ouvrir"))
+				.OnClicked(this, &SGridItemWorkshop::OpenNativeAsset, Entry)
+			]
+		]
 	];
 }
 

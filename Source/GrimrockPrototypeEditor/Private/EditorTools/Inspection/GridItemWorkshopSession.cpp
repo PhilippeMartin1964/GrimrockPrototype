@@ -220,9 +220,15 @@ void FGridItemWorkshopSession::Filter(const FString& Search, EGridWorkshopFilter
 
 void FGridItemWorkshopSession::GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const
 {
+	GatherMediaChannels(View, Out, UnresolvedBindings);
+}
+
+void FGridItemWorkshopSession::GatherMediaChannels(const FGridItemInspectionView& InView,
+	TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const
+{
 	Out.Reset();
 	UnresolvedBindings.Reset();
-	if (!Registry.IsValid() || !View.IsValid())
+	if (!Registry.IsValid() || !InView.IsValid())
 	{
 		return;
 	}
@@ -237,10 +243,10 @@ void FGridItemWorkshopSession::GetMediaChannels(TArray<TSharedPtr<FGridWorkshopM
 		Row->VFX = VFX;
 		Out.Add(MoveTemp(Row));
 	};
-	for (const FGridItemActionBinding& Binding : View.Item.AvailableActions)
+	for (const FGridItemActionBinding& Binding : InView.Item.AvailableActions)
 	{
 		FGridResolvedBoundAction Bound;
-		if (!Registry->ResolveBoundAction(View.Item, Binding.ActionId, Bound) || !Bound.Presentation.IsValid())
+		if (!Registry->ResolveBoundAction(InView.Item, Binding.ActionId, Bound) || !Bound.Presentation.IsValid())
 		{
 			UnresolvedBindings.AddUnique(Binding.ActionId);
 			continue;
@@ -265,20 +271,83 @@ void FGridItemWorkshopSession::GetMediaChannels(TArray<TSharedPtr<FGridWorkshopM
 		Channel(TEXT("ProjectileCollision"), P.Projectile.CollisionAudio, P.Projectile.CollisionVFX);
 		Channel(TEXT("ProjectileStop"), FGridAudioVariants(), P.Projectile.StopVFX);
 	}
-	if (const FGridActionPresentation* Defense = Registry->FindEquipmentDefensePresentationForItem(View.Item.ItemId, View.Item.ItemLevel))
+	if (const FGridActionPresentation* Defense = Registry->FindEquipmentDefensePresentationForItem(InView.Item.ItemId, InView.Item.ItemLevel))
 	{
 		if (Defense->IsValid())
 		{
-			const bool bFocus = View.Item.Weapon.Kind == EGridArmamentKind::Focus;
+			const bool bFocus = InView.Item.Weapon.Kind == EGridArmamentKind::Focus;
 			if (!bFocus)
 			{
 				Add(NAME_None, *Defense, TEXT("Parry"), Defense->ParryAudio, Defense->ParryVFX);
 				Add(NAME_None, *Defense, TEXT("Block"), Defense->BlockAudio, Defense->BlockVFX);
 			}
 			Add(NAME_None, *Defense, TEXT("MagicalBlock"), Defense->MagicalBlockAudio, Defense->MagicalBlockVFX);
-			Out.Last()->bPreviewOnlyWithoutReserve = bFocus && View.GetNominalMagicalArmor() <= 0;
+			Out.Last()->bPreviewOnlyWithoutReserve = bFocus && InView.GetNominalMagicalArmor() <= 0;
 		}
 	}
+}
+
+void FGridItemWorkshopSession::GatherSourceLinks(const FGridItemInspectionView& InView, TArray<FGridWorkshopSourceLink>& Out) const
+{
+	Out.Reset();
+	if (!InView.IsValid()) return;
+	const auto Add = [&Out](const FString& Role, const FSoftObjectPath& Path)
+	{
+		if (!Path.IsNull()) Out.Add({Role, Path});
+	};
+	const auto& Item = InView.Item;
+	Add(TEXT("Mesh monde"), Item.WorldMesh.ToSoftObjectPath());
+	Add(TEXT("Mesh équipé"), Item.EquippedMesh.ToSoftObjectPath());
+	Add(TEXT("Mesh projectile"), Item.ProjectileMesh.ToSoftObjectPath());
+	Add(TEXT("Ornement monde"), Item.OrnamentMesh.ToSoftObjectPath());
+	Add(TEXT("Icône"), Item.ItemIcon.ToSoftObjectPath());
+	Add(TEXT("Matériau de progression"), Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath());
+	for (const auto& Effect : Item.VisualEffects.Effects)
+		Add(TEXT("Effet persistant / ") + Effect.EffectId.ToString(), Effect.NiagaraSystem.ToSoftObjectPath());
+	for (const auto& System : Item.ProjectileAppearance.FlightVFX.Systems)
+		Add(TEXT("Projectile / Flight / Niagara"), System.ToSoftObjectPath());
+
+	TArray<TSharedPtr<FGridWorkshopMediaChannel>> Channels;
+	TArray<FName> Unresolved;
+	GatherMediaChannels(InView, Channels, Unresolved);
+	for (const auto& Channel : Channels)
+	{
+		const FString Prefix = Channel->PresentationId.ToString() + TEXT(" / ") + Channel->Event.ToString();
+		for (const auto& Sound : Channel->Audio.Sounds)
+			Add(Prefix + TEXT(" / Audio"), Sound.ToSoftObjectPath());
+		for (const auto& System : Channel->VFX.Systems)
+			Add(Prefix + TEXT(" / Niagara"), System.ToSoftObjectPath());
+	}
+}
+
+void FGridItemWorkshopSession::GetSourceLinks(TArray<FGridWorkshopSourceLink>& Out) const
+{
+	GatherSourceLinks(View, Out);
+}
+
+void FGridItemWorkshopSession::GetKnownItemUsers(const FSoftObjectPath& Path, TArray<FName>& Out) const
+{
+	Out.Reset();
+	if (Path.IsNull() || !Registry.IsValid()) return;
+	TArray<FGridWorkshopSourceLink> Links;
+	for (const auto& Entry : Entries)
+	{
+		if (!Entry->bResolved) continue;
+		const int32 First = Entry->bArmament ? 1 : 0;
+		const int32 Last = Entry->bArmament ? GridItemLevel::MaxArmament : 0;
+		for (int32 Level = First; Level <= Last; ++Level)
+		{
+			FGridItemInspectionView Candidate;
+			if (!FGridItemInspectionReadModel::ResolveExact(Registry.Get(), Entry->Id, Level, Candidate)) continue;
+			GatherSourceLinks(Candidate, Links);
+			if (Links.ContainsByPredicate([&Path](const FGridWorkshopSourceLink& Link) { return Link.Path == Path; }))
+			{
+				Out.AddUnique(Entry->Id);
+				break;
+			}
+		}
+	}
+	Out.Sort([](FName A, FName B) { return A.LexicalLess(B); });
 }
 
 namespace
