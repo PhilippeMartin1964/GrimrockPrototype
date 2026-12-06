@@ -36,15 +36,19 @@ public:
 	void MatchFraming(const SGridItemWorkshopViewport& Other);
 	bool HasOrbitTarget() const { return Orbit.bReady; }
 	UStaticMeshComponent* GetMesh() const;
-	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true, const FTransform* CuePose = nullptr);
+	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true,
+		const FTransform* CuePose = nullptr, bool bOffHand = false);
+	bool PrepareDualPreview(const FGridItemInspectionView& OffView);
+	void ClearDualPreview();
 	FTransform PrepareStrikeContact(const FGridWorkshopContactSettings& Settings);
 	bool StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan, const FGridWorkshopContactSettings& Settings, bool& bTrailStarted);
 	double GetProjectileDistanceCm() const { return FVector::Distance(FlightPath.Start, FlightPath.End); }
 	void UpdateProjectileFlight(const FGridWorkshopProjectilePlan& Plan, float Elapsed, float Step);
 	void StopProjectileFlight();
 	FTransform ProjectileCuePose(bool bEnd, bool bContactNormal = false) const { return FlightPath.Cue(bEnd, bContactNormal); }
-	void UpdateEventMotion(const FGridPlayerAttackPresentationProfile& Profile, float Elapsed);
+	void UpdateEventMotion(const FGridPlayerAttackPresentationProfile& Profile, float Elapsed, bool bOffHand = false);
 	void StopEventMotion();
+	void StopHandMotion(bool bOffHand);
 	void StopEventVFX();
 
 protected:
@@ -64,6 +68,8 @@ private:
 	TWeakObjectPtr<AGridItemPreviewActor> Preview;
 	TArray<TWeakObjectPtr<UNiagaraComponent>> EventVFX;
 	TOptional<FTransform> MotionInitial;
+	TWeakObjectPtr<AGridItemPreviewActor> OffPreview;
+	TOptional<FTransform> OffMotionInitial;
 	TWeakObjectPtr<AGridItemPreviewActor> FlightPreview;
 	TWeakObjectPtr<UNiagaraComponent> FlightTrail;
 	FGridWorkshopFlightPath FlightPath;

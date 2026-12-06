@@ -333,12 +333,13 @@ EGridItemPreviewResult SGridItemWorkshopViewport::Display(const FGridItemInspect
 	return Result;
 }
 
-bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace, const FTransform* CuePose)
+bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace,
+	const FTransform* CuePose, bool bOffHand)
 {
 	if (bReplace) StopEventVFX();
 	EventVFX.RemoveAll([](const TWeakObjectPtr<UNiagaraComponent>& Entry) { return !Entry.IsValid(); });
-	AGridItemPreviewActor* Actor = Preview.Get();
-	UStaticMeshComponent* Mesh = GetMesh();
+	AGridItemPreviewActor* Actor = bOffHand ? OffPreview.Get() : Preview.Get();
+	UStaticMeshComponent* Mesh = Actor ? Actor->GetPreviewMesh() : nullptr;
 	UWorld* World = Scene.IsValid() ? Scene->GetWorld() : nullptr;
 	if (!Actor || !Mesh || !Mesh->GetStaticMesh() || !World ||
 		World->WorldType != EWorldType::EditorPreview || Actor->GetWorld() != World ||
@@ -380,6 +381,41 @@ bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 
 		return true;
 	}
 	return false;
+}
+
+bool SGridItemWorkshopViewport::PrepareDualPreview(const FGridItemInspectionView& OffView)
+{
+	ClearDualPreview();
+	UWorld* World = Scene.IsValid() ? Scene->GetWorld() : nullptr;
+	AGridItemPreviewActor* Main = Preview.Get();
+	if (!World || World->WorldType != EWorldType::EditorPreview || !Main || Main->GetWorld() != World ||
+		!WorkshopClient.IsValid() || !OffView.IsValid()) return false;
+	FActorSpawnParameters Params;
+	Params.ObjectFlags = RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	OffPreview = World->SpawnActor<AGridItemPreviewActor>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	AGridItemPreviewActor* Off = OffPreview.Get();
+	if (!Off || Off->ApplyPreview(OffView) != EGridItemPreviewResult::Ready)
+	{
+		ClearDualPreview();
+		return false;
+	}
+	const FBoxSphereBounds A = Main->GetPresentationBounds();
+	const FBoxSphereBounds B = Off->GetPresentationBounds();
+	const FVector Right = FRotator(0., WorkshopClient->GetViewRotation().Yaw, 0.).RotateVector(FVector::RightVector);
+	const double Separation = A.SphereRadius + B.SphereRadius + 10.;
+	Off->SetActorLocation(A.Origin + Right * Separation - B.Origin);
+	WorkshopClient->Invalidate();
+	return true;
+}
+
+void SGridItemWorkshopViewport::ClearDualPreview()
+{
+	StopHandMotion(true);
+	const TWeakObjectPtr<AGridItemPreviewActor> Previous = OffPreview;
+	OffPreview.Reset();
+	if (AGridItemPreviewActor* Actor = Previous.Get()) Actor->Destroy();
+	if (WorkshopClient.IsValid()) WorkshopClient->Invalidate();
 }
 
 FTransform SGridItemWorkshopViewport::PrepareStrikeContact(const FGridWorkshopContactSettings& Settings)
@@ -483,33 +519,42 @@ void SGridItemWorkshopViewport::StopEventVFX()
 	{
 		StopWorkshopEvent(Component);
 	}
+	ClearDualPreview();
 }
 
-void SGridItemWorkshopViewport::UpdateEventMotion(const FGridPlayerAttackPresentationProfile& Profile, float Elapsed)
+void SGridItemWorkshopViewport::UpdateEventMotion(const FGridPlayerAttackPresentationProfile& Profile, float Elapsed, bool bOffHand)
 {
-	AGridItemPreviewActor* Actor = Preview.Get();
+	AGridItemPreviewActor* Actor = bOffHand ? OffPreview.Get() : Preview.Get();
+	TOptional<FTransform>& Initial = bOffHand ? OffMotionInitial : MotionInitial;
 	if (!Actor || !Actor->GetRootComponent() || !Profile.bAnimateHeldItem || Elapsed >= Profile.MotionDurationSeconds)
 	{
-		StopEventMotion();
+		StopHandMotion(bOffHand);
 		return;
 	}
-	if (!MotionInitial.IsSet())
+	if (!Initial.IsSet())
 	{
-		MotionInitial = Actor->GetRootComponent()->GetRelativeTransform();
+		Initial = Actor->GetRootComponent()->GetRelativeTransform();
 	}
-	Actor->SetActorRelativeTransform(GridAttackPresentationMotion::Evaluate(MotionInitial.GetValue(),
+	Actor->SetActorRelativeTransform(GridAttackPresentationMotion::Evaluate(Initial.GetValue(),
 		Profile.PeakLocationOffset, Profile.PeakRotationOffset, Elapsed / Profile.MotionDurationSeconds));
 }
 
 void SGridItemWorkshopViewport::StopEventMotion()
 {
-	if (MotionInitial.IsSet())
+	StopHandMotion(false);
+	StopHandMotion(true);
+}
+
+void SGridItemWorkshopViewport::StopHandMotion(bool bOffHand)
+{
+	TOptional<FTransform>& Initial = bOffHand ? OffMotionInitial : MotionInitial;
+	if (Initial.IsSet())
 	{
-		if (AGridItemPreviewActor* Actor = Preview.Get())
+		if (AGridItemPreviewActor* Actor = bOffHand ? OffPreview.Get() : Preview.Get())
 		{
-			Actor->SetActorRelativeTransform(MotionInitial.GetValue());
+			Actor->SetActorRelativeTransform(Initial.GetValue());
 		}
-		MotionInitial.Reset();
+		Initial.Reset();
 	}
 }
 

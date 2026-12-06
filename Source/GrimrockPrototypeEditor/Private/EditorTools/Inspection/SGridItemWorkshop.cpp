@@ -256,6 +256,9 @@ void SGridItemWorkshop::Tick(const FGeometry& Geometry, double Time, float Delta
 	}
 	AdvanceStrike(Delta);
 	AdvanceProjectile(Delta);
+	AdvanceDual(Delta);
+	if (OffAttackVoice.IsValid() && !OffAttackVoice->IsPlaying()) OffAttackVoice.Reset();
+	if (OffImpactVoice.IsValid() && !OffImpactVoice->IsPlaying()) OffImpactVoice.Reset();
 	if (PendingComparisonLevel != INDEX_NONE)
 	{
 		const int32 Level = PendingComparisonLevel;
@@ -520,6 +523,128 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeContactControls()
 		];
 }
 
+TSharedRef<SWidget> SGridItemWorkshop::MakeDualControls()
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("DualTitle", "Double frappe — main principale = objet sélectionné"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(LOCTEXT("DualOffLevel", "Niveau de la main secondaire"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SSpinBox<int32>).MinValue(1).MaxValue(GridItemLevel::MaxArmament)
+			.Value_Lambda([this]() { return OffLevel; })
+			.OnValueChanged_Lambda([this](int32 V) { StopMedia(); OffLevel = V; RefreshDualCandidates(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SAssignNew(DualCombo, SComboBox<TSharedPtr<FGridWorkshopEntry>>)
+			.OptionsSource(&DualCandidates)
+			.OnGenerateWidget_Lambda([](TSharedPtr<FGridWorkshopEntry> Entry) -> TSharedRef<SWidget>
+			{
+				return SNew(STextBlock).Text(Entry ? Entry->Name : FText::GetEmpty());
+			})
+			.OnSelectionChanged_Lambda([this](TSharedPtr<FGridWorkshopEntry> Entry, ESelectInfo::Type)
+			{
+				StopMedia(); OffId = Entry ? Entry->Id : NAME_None;
+			})
+			[
+				SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
+				{
+					const auto* Entry = DualCandidates.FindByPredicate([this](const auto& Row) { return Row->Id == OffId; });
+					return Entry ? (*Entry)->Name : LOCTEXT("DualNoPartner", "Aucune arme secondaire compatible");
+				})
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
+			{
+				return FText::FromString(FString::Printf(TEXT("Résultat OffHand : %s"),
+					!bOffHit ? TEXT("Raté") : bOffCritical ? TEXT("Critique") : TEXT("Touché")));
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SButton).Text(LOCTEXT("DualOffHit", "Touché"))
+				.OnClicked_Lambda([this]() { StopMedia(); bOffHit = true; bOffCritical = false; return FReply::Handled(); })
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SButton).Text(LOCTEXT("DualOffMiss", "Raté"))
+				.OnClicked_Lambda([this]() { StopMedia(); bOffHit = false; bOffCritical = false; return FReply::Handled(); })
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SButton).Text(LOCTEXT("DualOffCrit", "Critique"))
+				.OnClicked_Lambda([this]() { StopMedia(); bOffHit = true; bOffCritical = true; return FReply::Handled(); })
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("DualOffVariants", "Variantes audio OffHand : attaque / impact"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
+				.Value_Lambda([this]() { return OffAttackVariant; })
+				.OnValueChanged_Lambda([this](int32 V) { StopMedia(); OffAttackVariant = V; })
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
+				.Value_Lambda([this]() { return OffImpactVariant; })
+				.OnValueChanged_Lambda([this](int32 V) { StopMedia(); OffImpactVariant = V; })
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SCheckBox).IsEnabled_Lambda([this]() { return bStrikeHit; })
+			.IsChecked_Lambda([this]() { return bFirstDefeatsTarget ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+			.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); bFirstDefeatsTarget = State == ECheckBoxState::Checked; })
+			[
+				SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("DualFatal", "Premier coup fatal (scénario)"))
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("DualPlay", "Simuler / rejouer la double frappe"))
+			.IsEnabled_Lambda([this]() { return !OffId.IsNone() && Context == EGridWorkshopContext::Examination &&
+				PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld; })
+			.OnClicked(this, &SGridItemWorkshop::PlayDual)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("DualHint", "Vue A, contexte Examen. Résultat et variantes MainHand ci-dessus, cadence authorée. Dézoomer pour voir les deux armes."))
+		];
+}
+
+void SGridItemWorkshop::RefreshDualCandidates()
+{
+	const FName Previous = OffId;
+	if (DualCombo) DualCombo->ClearSelection();
+	Session.GetDualCandidates(OffLevel, DualCandidates);
+	const auto* Found = DualCandidates.FindByPredicate([Previous](const auto& Entry) { return Entry->Id == Previous; });
+	const auto Choice = Found ? *Found : (DualCandidates.IsEmpty() ? TSharedPtr<FGridWorkshopEntry>() : DualCandidates[0]);
+	OffId = Choice ? Choice->Id : NAME_None;
+	OffAttackVariant = OffImpactVariant = 1;
+	if (DualCombo)
+	{
+		DualCombo->RefreshOptions();
+		if (Choice) DualCombo->SetSelectedItem(Choice);
+	}
+}
+
 TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 {
 	return SNew(SVerticalBox)
@@ -643,7 +768,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
 				SNew(SButton).Text(LOCTEXT("StrikeMiss", "Raté"))
-				.OnClicked_Lambda([this]() { StopMedia(); bStrikeHit = false; bStrikeCritical = false; return FReply::Handled(); })
+				.OnClicked_Lambda([this]() { StopMedia(); bStrikeHit = false; bStrikeCritical = false; bFirstDefeatsTarget = false; return FReply::Handled(); })
 			]
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
@@ -714,6 +839,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->ActionId.IsNone() &&
 				PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld; })
 			.OnClicked(this, &SGridItemWorkshop::PlayStrike)
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+		[
+			MakeDualControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
 		[
@@ -835,6 +964,7 @@ void SGridItemWorkshop::RefreshMedia()
 		(MediaChannels.IsEmpty() ? TSharedPtr<FGridWorkshopMediaChannel>() : MediaChannels[0]);
 	SelectMedia(First);
 	if (MediaCombo && First) MediaCombo->SetSelectedItem(First);
+	RefreshDualCandidates();
 }
 
 void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channel)
@@ -852,6 +982,13 @@ void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channe
 void SGridItemWorkshop::StopMedia()
 {
 	StrikeClock.Stop();
+	DualClock.Stop();
+	DualPlan = FGridWorkshopDualPlan();
+	for (auto* Voice : {&OffAttackVoice, &OffImpactVoice})
+	{
+		if (Voice->IsValid()) (*Voice)->Stop();
+		Voice->Reset();
+	}
 	ProjectileClock.Stop();
 	ProjectilePlan = FGridWorkshopProjectilePlan();
 	StrikePlan = FGridWorkshopStrikePlan();
@@ -946,15 +1083,25 @@ FReply SGridItemWorkshop::PlayStrike()
 		MediaStatus = LOCTEXT("StrikeUnavailable", "Frappe rapprochée non résolue ; écouter les médias séparément.");
 		return FReply::Handled();
 	}
+	if (!PrepareStrikeMedia(StrikePlan, StrikeAttackVariant, StrikeImpactVariant)) return FReply::Handled();
+	StrikeContactPose = PreviewViewport->PrepareStrikeContact(ContactSettings);
+	StrikeClock.Start();
+	EmitStrikeMedia(false);
+	AdvanceStrike(0.f);
+	return FReply::Handled();
+}
+
+bool SGridItemWorkshop::PrepareStrikeMedia(const FGridWorkshopStrikePlan& Plan, int32 AttackVariant, int32 ImpactVariant)
+{
 	const auto ValidVariant = [](const FGridPlayerAttackAudioDefinition& Audio, int32 Variant)
 	{
 		return Audio.Sounds.IsEmpty() || Audio.Sounds.IsValidIndex(Variant - 1);
 	};
-	if (!ValidVariant(StrikePlan.Profile.AttackAudio, StrikeAttackVariant) ||
-		!ValidVariant(StrikePlan.ImpactAudio(), StrikeImpactVariant))
+	if (!ValidVariant(Plan.Profile.AttackAudio, AttackVariant) ||
+		!ValidVariant(Plan.ImpactAudio(), ImpactVariant))
 	{
 		MediaStatus = LOCTEXT("StrikeVariantInvalid", "Index audio hors des variantes de la frappe.");
-		return FReply::Handled();
+		return false;
 	}
 	// Keep only selected media alive until Stop, including during GC.
 	const auto Preload = [this](const auto& Ref)
@@ -968,26 +1115,110 @@ FReply SGridItemWorkshop::PlayStrike()
 	{
 		if (Audio.Sounds.IsValidIndex(Index)) Preload(Audio.Sounds[Index]);
 	};
-	PreloadAudio(StrikePlan.Profile.AttackAudio, StrikeAttackVariant - 1);
-	PreloadAudio(StrikePlan.ImpactAudio(), StrikeImpactVariant - 1);
-	if (!StrikePlan.AttackVFX.Systems.IsEmpty()) Preload(StrikePlan.AttackVFX.Systems[0]);
-	if (!StrikePlan.ImpactVFX.Systems.IsEmpty()) Preload(StrikePlan.ImpactVFX.Systems[0]);
+	PreloadAudio(Plan.Profile.AttackAudio, AttackVariant - 1);
+	PreloadAudio(Plan.ImpactAudio(), ImpactVariant - 1);
+	if (!Plan.AttackVFX.Systems.IsEmpty()) Preload(Plan.AttackVFX.Systems[0]);
+	if (!Plan.ImpactVFX.Systems.IsEmpty()) Preload(Plan.ImpactVFX.Systems[0]);
+	return true;
+}
+
+FReply SGridItemWorkshop::PlayDual()
+{
+	StopMedia();
+	FGridAttackResult MainResult;
+	MainResult.bHit = bStrikeHit;
+	MainResult.bCriticalHit = bStrikeCritical;
+	FGridAttackResult OffResult;
+	OffResult.bHit = bOffHit;
+	OffResult.bCriticalHit = bOffCritical;
+	if (Context != EGridWorkshopContext::Examination || !PreviewViewport.IsValid() ||
+		PreviewResult != EGridItemPreviewResult::Ready || !GEditor || GEditor->PlayWorld ||
+		!Session.ResolveDual(OffId, OffLevel, MainResult, OffResult, StrikeSurface, bFirstDefeatsTarget, DualPlan))
+	{
+		MediaStatus = LOCTEXT("DualUnavailable", "Paire ou scénario de double frappe non résolu.");
+		return FReply::Handled();
+	}
+	for (const auto& Source : DualPlan.Strikes)
+	{
+		const bool bOff = Source.Hand == EGridEquipmentSlot::OffHand;
+		if (!PrepareStrikeMedia(Source.Strike, bOff ? OffAttackVariant : StrikeAttackVariant,
+			bOff ? OffImpactVariant : StrikeImpactVariant))
+		{
+			const FText Failure = MediaStatus;
+			StopMedia();
+			MediaStatus = Failure;
+			return FReply::Handled();
+		}
+	}
+	if (DualPlan.Strikes.Num() > 1 && !PreviewViewport->PrepareDualPreview(DualPlan.Strikes[1].View))
+	{
+		StopMedia();
+		MediaStatus = LOCTEXT("DualMeshUnavailable", "Mesh de la main secondaire indisponible.");
+		return FReply::Handled();
+	}
 	StrikeContactPose = PreviewViewport->PrepareStrikeContact(ContactSettings);
-	StrikeClock.Start();
-	EmitStrikeMedia(false);
-	AdvanceStrike(0.f);
+	DualClock.Start(DualPlan);
+	AdvanceDual(0.f);
 	return FReply::Handled();
+}
+
+void SGridItemWorkshop::AdvanceDual(float Delta)
+{
+	if (!DualClock.bRunning) return;
+	if (!PreviewViewport.IsValid() || !GEditor || GEditor->PlayWorld)
+	{
+		StopMedia();
+		return;
+	}
+	TArray<FGridWorkshopDualEvent> Events;
+	DualClock.Advance(DualPlan, Delta, Events);
+	for (const auto& Source : DualPlan.Strikes)
+	{
+		const bool bOff = Source.Hand == EGridEquipmentSlot::OffHand;
+		if (DualClock.Elapsed >= Source.Timing.AttackAtSeconds && DualClock.Elapsed < Source.Timing.CompleteAtSeconds)
+			PreviewViewport->UpdateEventMotion(Source.Strike.Profile, DualClock.Elapsed - Source.Timing.AttackAtSeconds, bOff);
+		else PreviewViewport->StopHandMotion(bOff);
+	}
+	for (const auto& Event : Events)
+	{
+		const auto& Source = DualPlan.Strikes[Event.StrikeIndex];
+		const bool bOff = Source.Hand == EGridEquipmentSlot::OffHand;
+		const int32 Variant = bOff ? (Event.bImpact ? OffImpactVariant : OffAttackVariant)
+			: (Event.bImpact ? StrikeImpactVariant : StrikeAttackVariant);
+		auto& Voice = bOff ? (Event.bImpact ? OffImpactVoice : OffAttackVoice) : (Event.bImpact ? ImpactVoice : MediaAudio);
+		EmitStrike(Source.Strike, Event.bImpact, Variant, Voice, bOff);
+	}
+	if (!DualClock.bRunning) PreviewViewport->StopEventMotion();
+	FString Timeline;
+	for (const auto& Source : DualPlan.Strikes)
+	{
+		Timeline += FString::Printf(TEXT("\n%s %s N%d : départ %.2f / impact %.2f / fin %.2f s"),
+			Source.Hand == EGridEquipmentSlot::OffHand ? TEXT("OffHand") : TEXT("MainHand"),
+			*Source.View.Item.ItemId.ToString(), Source.View.Item.ItemLevel,
+			Source.Timing.AttackAtSeconds, Source.Timing.ImpactAtSeconds, Source.Timing.CompleteAtSeconds);
+	}
+	MediaStatus = FText::FromString(FString::Printf(TEXT("Double frappe : %.2f / %.2f s%s%s%s"),
+		DualClock.Elapsed, DualPlan.Strikes.Last().Timing.CompleteAtSeconds, *Timeline,
+		DualPlan.bFirstDefeatsTarget ? TEXT("\nPremier coup fatal : pas de seconde frappe") : TEXT(""),
+		*StrikeWarnings));
 }
 
 void SGridItemWorkshop::EmitStrikeMedia(bool bImpact)
 {
-	const auto& Audio = bImpact ? StrikePlan.ImpactAudio() : StrikePlan.Profile.AttackAudio;
-	const auto& VFX = bImpact ? StrikePlan.ImpactVFX : StrikePlan.AttackVFX;
-	const int32 Index = (bImpact ? StrikeImpactVariant : StrikeAttackVariant) - 1;
+	EmitStrike(StrikePlan, bImpact, bImpact ? StrikeImpactVariant : StrikeAttackVariant,
+		bImpact ? ImpactVoice : MediaAudio);
+}
+
+void SGridItemWorkshop::EmitStrike(const FGridWorkshopStrikePlan& Plan, bool bImpact, int32 Variant,
+	TStrongObjectPtr<UAudioComponent>& Voice, bool bOffHand)
+{
+	const auto& Audio = bImpact ? Plan.ImpactAudio() : Plan.Profile.AttackAudio;
+	const auto& VFX = bImpact ? Plan.ImpactVFX : Plan.AttackVFX;
+	const int32 Index = Variant - 1;
 	if (Audio.Sounds.IsValidIndex(Index))
 	{
 		if (!StartAudioVoice(Audio.Sounds[Index], Audio.VolumeMultiplier, FMath::Lerp(Audio.PitchMin, Audio.PitchMax, .5f),
-			bImpact ? ImpactVoice : MediaAudio))
+			Voice))
 		{
 			StrikeWarnings += bImpact ? TEXT("\nAudio impact indisponible") : TEXT("\nAudio attaque indisponible");
 		}
@@ -998,7 +1229,7 @@ void SGridItemWorkshop::EmitStrikeMedia(bool bImpact)
 	}
 	if (!VFX.Systems.IsEmpty())
 	{
-		if (!PreviewViewport->PlayEventVFX(VFX, 0, !bImpact, false, bImpact ? &StrikeContactPose : nullptr))
+		if (!PreviewViewport->PlayEventVFX(VFX, 0, !bImpact, false, bImpact ? &StrikeContactPose : nullptr, bOffHand))
 		{
 			StrikeWarnings += bImpact ? TEXT("\nVFX impact indisponible") : TEXT("\nVFX attaque indisponible");
 		}

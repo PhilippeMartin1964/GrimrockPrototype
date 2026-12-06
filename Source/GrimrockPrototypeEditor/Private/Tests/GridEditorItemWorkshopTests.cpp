@@ -370,7 +370,45 @@ bool FGridEditorItemWorkshopDualPlanTest::RunTest(const FString&)
 	TestTrue(TEXT("Example second start"), FMath::IsNearlyEqual(ExampleSecond.AttackAtSeconds, .52f, .00001f));
 	TestTrue(TEXT("Example second impact"), FMath::IsNearlyEqual(ExampleSecond.ImpactAtSeconds, .68f, .00001f));
 	TestTrue(TEXT("Example second completion"), FMath::IsNearlyEqual(ExampleSecond.CompleteAtSeconds, .86f, .00001f));
+	TArray<TSharedPtr<FGridWorkshopEntry>> Candidates;
+	Session.GetDualCandidates(4, Candidates);
+	TestTrue(TEXT("Compatible partner available"), Candidates.ContainsByPredicate([MainGauche](const auto& Entry) { return Entry->Id == MainGauche; }));
+	TestFalse(TEXT("Shield absent from selector"), Candidates.ContainsByPredicate([](const auto& Entry) { return Entry->Id == FName(TEXT("Weapon_RoundShield_01")); }));
+	FGridWorkshopDualClock Clock;
+	Clock.Start(Plan);
+	TArray<FGridWorkshopDualEvent> Events;
+	TArray<FGridWorkshopDualEvent> AllEvents;
+	Clock.Advance(Plan, 0.f, Events);
+	AllEvents.Append(Events);
+	TestEqual(TEXT("Immediate main attack"), Events.Num(), 1);
+	for (int32 Tick = 0; Tick < 200 && Clock.bRunning; ++Tick)
+	{
+		Clock.Advance(Plan, .1f, Events);
+		AllEvents.Append(Events);
+	}
+	if (TestEqual(TEXT("Exactly four events"), AllEvents.Num(), 4))
+	{
+		for (int32 Index = 0; Index < 4; ++Index)
+			TestTrue(TEXT("Correct hand and phase"), AllEvents[Index].StrikeIndex == Index / 2 && AllEvents[Index].bImpact == (Index % 2 != 0));
+	}
+	TestFalse(TEXT("Sequence completes"), Clock.bRunning);
+	Clock.Advance(Plan, 1.f, Events);
+	TestTrue(TEXT("No duplicate events"), Events.IsEmpty());
+	Clock.Start(Plan);
+	Clock.Advance(Plan, 0.f, Events);
+	Clock.Stop();
+	Clock.Stop();
+	Clock.Advance(Plan, 1.f, Events);
+	TestTrue(TEXT("Repeated stop cancels remaining events"), Events.IsEmpty() && !Clock.bRunning);
 	TestTrue(TEXT("Fatal first hit omits second presentation"), Resolve(MainGauche, 4, true) && Plan.Strikes.Num() == 1 && Plan.bFirstDefeatsTarget);
+	Clock.Start(Plan);
+	AllEvents.Reset();
+	for (int32 Tick = 0; Tick < 200 && Clock.bRunning; ++Tick)
+	{
+		Clock.Advance(Plan, .1f, Events);
+		AllEvents.Append(Events);
+	}
+	TestEqual(TEXT("Fatal sequence only emits main events"), AllEvents.Num(), 2);
 	Main.bHit = false;
 	TestFalse(TEXT("A miss cannot defeat target in this scenario"), Resolve(MainGauche, 4, true));
 	TestTrue(TEXT("Refused plan cleared"), Plan.Strikes.IsEmpty());

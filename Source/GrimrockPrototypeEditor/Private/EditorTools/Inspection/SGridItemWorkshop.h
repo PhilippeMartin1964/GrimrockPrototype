@@ -40,6 +40,13 @@ private:
 	void UpdateAssets();
 	TSharedRef<SWidget> MakeMediaControls();
 	TSharedRef<SWidget> MakeContactControls();
+	TSharedRef<SWidget> MakeDualControls();
+	void RefreshDualCandidates();
+	FReply PlayDual();
+	void AdvanceDual(float Delta);
+	bool PrepareStrikeMedia(const FGridWorkshopStrikePlan& Plan, int32 AttackVariant, int32 ImpactVariant);
+	void EmitStrike(const FGridWorkshopStrikePlan& Plan, bool bImpact, int32 Variant,
+		TStrongObjectPtr<UAudioComponent>& Voice, bool bOffHand = false);
 	void RefreshMedia();
 	void SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channel);
 	void StopMedia();
@@ -84,6 +91,19 @@ private:
 	TStrongObjectPtr<UAudioComponent> ImpactVoice;
 	FGridWorkshopStrikePlan StrikePlan;
 	FGridWorkshopStrikeClock StrikeClock;
+	FGridWorkshopDualPlan DualPlan;
+	FGridWorkshopDualClock DualClock;
+	TArray<TSharedPtr<FGridWorkshopEntry>> DualCandidates;
+	TSharedPtr<SComboBox<TSharedPtr<FGridWorkshopEntry>>> DualCombo;
+	FName OffId = NAME_None;
+	int32 OffLevel = 1;
+	int32 OffAttackVariant = 1;
+	int32 OffImpactVariant = 1;
+	bool bOffHit = true;
+	bool bOffCritical = false;
+	bool bFirstDefeatsTarget = false;
+	TStrongObjectPtr<UAudioComponent> OffAttackVoice;
+	TStrongObjectPtr<UAudioComponent> OffImpactVoice;
 	FGridWorkshopProjectilePlan ProjectilePlan;
 	FGridWorkshopProjectileClock ProjectileClock;
 	FGridWorkshopContactSettings ContactSettings;

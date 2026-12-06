@@ -86,6 +86,40 @@ struct FGridWorkshopDualPlan
 	bool bFirstDefeatsTarget = false;
 };
 
+struct FGridWorkshopDualEvent
+{
+	int32 StrikeIndex = INDEX_NONE;
+	bool bImpact = false;
+};
+
+/** Clock emits each authored event once; Stop invalidates the entire sequence. */
+struct FGridWorkshopDualClock
+{
+	float Elapsed = 0.f;
+	bool bRunning = false;
+	int32 NextEvent = 0;
+
+	void Stop() { *this = FGridWorkshopDualClock(); }
+	void Start(const FGridWorkshopDualPlan& Plan) { Stop(); bRunning = !Plan.Strikes.IsEmpty(); }
+	void Advance(const FGridWorkshopDualPlan& Plan, float Delta, TArray<FGridWorkshopDualEvent>& Out)
+	{
+		Out.Reset();
+		if (!bRunning || Plan.Strikes.IsEmpty()) return;
+		const float End = Plan.Strikes.Last().Timing.CompleteAtSeconds;
+		Elapsed = FMath::Min(End, Elapsed + FMath::Clamp(Delta, 0.f, .10f));
+		while (NextEvent < Plan.Strikes.Num() * 2)
+		{
+			const int32 Index = NextEvent / 2;
+			const bool bImpact = NextEvent % 2 != 0;
+			const auto& Timing = Plan.Strikes[Index].Timing;
+			if (Elapsed < (bImpact ? Timing.ImpactAtSeconds : Timing.AttackAtSeconds)) break;
+			Out.Add({Index, bImpact});
+			++NextEvent;
+		}
+		bRunning = Elapsed < End;
+	}
+};
+
 struct FGridWorkshopStrikeClock
 {
 	float Elapsed = 0.f;
@@ -198,6 +232,7 @@ public:
 	bool ResolveDual(FName OffId, int32 OffLevel, const FGridAttackResult& MainResult,
 		const FGridAttackResult& OffResult, EGridAttackImpactSurface Surface, bool bFirstDefeatsTarget,
 		FGridWorkshopDualPlan& Out) const;
+	void GetDualCandidates(int32 OffLevel, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const;
 	bool ResolveDefense(FName Event, FGridWorkshopMediaChannel& Out) const;
 	bool ResolveProjectile(FName ActionId, float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const;
 	void GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const;

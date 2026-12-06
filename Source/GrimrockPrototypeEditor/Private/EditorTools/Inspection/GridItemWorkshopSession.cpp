@@ -250,6 +250,22 @@ bool FGridItemWorkshopSession::ResolveDual(FName OffId, int32 OffLevel, const FG
 	return true;
 }
 
+void FGridItemWorkshopSession::GetDualCandidates(int32 OffLevel, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const
+{
+	Out.Reset();
+	FGridAttackResult Hit;
+	Hit.bHit = true;
+	for (const auto& Entry : Entries)
+	{
+		FGridWorkshopDualPlan Candidate;
+		if (Entry->bArmament && Entry->bResolved &&
+			ResolveDual(Entry->Id, OffLevel, Hit, Hit, EGridAttackImpactSurface::Unknown, false, Candidate))
+		{
+			Out.Add(Entry);
+		}
+	}
+}
+
 bool FGridItemWorkshopSession::ResolveDefense(FName Event, FGridWorkshopMediaChannel& Out) const
 {
 	Out = FGridWorkshopMediaChannel();
