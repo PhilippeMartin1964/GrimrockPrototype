@@ -37,3 +37,7 @@ Tout texte UI/WBP nouveau ou modifié déclenche la checklist `docs/UI_WBP_LOCAL
 Les nouvelles clés `Localization/Source/UI.csv` doivent être matérialisées par Unreal (`-run=UIStringTableAuthoring`) dans `ST_UI.uasset`, puis vérifiées réellement dans l'éditeur AVANT de demander l'authoring des TextBlock WBP.
 Ne pas confondre CSV committé, String Table générée, WBP raccordé et traduction Game fr/en.
 Si la matérialisation ou la vérification de ST_UI manque, ne pas annoncer le jalon comme terminé.
+
+RÈGLE PROTOTYPE — SAUVEGARDES (06.12.2026, décision propriétaire)
+
+Les sauvegardes de parties sont jetables pendant le prototypage. Pour un changement incompatible, incrémenter CurrentSaveVersion et refuser les formats anciens ; repartir d'une partie neuve. Ne pas développer de migration, de transport intermédiaire, de mécanisme legacy ou d'archivage des parties sans demande explicite. Les tests de sauvegarde/relecture du format courant restent obligatoires, sur données de test isolées. Cette règle remplace les anciennes exigences de préservation des parties v27 ; elle ne concerne pas les DataAssets, cartes, Readables, ressources de création, références authorées ou travaux locaux du propriétaire.

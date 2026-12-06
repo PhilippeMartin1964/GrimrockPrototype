@@ -1524,3 +1524,7 @@ Les variantes visuelles passent par `ArchetypeId` et par les assets d’archéty
 - Conserver 82 archétypes, 22 ARM matérialisés, 14 onglets du classeur vérifié. Ancres statistiques candidates 1/6/10/15/20 ; migration par bande, avec différence de caractéristiques intermédiaires explicitement assumée et à recetter.
 - Protéger les sauvegardes v27 et les données natives ; pas de conversion implicite ni de runtime intermédiaire incohérent. Reporter dorure et suite d'INSPECTION02 jusqu'au nouveau socle.
 - Contrat cible : [ARMEMENT-LEVEL05](Armement/ARMEMENT_LEVEL05_SPECIFICATION.md). Le runtime N1–20 reste autoritaire avant la bascule.
+
+### 2026-12-06 — LEVEL05 : les parties du prototype sont jetables
+
+Décision explicite du propriétaire : abandonner la migration des sauvegardes v27 et les transferts intermédiaires. Incrémenter la version à la bascule, refuser les anciennes parties et tester le format courant avec une partie neuve. Aucun nouveau travail de compatibilité/archivage des parties sans besoin explicite. Conserver le travail de création, les catalogues, les Readables et les modifications locales. Supprimer les outils temporaires LEVEL05 déjà devenus inutiles ; accélérer la bascule des cinq niveaux.
