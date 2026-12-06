@@ -41,7 +41,8 @@ public:
 	bool PrepareDualPreview(const FGridItemInspectionView& OffView);
 	void ClearDualPreview();
 	FTransform PrepareStrikeContact(const FGridWorkshopContactSettings& Settings);
-	bool StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan, const FGridWorkshopContactSettings& Settings, bool& bTrailStarted);
+	bool StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan, const FGridWorkshopContactSettings& Settings,
+		bool& bTrailStarted, bool bShowMotion = true, bool bShowVFX = true);
 	double GetProjectileDistanceCm() const { return FVector::Distance(FlightPath.Start, FlightPath.End); }
 	void UpdateProjectileFlight(const FGridWorkshopProjectilePlan& Plan, float Elapsed, float Step);
 	void StopProjectileFlight();

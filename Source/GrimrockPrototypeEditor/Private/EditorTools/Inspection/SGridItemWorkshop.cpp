@@ -1,4 +1,5 @@
 #include "SGridItemWorkshop.h"
+#include "Widgets/Notifications/SProgressBar.h"
 #include "Runtime/Items/GridItemLevel.h"
 
 #include "SGridItemWorkshopViewport.h"
@@ -254,9 +255,10 @@ void SGridItemWorkshop::Tick(const FGeometry& Geometry, double Time, float Delta
 			RefreshSelection(false);
 		}
 	}
-	AdvanceStrike(Delta);
-	AdvanceProjectile(Delta);
-	AdvanceDual(Delta);
+	const float Step = Playback.Step(Delta);
+	AdvanceStrike(Step);
+	AdvanceProjectile(Step);
+	AdvanceDual(Step);
 	if (OffAttackVoice.IsValid() && !OffAttackVoice->IsPlaying()) OffAttackVoice.Reset();
 	if (OffImpactVoice.IsValid() && !OffImpactVoice->IsPlaying()) OffImpactVoice.Reset();
 	if (PendingComparisonLevel != INDEX_NONE)
@@ -609,6 +611,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeDualControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
+			MakeStrikeVFXControls(true)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
 			SNew(SCheckBox).IsEnabled_Lambda([this]() { return bStrikeHit; })
 			.IsChecked_Lambda([this]() { return bFirstDefeatsTarget ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
 			.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); bFirstDefeatsTarget = State == ECheckBoxState::Checked; })
@@ -637,12 +643,128 @@ void SGridItemWorkshop::RefreshDualCandidates()
 	const auto* Found = DualCandidates.FindByPredicate([Previous](const auto& Entry) { return Entry->Id == Previous; });
 	const auto Choice = Found ? *Found : (DualCandidates.IsEmpty() ? TSharedPtr<FGridWorkshopEntry>() : DualCandidates[0]);
 	OffId = Choice ? Choice->Id : NAME_None;
-	OffAttackVariant = OffImpactVariant = 1;
+	OffAttackVariant = OffImpactVariant = OffAttackVFX = OffImpactVFX = 1;
 	if (DualCombo)
 	{
 		DualCombo->RefreshOptions();
 		if (Choice) DualCombo->SetSelectedItem(Choice);
 	}
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeStrikeVFXControls(bool bOffHand)
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(bOffHand ? LOCTEXT("OffVFXVariants", "Variantes Niagara OffHand : attaque / impact")
+				: LOCTEXT("MainVFXVariants", "Variantes Niagara MainHand : attaque / impact"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
+				.Value_Lambda([this, bOffHand]() { return bOffHand ? OffAttackVFX : StrikeAttackVFX; })
+				.OnValueChanged_Lambda([this, bOffHand](int32 V) { StopMedia(); (bOffHand ? OffAttackVFX : StrikeAttackVFX) = V; })
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
+				.Value_Lambda([this, bOffHand]() { return bOffHand ? OffImpactVFX : StrikeImpactVFX; })
+				.OnValueChanged_Lambda([this, bOffHand](int32 V) { StopMedia(); (bOffHand ? OffImpactVFX : StrikeImpactVFX) = V; })
+			]
+		];
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakePlaybackControls()
+{
+	const auto Channel = [this](const FText& Label, bool FGridWorkshopPlaybackSettings::* Field)
+	{
+		return SNew(SCheckBox)
+			.IsChecked_Lambda([this, Field]() { return Playback.*Field ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+			.OnCheckStateChanged_Lambda([this, Field](ECheckBoxState State)
+			{
+				StopMedia();
+				Playback.*Field = State == ECheckBoxState::Checked;
+				if (!Playback.HasChannel()) Playback.*Field = true;
+			})
+			[SNew(STextBlock).Text(Label)];
+	};
+	const auto RateButton = [this](float Rate, const FText& Label)
+	{
+		return SNew(SButton).Text(Label)
+			.IsEnabled_Lambda([this, Rate]() { return Playback.Rate != Rate; })
+			.OnClicked_Lambda([this, Rate]() { StopMedia(); Playback.Rate = Rate; return FReply::Handled(); });
+	};
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()[Channel(LOCTEXT("PlaybackAudio", "Audio"), &FGridWorkshopPlaybackSettings::bAudio)]
+			+ SHorizontalBox::Slot().AutoWidth()[Channel(LOCTEXT("PlaybackVFX", "VFX"), &FGridWorkshopPlaybackSettings::bVFX)]
+			+ SHorizontalBox::Slot().AutoWidth()[Channel(LOCTEXT("PlaybackMotion", "Mouvement"), &FGridWorkshopPlaybackSettings::bMotion)]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)[RateButton(.25f, LOCTEXT("RateQuarter", "0,25x"))]
+			+ SHorizontalBox::Slot().FillWidth(1)[RateButton(.5f, LOCTEXT("RateHalf", "0,5x"))]
+			+ SHorizontalBox::Slot().FillWidth(1)[RateButton(1.f, LOCTEXT("RateNormal", "1x"))]
+			+ SHorizontalBox::Slot().FillWidth(1)[RateButton(2.f, LOCTEXT("RateDouble", "2x"))]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("PlaybackRateNote", "Séquences : horloge et mouvement uniquement ; sons et Niagara à vitesse native. Pas maximal 0,10 s. Les boutons isolés restent indépendants."))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SProgressBar).Percent(this, &SGridItemWorkshop::PlaybackProgress)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(this, &SGridItemWorkshop::PlaybackTime)
+		];
+}
+
+TOptional<float> SGridItemWorkshop::PlaybackProgress() const
+{
+	float Elapsed = 0.f;
+	float End = 0.f;
+	switch (TimedPlayback)
+	{
+	case ETimedPlayback::Strike: Elapsed = StrikeClock.Elapsed; End = StrikePlan.EndSeconds; break;
+	case ETimedPlayback::Dual: if (!DualPlan.Strikes.IsEmpty()) { Elapsed = DualClock.Elapsed; End = DualPlan.Strikes.Last().Timing.CompleteAtSeconds; } break;
+	case ETimedPlayback::Projectile: Elapsed = ProjectileClock.Elapsed; End = ProjectilePlan.ContactSeconds; break;
+	default: break;
+	}
+	return End > 0.f ? FMath::Clamp(Elapsed / End, 0.f, 1.f) : 0.f;
+}
+
+FText SGridItemWorkshop::PlaybackTime() const
+{
+	FString Text;
+	switch (TimedPlayback)
+	{
+	case ETimedPlayback::Strike:
+		Text = FString::Printf(TEXT("Frappe %.2f / %.2f s | départ 0 | impact %.2f | fin %.2f"),
+			StrikeClock.Elapsed, StrikePlan.EndSeconds, StrikePlan.ImpactSeconds, StrikePlan.EndSeconds);
+		break;
+	case ETimedPlayback::Dual:
+		Text = FString::Printf(TEXT("Double frappe %.2f s"), DualClock.Elapsed);
+		for (const auto& Source : DualPlan.Strikes)
+			Text += FString::Printf(TEXT("\n%s %s : %.2f / %.2f / %.2f s"),
+				Source.Hand == EGridEquipmentSlot::OffHand ? TEXT("OffHand") : TEXT("MainHand"), *Source.ActionId.ToString(),
+				Source.Timing.AttackAtSeconds, Source.Timing.ImpactAtSeconds, Source.Timing.CompleteAtSeconds);
+		break;
+	case ETimedPlayback::Projectile:
+		Text = FString::Printf(TEXT("Vol %.2f / %.2f s | libération 0 | %s %.2f"),
+			ProjectileClock.Elapsed, ProjectilePlan.ContactSeconds,
+			ProjectilePlan.bCollision ? TEXT("collision et arrêt") : TEXT("arrêt"), ProjectilePlan.ContactSeconds);
+		break;
+	default: return LOCTEXT("PlaybackIdle", "Chronologie — aucune séquence");
+	}
+	return FText::FromString(Text);
 }
 
 TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
@@ -651,6 +773,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(STextBlock).Text(LOCTEXT("MediaTitle", "Laboratoire audiovisuel — vue A"))
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+		[
+			MakePlaybackControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -833,6 +959,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		[
 			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return StrikeDetails(); })
 		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeStrikeVFXControls(false)
+		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
 			SNew(SButton).Text(LOCTEXT("PlayStrike", "Simuler / rejouer la frappe"))
@@ -974,13 +1104,14 @@ void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channe
 	MediaVariant = 1;
 	VFXVariant = 1;
 	StrikeAttackVariant = 1;
-	StrikeImpactVariant = 1;
+	StrikeImpactVariant = StrikeAttackVFX = StrikeImpactVFX = 1;
 	MediaVolume = SelectedMedia ? SelectedMedia->Audio.VolumeMultiplier : 1.f;
 	MediaPitch = SelectedMedia ? FMath::Lerp(SelectedMedia->Audio.PitchMin, SelectedMedia->Audio.PitchMax, .5f) : 1.f;
 }
 
 void SGridItemWorkshop::StopMedia()
 {
+	TimedPlayback = ETimedPlayback::None;
 	StrikeClock.Stop();
 	DualClock.Stop();
 	DualPlan = FGridWorkshopDualPlan();
@@ -1085,40 +1216,39 @@ FReply SGridItemWorkshop::PlayStrike()
 	}
 	if (!PrepareStrikeMedia(StrikePlan, StrikeAttackVariant, StrikeImpactVariant)) return FReply::Handled();
 	StrikeContactPose = PreviewViewport->PrepareStrikeContact(ContactSettings);
+	TimedPlayback = ETimedPlayback::Strike;
 	StrikeClock.Start();
 	EmitStrikeMedia(false);
 	AdvanceStrike(0.f);
 	return FReply::Handled();
 }
 
-bool SGridItemWorkshop::PrepareStrikeMedia(const FGridWorkshopStrikePlan& Plan, int32 AttackVariant, int32 ImpactVariant)
+bool SGridItemWorkshop::PrepareStrikeMedia(const FGridWorkshopStrikePlan& Plan, int32 AttackVariant, int32 ImpactVariant, bool bOffHand)
 {
-	const auto ValidVariant = [](const FGridPlayerAttackAudioDefinition& Audio, int32 Variant)
+	const int32 AttackSystem = bOffHand ? OffAttackVFX : StrikeAttackVFX;
+	const int32 ImpactSystem = bOffHand ? OffImpactVFX : StrikeImpactVFX;
+	if ((Playback.bAudio && (!Playback.AcceptVariant(Plan.Profile.AttackAudio.Sounds.Num(), AttackVariant) ||
+		!Playback.AcceptVariant(Plan.ImpactAudio().Sounds.Num(), ImpactVariant))) ||
+		(Playback.bVFX && (!Playback.AcceptVariant(Plan.AttackVFX.Systems.Num(), AttackSystem) ||
+		!Playback.AcceptVariant(Plan.ImpactVFX.Systems.Num(), ImpactSystem))))
 	{
-		return Audio.Sounds.IsEmpty() || Audio.Sounds.IsValidIndex(Variant - 1);
-	};
-	if (!ValidVariant(Plan.Profile.AttackAudio, AttackVariant) ||
-		!ValidVariant(Plan.ImpactAudio(), ImpactVariant))
-	{
-		MediaStatus = LOCTEXT("StrikeVariantInvalid", "Index audio hors des variantes de la frappe.");
+		MediaStatus = LOCTEXT("StrikeVariantInvalid", "Index audio ou Niagara hors des variantes de la frappe.");
 		return false;
 	}
-	// Keep only selected media alive until Stop, including during GC.
 	const auto Preload = [this](const auto& Ref)
 	{
-		if (UObject* Asset = Ref.LoadSynchronous())
-		{
-			StrikeAssets.Emplace(Asset);
-		}
+		if (UObject* Asset = Ref.LoadSynchronous()) StrikeAssets.Emplace(Asset);
 	};
-	const auto PreloadAudio = [&](const FGridPlayerAttackAudioDefinition& Audio, int32 Index)
+	if (Playback.bAudio)
 	{
-		if (Audio.Sounds.IsValidIndex(Index)) Preload(Audio.Sounds[Index]);
-	};
-	PreloadAudio(Plan.Profile.AttackAudio, AttackVariant - 1);
-	PreloadAudio(Plan.ImpactAudio(), ImpactVariant - 1);
-	if (!Plan.AttackVFX.Systems.IsEmpty()) Preload(Plan.AttackVFX.Systems[0]);
-	if (!Plan.ImpactVFX.Systems.IsEmpty()) Preload(Plan.ImpactVFX.Systems[0]);
+		if (Plan.Profile.AttackAudio.Sounds.IsValidIndex(AttackVariant - 1)) Preload(Plan.Profile.AttackAudio.Sounds[AttackVariant - 1]);
+		if (Plan.ImpactAudio().Sounds.IsValidIndex(ImpactVariant - 1)) Preload(Plan.ImpactAudio().Sounds[ImpactVariant - 1]);
+	}
+	if (Playback.bVFX)
+	{
+		if (Plan.AttackVFX.Systems.IsValidIndex(AttackSystem - 1)) Preload(Plan.AttackVFX.Systems[AttackSystem - 1]);
+		if (Plan.ImpactVFX.Systems.IsValidIndex(ImpactSystem - 1)) Preload(Plan.ImpactVFX.Systems[ImpactSystem - 1]);
+	}
 	return true;
 }
 
@@ -1142,7 +1272,7 @@ FReply SGridItemWorkshop::PlayDual()
 	{
 		const bool bOff = Source.Hand == EGridEquipmentSlot::OffHand;
 		if (!PrepareStrikeMedia(Source.Strike, bOff ? OffAttackVariant : StrikeAttackVariant,
-			bOff ? OffImpactVariant : StrikeImpactVariant))
+			bOff ? OffImpactVariant : StrikeImpactVariant, bOff))
 		{
 			const FText Failure = MediaStatus;
 			StopMedia();
@@ -1157,6 +1287,7 @@ FReply SGridItemWorkshop::PlayDual()
 		return FReply::Handled();
 	}
 	StrikeContactPose = PreviewViewport->PrepareStrikeContact(ContactSettings);
+	TimedPlayback = ETimedPlayback::Dual;
 	DualClock.Start(DualPlan);
 	AdvanceDual(0.f);
 	return FReply::Handled();
@@ -1175,7 +1306,7 @@ void SGridItemWorkshop::AdvanceDual(float Delta)
 	for (const auto& Source : DualPlan.Strikes)
 	{
 		const bool bOff = Source.Hand == EGridEquipmentSlot::OffHand;
-		if (DualClock.Elapsed >= Source.Timing.AttackAtSeconds && DualClock.Elapsed < Source.Timing.CompleteAtSeconds)
+		if (Playback.bMotion && DualClock.Elapsed >= Source.Timing.AttackAtSeconds && DualClock.Elapsed < Source.Timing.CompleteAtSeconds)
 			PreviewViewport->UpdateEventMotion(Source.Strike.Profile, DualClock.Elapsed - Source.Timing.AttackAtSeconds, bOff);
 		else PreviewViewport->StopHandMotion(bOff);
 	}
@@ -1215,28 +1346,23 @@ void SGridItemWorkshop::EmitStrike(const FGridWorkshopStrikePlan& Plan, bool bIm
 	const auto& Audio = bImpact ? Plan.ImpactAudio() : Plan.Profile.AttackAudio;
 	const auto& VFX = bImpact ? Plan.ImpactVFX : Plan.AttackVFX;
 	const int32 Index = Variant - 1;
-	if (Audio.Sounds.IsValidIndex(Index))
+	const int32 SystemIndex = (bOffHand ? (bImpact ? OffImpactVFX : OffAttackVFX)
+		: (bImpact ? StrikeImpactVFX : StrikeAttackVFX)) - 1;
+	const TCHAR* Hand = bOffHand ? TEXT("OffHand") : TEXT("MainHand");
+	const TCHAR* Phase = bImpact ? TEXT("Impact") : TEXT("Attaque");
+	if (Playback.bAudio)
 	{
-		if (!StartAudioVoice(Audio.Sounds[Index], Audio.VolumeMultiplier, FMath::Lerp(Audio.PitchMin, Audio.PitchMax, .5f),
-			Voice))
-		{
-			StrikeWarnings += bImpact ? TEXT("\nAudio impact indisponible") : TEXT("\nAudio attaque indisponible");
-		}
+		if (!Audio.Sounds.IsValidIndex(Index))
+			StrikeWarnings += FString::Printf(TEXT("\n%s %s : audio non configuré"), Hand, Phase);
+		else if (!StartAudioVoice(Audio.Sounds[Index], Audio.VolumeMultiplier, FMath::Lerp(Audio.PitchMin, Audio.PitchMax, .5f), Voice))
+			StrikeWarnings += FString::Printf(TEXT("\n%s %s : audio indisponible"), Hand, Phase);
 	}
-	else
+	if (Playback.bVFX)
 	{
-		StrikeWarnings += bImpact ? TEXT("\nAudio impact non configuré") : TEXT("\nAudio attaque non configuré");
-	}
-	if (!VFX.Systems.IsEmpty())
-	{
-		if (!PreviewViewport->PlayEventVFX(VFX, 0, !bImpact, false, bImpact ? &StrikeContactPose : nullptr, bOffHand))
-		{
-			StrikeWarnings += bImpact ? TEXT("\nVFX impact indisponible") : TEXT("\nVFX attaque indisponible");
-		}
-	}
-	else
-	{
-		StrikeWarnings += bImpact ? TEXT("\nVFX impact non configuré") : TEXT("\nVFX attaque non configuré");
+		if (!VFX.Systems.IsValidIndex(SystemIndex))
+			StrikeWarnings += FString::Printf(TEXT("\n%s %s : VFX non configuré"), Hand, Phase);
+		else if (!PreviewViewport->PlayEventVFX(VFX, SystemIndex, !bImpact, false, bImpact ? &StrikeContactPose : nullptr, bOffHand))
+			StrikeWarnings += FString::Printf(TEXT("\n%s %s : VFX indisponible"), Hand, Phase);
 	}
 }
 
@@ -1249,7 +1375,7 @@ void SGridItemWorkshop::AdvanceStrike(float Delta)
 		return;
 	}
 	const bool bImpact = StrikeClock.Advance(StrikePlan, Delta);
-	PreviewViewport->UpdateEventMotion(StrikePlan.Profile, StrikeClock.Elapsed);
+	if (Playback.bMotion) PreviewViewport->UpdateEventMotion(StrikePlan.Profile, StrikeClock.Elapsed);
 	if (bImpact) EmitStrikeMedia(true);
 	if (!StrikeClock.bRunning) PreviewViewport->StopEventMotion();
 	MediaStatus = FText::FromString(FString::Printf(TEXT("%.2f / %.2f s | Contact %.2f s | %s%s"),
@@ -1259,11 +1385,11 @@ void SGridItemWorkshop::AdvanceStrike(float Delta)
 
 void SGridItemWorkshop::PreloadCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex, int32 SystemIndex)
 {
-	if (Audio.Sounds.IsValidIndex(AudioIndex))
+	if (Playback.bAudio && Audio.Sounds.IsValidIndex(AudioIndex))
 	{
 		if (USoundBase* Asset = Audio.Sounds[AudioIndex].LoadSynchronous()) StrikeAssets.Emplace(Asset);
 	}
-	if (VFX.Systems.IsValidIndex(SystemIndex))
+	if (Playback.bVFX && VFX.Systems.IsValidIndex(SystemIndex))
 	{
 		if (UNiagaraSystem* Asset = VFX.Systems[SystemIndex].LoadSynchronous()) StrikeAssets.Emplace(Asset);
 	}
@@ -1272,21 +1398,19 @@ void SGridItemWorkshop::PreloadCue(const FGridAudioVariants& Audio, const FGridV
 void SGridItemWorkshop::EmitCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex,
 	int32 SystemIndex, TStrongObjectPtr<UAudioComponent>& Voice, const TCHAR* Stage, const FTransform* CuePose)
 {
-	if (!Audio.Sounds.IsValidIndex(AudioIndex))
+	if (Playback.bAudio)
 	{
-		StrikeWarnings += FString::Printf(TEXT("\n%s : audio non configuré"), Stage);
+		if (!Audio.Sounds.IsValidIndex(AudioIndex))
+			StrikeWarnings += FString::Printf(TEXT("\n%s : audio non configuré"), Stage);
+		else if (!StartAudioVoice(Audio.Sounds[AudioIndex], Audio.VolumeMultiplier, FMath::Lerp(Audio.PitchMin, Audio.PitchMax, .5f), Voice))
+			StrikeWarnings += FString::Printf(TEXT("\n%s : audio indisponible"), Stage);
 	}
-	else if (!StartAudioVoice(Audio.Sounds[AudioIndex], Audio.VolumeMultiplier, FMath::Lerp(Audio.PitchMin, Audio.PitchMax, .5f), Voice))
+	if (Playback.bVFX)
 	{
-		StrikeWarnings += FString::Printf(TEXT("\n%s : audio indisponible"), Stage);
-	}
-	if (!VFX.Systems.IsValidIndex(SystemIndex))
-	{
-		StrikeWarnings += FString::Printf(TEXT("\n%s : VFX non configuré"), Stage);
-	}
-	else if (!PreviewViewport->PlayEventVFX(VFX, SystemIndex, false, false, CuePose))
-	{
-		StrikeWarnings += FString::Printf(TEXT("\n%s : VFX indisponible"), Stage);
+		if (!VFX.Systems.IsValidIndex(SystemIndex))
+			StrikeWarnings += FString::Printf(TEXT("\n%s : VFX non configuré"), Stage);
+		else if (!PreviewViewport->PlayEventVFX(VFX, SystemIndex, false, false, CuePose))
+			StrikeWarnings += FString::Printf(TEXT("\n%s : VFX indisponible"), Stage);
 	}
 }
 
@@ -1303,8 +1427,13 @@ FReply SGridItemWorkshop::PlayDefense()
 	}
 	const int32 AudioIndex = MediaVariant - 1;
 	const int32 SystemIndex = VFXVariant - 1;
-	if ((!Channel.Audio.Sounds.IsEmpty() && !Channel.Audio.Sounds.IsValidIndex(AudioIndex)) ||
-		(!Channel.VFX.Systems.IsEmpty() && !Channel.VFX.Systems.IsValidIndex(SystemIndex)))
+	if (!Playback.bAudio && !Playback.bVFX)
+	{
+		MediaStatus = LOCTEXT("DefenseNoMotion", "Cette défense ne possède pas de mouvement simulé ; activer Audio ou VFX.");
+		return FReply::Handled();
+	}
+	if ((Playback.bAudio && !Playback.AcceptVariant(Channel.Audio.Sounds.Num(), MediaVariant)) ||
+		(Playback.bVFX && !Playback.AcceptVariant(Channel.VFX.Systems.Num(), VFXVariant)))
 	{
 		MediaStatus = LOCTEXT("DefenseVariantInvalid", "Variante de défense hors limites.");
 		return FReply::Handled();
@@ -1334,17 +1463,18 @@ FReply SGridItemWorkshop::PlayProjectile()
 	PreloadCue(FGridAudioVariants(), Cues.StopVFX, 0, 0);
 	PreloadCue(FGridAudioVariants(), ProjectilePlan.FlightVFX, 0, 0);
 	bool bTrailStarted = false;
-	if (!PreviewViewport->StartProjectileFlight(ProjectilePlan, ContactSettings, bTrailStarted))
+	if (!PreviewViewport->StartProjectileFlight(ProjectilePlan, ContactSettings, bTrailStarted, Playback.bMotion, Playback.bVFX))
 	{
 		StopMedia();
 		MediaStatus = LOCTEXT("ProjectileMeshUnavailable", "Mesh de vol indisponible ou distance de contact invalide ; les médias isolés restent accessibles.");
 		return FReply::Handled();
 	}
-	if (!bTrailStarted)
+	if (Playback.bVFX && !bTrailStarted)
 	{
 		StrikeWarnings += ProjectilePlan.FlightVFX.Systems.IsEmpty()
 			? TEXT("\nFlight : VFX non configuré") : TEXT("\nFlight : VFX indisponible");
 	}
+	TimedPlayback = ETimedPlayback::Projectile;
 	ProjectileClock.Start();
 	const FTransform Launch = PreviewViewport->ProjectileCuePose(false);
 	EmitCue(Cues.ReleaseAudio, Cues.ReleaseVFX, 0, 0, MediaAudio, TEXT("Release"), &Launch);
@@ -1375,11 +1505,11 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 		EmitCue(Cues.CollisionAudio, Cues.CollisionVFX, 0, 0, ImpactVoice, TEXT("Collision"), &Contact);
 	}
 	// Stop is a VFX-only authored cue. Do not invent a stop sound.
-	if (!Cues.StopVFX.Systems.IsEmpty() && !PreviewViewport->PlayEventVFX(Cues.StopVFX, 0, false, false, &End))
+	if (Playback.bVFX && !Cues.StopVFX.Systems.IsEmpty() && !PreviewViewport->PlayEventVFX(Cues.StopVFX, 0, false, false, &End))
 	{
 		StrikeWarnings += TEXT("\nStop : VFX indisponible");
 	}
-	else if (Cues.StopVFX.Systems.IsEmpty())
+	else if (Playback.bVFX && Cues.StopVFX.Systems.IsEmpty())
 	{
 		StrikeWarnings += TEXT("\nStop : VFX non configuré");
 	}

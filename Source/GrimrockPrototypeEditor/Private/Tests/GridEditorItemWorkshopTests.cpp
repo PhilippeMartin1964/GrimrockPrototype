@@ -315,6 +315,33 @@ bool FGridEditorItemWorkshopFocusTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopPlaybackSettingsTest,
+	"Grimrock.Editor.Items.Inspection.Playback.Settings",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopPlaybackSettingsTest::RunTest(const FString&)
+{
+	FGridWorkshopPlaybackSettings Settings;
+	TestTrue(TEXT("All channels by default"), Settings.bAudio && Settings.bVFX && Settings.bMotion && Settings.HasChannel());
+	Settings.bAudio = false;
+	Settings.bVFX = false;
+	TestTrue(TEXT("Motion only"), Settings.HasChannel());
+	Settings.bMotion = false;
+	TestFalse(TEXT("No channel"), Settings.HasChannel());
+	for (float Rate : {.25f, .5f, 1.f, 2.f})
+	{
+		Settings.Rate = Rate;
+		TestTrue(TEXT("Scaled frame step"), FMath::IsNearlyEqual(Settings.Step(.02f), .02f * Rate, .00001f));
+	}
+	TestEqual(TEXT("Long frames stay bounded"), Settings.Step(10.f), .10f);
+	TestEqual(TEXT("Negative frame ignored"), Settings.Step(-1.f), 0.f);
+	TestTrue(TEXT("Missing channel is accepted for diagnosis"), Settings.AcceptVariant(0, 1));
+	TestTrue(TEXT("Second real variant accepted"), Settings.AcceptVariant(2, 2));
+	TestFalse(TEXT("Invalid variant is not silently substituted"), Settings.AcceptVariant(2, 3));
+	TestFalse(TEXT("Zero is not a one-based index"), Settings.AcceptVariant(2, 0));
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopDualPlanTest,
 	"Grimrock.Editor.Items.Inspection.Playback.DualPlan",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

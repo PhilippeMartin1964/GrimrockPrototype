@@ -22,6 +22,25 @@ struct FGridWorkshopEntry
 	bool bResolved = false;
 };
 
+/** Audition-only options. Native audio pitch and Niagara age are not time-dilated. */
+struct FGridWorkshopPlaybackSettings
+{
+	float Rate = 1.f;
+	bool bAudio = true;
+	bool bVFX = true;
+	bool bMotion = true;
+
+	bool HasChannel() const { return bAudio || bVFX || bMotion; }
+	float Step(float RealDelta) const
+	{
+		return FMath::Clamp(FMath::Clamp(RealDelta, 0.f, .10f) * FMath::Clamp(Rate, .25f, 2.f), 0.f, .10f);
+	}
+	static bool AcceptVariant(int32 Count, int32 OneBasedIndex)
+	{
+		return Count == 0 || (OneBasedIndex >= 1 && OneBasedIndex <= Count);
+	}
+};
+
 /** One authored channel, including empty media arrays. No execution permission. */
 struct FGridWorkshopMediaChannel
 {

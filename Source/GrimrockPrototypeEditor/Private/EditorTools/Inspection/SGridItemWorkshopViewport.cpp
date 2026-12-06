@@ -433,7 +433,7 @@ FTransform SGridItemWorkshopViewport::PrepareStrikeContact(const FGridWorkshopCo
 }
 
 bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan,
-	const FGridWorkshopContactSettings& Settings, bool& bTrailStarted)
+	const FGridWorkshopContactSettings& Settings, bool& bTrailStarted, bool bShowMotion, bool bShowVFX)
 {
 	StopProjectileFlight();
 	bTrailStarted = false;
@@ -453,6 +453,12 @@ bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProject
 	const double Radius = FMath::Max(10., Bounds.SphereRadius);
 	const FVector Centre = Bounds.Origin - Camera.Vector() * (Radius * .35) + FVector::UpVector * (Radius * .25);
 	if (!FlightPath.Configure(Centre, Right, Radius * 1.3, Settings)) return false;
+	if (Plan.bCollision && Settings.bShowTarget)
+	{
+		WorkshopClient->SetContactMarker(FlightPath.Cue(true, true), FMath::Clamp(Radius * .15, 5., 25.));
+	}
+	// Audio-only retains the authored contact path without spawning a mesh or trail.
+	if (!bShowMotion && !bShowVFX) return true;
 	const FTransform Launch = FlightPath.Cue(false);
 	FActorSpawnParameters Params;
 	Params.ObjectFlags = RF_Transient;
@@ -465,13 +471,14 @@ bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProject
 		return false;
 	}
 
-	if (Plan.bCollision && Settings.bShowTarget)
+	if (!bShowMotion)
 	{
-		WorkshopClient->SetContactMarker(FlightPath.Cue(true, true), FMath::Clamp(Radius * .15, 5., 25.));
+		Actor->GetPreviewMesh()->SetVisibility(false);
+		Actor->GetPreviewOrnament()->SetVisibility(false);
 	}
 	const FGridVFXVariants& VFX = Plan.FlightVFX;
 	USceneComponent* Root = Actor->GetRootComponent();
-	if (Root && VFX.IsValid() && VFX.Systems.IsValidIndex(0) &&
+	if (bShowVFX && Root && VFX.IsValid() && VFX.Systems.IsValidIndex(0) &&
 		(VFX.SocketName.IsNone() || Root->DoesSocketExist(VFX.SocketName)))
 	{
 		if (UNiagaraSystem* System = VFX.Systems[0].LoadSynchronous())

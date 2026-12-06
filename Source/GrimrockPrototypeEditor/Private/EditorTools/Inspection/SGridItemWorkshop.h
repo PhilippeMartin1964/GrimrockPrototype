@@ -41,10 +41,14 @@ private:
 	TSharedRef<SWidget> MakeMediaControls();
 	TSharedRef<SWidget> MakeContactControls();
 	TSharedRef<SWidget> MakeDualControls();
+	TSharedRef<SWidget> MakePlaybackControls();
+	TSharedRef<SWidget> MakeStrikeVFXControls(bool bOffHand);
+	TOptional<float> PlaybackProgress() const;
+	FText PlaybackTime() const;
 	void RefreshDualCandidates();
 	FReply PlayDual();
 	void AdvanceDual(float Delta);
-	bool PrepareStrikeMedia(const FGridWorkshopStrikePlan& Plan, int32 AttackVariant, int32 ImpactVariant);
+	bool PrepareStrikeMedia(const FGridWorkshopStrikePlan& Plan, int32 AttackVariant, int32 ImpactVariant, bool bOffHand = false);
 	void EmitStrike(const FGridWorkshopStrikePlan& Plan, bool bImpact, int32 Variant,
 		TStrongObjectPtr<UAudioComponent>& Voice, bool bOffHand = false);
 	void RefreshMedia();
@@ -99,6 +103,8 @@ private:
 	int32 OffLevel = 1;
 	int32 OffAttackVariant = 1;
 	int32 OffImpactVariant = 1;
+	int32 OffAttackVFX = 1;
+	int32 OffImpactVFX = 1;
 	bool bOffHit = true;
 	bool bOffCritical = false;
 	bool bFirstDefeatsTarget = false;
@@ -118,6 +124,11 @@ private:
 	EGridAttackImpactSurface StrikeSurface = EGridAttackImpactSurface::Flesh;
 	int32 StrikeAttackVariant = 1;
 	int32 StrikeImpactVariant = 1;
+	int32 StrikeAttackVFX = 1;
+	int32 StrikeImpactVFX = 1;
+	FGridWorkshopPlaybackSettings Playback;
+	enum class ETimedPlayback : uint8 { None, Strike, Dual, Projectile };
+	ETimedPlayback TimedPlayback = ETimedPlayback::None;
 	int32 MediaVariant = 1;
 	int32 VFXVariant = 1;
 	float MediaVolume = 1.f;
