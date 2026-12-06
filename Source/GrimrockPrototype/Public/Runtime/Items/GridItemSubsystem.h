@@ -238,6 +238,9 @@ public:
 
 	const FGridActionPresentation* FindEquipmentDefensePresentation(const FGridEquipmentDefenseEvent& Event) const;
 
+	/** Read-only authoring lookup, not an executed defense or permission to defend. */
+	const FGridActionPresentation* FindEquipmentDefensePresentationForItem(FName ItemId, int32 ItemLevel) const;
+
 	/** Resolve the exact level of a valid physical instance for a local read. */
 	bool ResolvePhysicalItem(const FGridItemInstance& Instance, FGridResolvedItem& OutItem) const;
 

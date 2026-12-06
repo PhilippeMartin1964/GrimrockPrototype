@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
+#include "Sound/SoundBase.h"
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 #include "UObject/StrongObjectPtr.h"
 
@@ -20,6 +21,27 @@ struct FGridWorkshopEntry
 	bool bResolved = false;
 };
 
+/** One authored channel, including empty media arrays. No execution permission. */
+struct FGridWorkshopMediaChannel
+{
+	FName ActionId;
+	FName PresentationId;
+	FName Event;
+	FGridAudioVariants Audio;
+	FGridVFXVariants VFX;
+
+	bool TrySelectAudio(int32 VariantIndex, TSoftObjectPtr<USoundBase>& Out) const
+	{
+		Out.Reset();
+		if (!Audio.IsValid() || !Audio.Sounds.IsValidIndex(VariantIndex) || Audio.Sounds[VariantIndex].IsNull())
+		{
+			return false;
+		}
+		Out = Audio.Sounds[VariantIndex];
+		return true;
+	}
+};
+
 /** Session-only registry projection; no world, physical instance or asset writes. */
 class FGridItemWorkshopSession
 {
@@ -29,6 +51,7 @@ public:
 	bool SelectLevel(int32 Level);
 	bool ResolveComparison(int32 Level, FGridItemInspectionView& Out) const;
 	void ClearSelection();
+	void GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const;
 	void Filter(const FString& Search, EGridWorkshopFilter Mode, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const;
 
 	const FGridItemInspectionView& GetView() const { return View; }

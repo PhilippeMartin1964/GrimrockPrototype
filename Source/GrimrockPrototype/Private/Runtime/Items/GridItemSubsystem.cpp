@@ -364,8 +364,13 @@ const FGridActionPresentation* UGridItemSubsystem::FindEquipmentDefensePresentat
 	{
 		return nullptr;
 	}
+	return FindEquipmentDefensePresentationForItem(Event.ItemDefinitionId, Event.ItemLevel);
+}
+
+const FGridActionPresentation* UGridItemSubsystem::FindEquipmentDefensePresentationForItem(FName ItemId, int32 ItemLevel) const
+{
 	FGridResolvedItem Item;
-	if (!ResolveItem(Event.ItemDefinitionId, Event.ItemLevel, Item) || !Item.bIsArmament)
+	if (!ResolveItem(ItemId, ItemLevel, Item) || !Item.bIsArmament)
 	{
 		return nullptr;
 	}

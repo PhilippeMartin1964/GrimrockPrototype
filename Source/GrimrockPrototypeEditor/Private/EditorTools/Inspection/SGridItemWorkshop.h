@@ -4,6 +4,8 @@
 #include "Runtime/Items/GridItemLevel.h"
 #include "GridItemWorkshopSession.h"
 #include "GridItemWorkshopContext.h"
+#include "Components/AudioComponent.h"
+#include "Widgets/Input/SComboBox.h"
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Views/SListView.h"
 
@@ -36,6 +38,14 @@ private:
 	void RefreshList();
 	void RefreshSelection(bool bRecenter);
 	void UpdateAssets();
+	TSharedRef<SWidget> MakeMediaControls();
+	void RefreshMedia();
+	void SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channel);
+	void StopMedia();
+	FReply PlayMedia();
+	FText MediaLabel(const TSharedPtr<FGridWorkshopMediaChannel>& Channel) const;
+	FText MediaDetails() const;
+	void OnBeginPIE(bool bSimulating);
 	void OnAssetChanged(UObject* Object, FPropertyChangedEvent& Event);
 	void OnAssetTransacted(UObject* Object, const FTransactionObjectEvent& Event);
 	void OnSelection(TSharedPtr<FGridWorkshopEntry> Entry, ESelectInfo::Type SelectInfo);
@@ -53,6 +63,16 @@ private:
 	void SetLighting(EGridWorkshopLighting NewLighting);
 
 	FGridItemWorkshopSession Session;
+	TArray<TSharedPtr<FGridWorkshopMediaChannel>> MediaChannels;
+	TArray<FName> UnresolvedMediaBindings;
+	TSharedPtr<FGridWorkshopMediaChannel> SelectedMedia;
+	TSharedPtr<SComboBox<TSharedPtr<FGridWorkshopMediaChannel>>> MediaCombo;
+	TStrongObjectPtr<UAudioComponent> MediaAudio;
+	int32 MediaVariant = 1;
+	float MediaVolume = 1.f;
+	float MediaPitch = 1.f;
+	FText MediaStatus;
+	FDelegateHandle BeginPIEHandle;
 	TArray<TSharedPtr<FGridWorkshopEntry>> Filtered;
 	TArray<TSharedPtr<FGridWorkshopAssetLink>> Assets;
 	TSharedPtr<SListView<TSharedPtr<FGridWorkshopEntry>>> ItemList;

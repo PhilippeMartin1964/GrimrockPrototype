@@ -113,3 +113,61 @@ void FGridItemWorkshopSession::Filter(const FString& Search, EGridWorkshopFilter
 		}
 	}
 }
+
+void FGridItemWorkshopSession::GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const
+{
+	Out.Reset();
+	UnresolvedBindings.Reset();
+	if (!Registry.IsValid() || !View.IsValid())
+	{
+		return;
+	}
+	const auto Add = [&Out](FName ActionId, const FGridActionPresentation& P, FName Event,
+		const FGridAudioVariants& Audio, const FGridVFXVariants& VFX)
+	{
+		TSharedPtr<FGridWorkshopMediaChannel> Row = MakeShared<FGridWorkshopMediaChannel>();
+		Row->ActionId = ActionId;
+		Row->PresentationId = P.PresentationId;
+		Row->Event = Event;
+		Row->Audio = Audio;
+		Row->VFX = VFX;
+		Out.Add(MoveTemp(Row));
+	};
+	for (const FGridItemActionBinding& Binding : View.Item.AvailableActions)
+	{
+		FGridResolvedBoundAction Bound;
+		if (!Registry->ResolveBoundAction(View.Item, Binding.ActionId, Bound) || !Bound.Presentation.IsValid())
+		{
+			UnresolvedBindings.AddUnique(Binding.ActionId);
+			continue;
+		}
+		const FGridActionPresentation& P = Bound.Presentation;
+		const auto Channel = [&](FName Event, const FGridAudioVariants& Audio, const FGridVFXVariants& VFX = FGridVFXVariants())
+		{
+			Add(Bound.ActionId, P, Event, Audio, VFX);
+		};
+		Channel(TEXT("Attack"), P.AttackAudio, P.AttackVFX);
+		Channel(TEXT("ImpactHit"), P.ImpactHitAudio, P.ImpactHitVFX);
+		Channel(TEXT("ImpactMiss"), P.ImpactMissAudio, P.ImpactMissVFX);
+		Channel(TEXT("ImpactFlesh"), P.ImpactFleshAudio);
+		Channel(TEXT("ImpactMetal"), P.ImpactMetalAudio);
+		Channel(TEXT("ImpactWood"), P.ImpactWoodAudio);
+		Channel(TEXT("Critical"), P.CriticalAudio);
+		Channel(TEXT("Heavy"), P.HeavyAudio);
+		Channel(TEXT("Parry"), P.ParryAudio, P.ParryVFX);
+		Channel(TEXT("Block"), P.BlockAudio, P.BlockVFX);
+		Channel(TEXT("MagicalBlock"), P.MagicalBlockAudio, P.MagicalBlockVFX);
+		Channel(TEXT("ProjectileRelease"), P.Projectile.ReleaseAudio, P.Projectile.ReleaseVFX);
+		Channel(TEXT("ProjectileCollision"), P.Projectile.CollisionAudio, P.Projectile.CollisionVFX);
+		Channel(TEXT("ProjectileStop"), FGridAudioVariants(), P.Projectile.StopVFX);
+	}
+	if (const FGridActionPresentation* Defense = Registry->FindEquipmentDefensePresentationForItem(View.Item.ItemId, View.Item.ItemLevel))
+	{
+		if (Defense->IsValid())
+		{
+			Add(NAME_None, *Defense, TEXT("Parry"), Defense->ParryAudio, Defense->ParryVFX);
+			Add(NAME_None, *Defense, TEXT("Block"), Defense->BlockAudio, Defense->BlockVFX);
+			Add(NAME_None, *Defense, TEXT("MagicalBlock"), Defense->MagicalBlockAudio, Defense->MagicalBlockVFX);
+		}
+	}
+}

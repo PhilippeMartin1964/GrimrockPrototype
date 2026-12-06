@@ -61,6 +61,50 @@ bool FGridEditorItemWorkshopSelectionTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopMediaTest,
+	"Grimrock.Editor.Items.Inspection.Playback.Channels",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopMediaTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	if (!TestTrue(TEXT("Production registry"), Session.Rebuild()) ||
+		!TestTrue(TEXT("Pilot sword"), Session.Select(TEXT("Weapon_StraightSword_01"))))
+	{
+		return false;
+	}
+	TArray<TSharedPtr<FGridWorkshopMediaChannel>> Rows;
+	TArray<FName> Unresolved;
+	Session.GetMediaChannels(Rows, Unresolved);
+	TestTrue(TEXT("Sword bindings resolved"), Unresolved.IsEmpty());
+	const auto* Attack = Rows.FindByPredicate([](const TSharedPtr<FGridWorkshopMediaChannel>& Row)
+	{
+		return Row->ActionId == FName(TEXT("Attack_StraightSword_01")) && Row->Event == FName(TEXT("Attack"));
+	});
+	if (!TestTrue(TEXT("Authored attack channel"), Attack != nullptr))
+	{
+		return false;
+	}
+	TestEqual(TEXT("All authored swings"), (*Attack)->Audio.Sounds.Num(), 4);
+	TestEqual(TEXT("Actual presentation identity"), (*Attack)->PresentationId, FName(TEXT("PRES_ARM014")));
+	TSoftObjectPtr<USoundBase> Sound;
+	TestTrue(TEXT("Exact first variant"), (*Attack)->TrySelectAudio(0, Sound));
+	TestTrue(TEXT("Same reference as authored"), Sound == (*Attack)->Audio.Sounds[0]);
+	TestFalse(TEXT("Variant outside array refused"), (*Attack)->TrySelectAudio(4, Sound));
+	TestTrue(TEXT("Refusal clears previous media"), Sound.IsNull());
+	TestTrue(TEXT("Change level"), Session.SelectLevel(5));
+	Session.GetMediaChannels(Rows, Unresolved);
+	TestTrue(TEXT("Same canonical channels at N5"), Rows.ContainsByPredicate([](const TSharedPtr<FGridWorkshopMediaChannel>& Row)
+	{
+		return Row->Event == FName(TEXT("ImpactFlesh")) && Row->Audio.Sounds.Num() == 4;
+	}));
+	TestTrue(TEXT("No physical instance synthesized"), !Session.GetView().bPhysicalInstance);
+	TestFalse(TEXT("Unknown item"), Session.Select(TEXT("Inspection_Unknown")));
+	Session.GetMediaChannels(Rows, Unresolved);
+	TestTrue(TEXT("Invalid selection removes all channels"), Rows.IsEmpty() && Unresolved.IsEmpty());
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopOrbitTest,
 	"Grimrock.Editor.Items.Inspection.Orbit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -4,6 +4,9 @@
 #include "SGridItemWorkshopViewport.h"
 #include "Components/StaticMeshComponent.h"
 #include "Editor.h"
+#include "Engine/Engine.h"
+#include "Sound/SoundBase.h"
+#include "Widgets/Input/SSpinBox.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstance.h"
@@ -192,6 +195,10 @@ void SGridItemWorkshop::Construct(const FArguments&)
 							.Visibility_Lambda([this]() { return bShowComparison ? EVisibility::Visible : EVisibility::Collapsed; })
 							.Text_Lambda([this]() { return ComparisonDetails; })
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+						[
+							MakeMediaControls()
+						]
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(6)
@@ -210,11 +217,14 @@ void SGridItemWorkshop::Construct(const FArguments&)
 
 	ChangedHandle = FCoreUObjectDelegates::OnObjectPropertyChanged.AddSP(this, &SGridItemWorkshop::OnAssetChanged);
 	TransactedHandle = FCoreUObjectDelegates::OnObjectTransacted.AddSP(this, &SGridItemWorkshop::OnAssetTransacted);
+	BeginPIEHandle = FEditorDelegates::BeginPIE.AddSP(this, &SGridItemWorkshop::OnBeginPIE);
 	RefreshRegistry(true);
 }
 
 SGridItemWorkshop::~SGridItemWorkshop()
 {
+	StopMedia();
+	FEditorDelegates::BeginPIE.Remove(BeginPIEHandle);
 	FCoreUObjectDelegates::OnObjectPropertyChanged.Remove(ChangedHandle);
 	FCoreUObjectDelegates::OnObjectTransacted.Remove(TransactedHandle);
 }
@@ -222,6 +232,10 @@ SGridItemWorkshop::~SGridItemWorkshop()
 void SGridItemWorkshop::Tick(const FGeometry& Geometry, double Time, float Delta)
 {
 	SCompoundWidget::Tick(Geometry, Time, Delta);
+	if (MediaAudio.IsValid() && !MediaAudio->IsPlaying())
+	{
+		StopMedia();
+	}
 	if (bRefreshPending)
 	{
 		RefreshRegistry();
@@ -434,6 +448,211 @@ void SGridItemWorkshop::QueueComparisonLevel(int32 Level)
 	}
 }
 
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(LOCTEXT("MediaTitle", "Laboratoire audiovisuel — vue A"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SAssignNew(MediaCombo, SComboBox<TSharedPtr<FGridWorkshopMediaChannel>>)
+			.OptionsSource(&MediaChannels)
+			.OnGenerateWidget_Lambda([this](TSharedPtr<FGridWorkshopMediaChannel> Channel)
+			{
+				return SNew(STextBlock).Text(MediaLabel(Channel));
+			})
+			.OnSelectionChanged_Lambda([this](TSharedPtr<FGridWorkshopMediaChannel> Channel, ESelectInfo::Type)
+			{
+				SelectMedia(Channel);
+			})
+			[
+				SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return MediaLabel(SelectedMedia); })
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+		[
+			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return MediaDetails(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(LOCTEXT("MediaVariant", "Variante sonore (index)"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SSpinBox<int32>).MinValue(1)
+			.MaxValue_Lambda([this]() { return SelectedMedia ? FMath::Max(1, SelectedMedia->Audio.Sounds.Num()) : 1; })
+			.Value_Lambda([this]() { return MediaVariant; })
+			.OnValueChanged_Lambda([this](int32 Value) { StopMedia(); MediaVariant = Value; })
+			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(LOCTEXT("MediaVolume", "Volume (multiplicateur)"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SSpinBox<float>).MinValue(0.f).MaxValue(10.f).MinSliderValue(0.f).MaxSliderValue(2.f)
+			.Value_Lambda([this]() { return MediaVolume; })
+			.OnValueChanged_Lambda([this](float Value)
+			{
+				MediaVolume = Value;
+				if (MediaAudio.IsValid()) MediaAudio->SetVolumeMultiplier(Value);
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text(LOCTEXT("MediaPitch", "Pitch (multiplicateur)"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SSpinBox<float>).MinValue(.01f).MaxValue(10.f).MinSliderValue(.5f).MaxSliderValue(2.f)
+			.Value_Lambda([this]() { return MediaPitch; })
+			.OnValueChanged_Lambda([this](float Value)
+			{
+				MediaPitch = Value;
+				if (MediaAudio.IsValid()) MediaAudio->SetPitchMultiplier(Value);
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SButton).Text(LOCTEXT("MediaPlay", "Écouter / rejouer"))
+				.IsEnabled_Lambda([this]() { return SelectedMedia && SelectedMedia->Audio.Sounds.IsValidIndex(MediaVariant - 1) && GEditor && !GEditor->PlayWorld; })
+				.OnClicked(this, &SGridItemWorkshop::PlayMedia)
+			]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SButton).Text(LOCTEXT("MediaStop", "Arrêter"))
+				.OnClicked_Lambda([this]() { StopMedia(); return FReply::Handled(); })
+			]
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return MediaStatus; })
+		];
+}
+
+FText SGridItemWorkshop::MediaLabel(const TSharedPtr<FGridWorkshopMediaChannel>& Channel) const
+{
+	if (!Channel)
+	{
+		return LOCTEXT("NoMedia", "Aucun canal résolu");
+	}
+	return FText::Format(LOCTEXT("MediaLabel", "{0} / {1} (A:{2}, V:{3})"),
+		FText::FromName(Channel->PresentationId), FText::FromName(Channel->Event),
+		FText::AsNumber(Channel->Audio.Sounds.Num()), FText::AsNumber(Channel->VFX.Systems.Num()));
+}
+
+FText SGridItemWorkshop::MediaDetails() const
+{
+	FString Details;
+	if (SelectedMedia)
+	{
+		const auto& Channel = *SelectedMedia;
+		Details = FString::Printf(TEXT("Action : %s\nAudio : %d | VFX : %d\nVolume source : %.3f | Pitch source : %.3f–%.3f"),
+			*Channel.ActionId.ToString(), Channel.Audio.Sounds.Num(), Channel.VFX.Systems.Num(),
+			Channel.Audio.VolumeMultiplier, Channel.Audio.PitchMin, Channel.Audio.PitchMax);
+		TSoftObjectPtr<USoundBase> Sound;
+		if (Channel.TrySelectAudio(MediaVariant - 1, Sound))
+		{
+			Details += TEXT("\n") + Sound.ToSoftObjectPath().ToString();
+		}
+		else
+		{
+			Details += TEXT("\nAudio : non configuré");
+		}
+		for (const auto& System : Channel.VFX.Systems)
+		{
+			Details += TEXT("\n") + System.ToSoftObjectPath().ToString();
+		}
+		if (Channel.VFX.Systems.IsEmpty()) Details += TEXT("\nVFX : non configuré");
+	}
+	for (FName Id : UnresolvedMediaBindings)
+	{
+		Details += FString::Printf(TEXT("\nBinding non résolu : %s"), *Id.ToString());
+	}
+	return FText::FromString(Details);
+}
+
+void SGridItemWorkshop::RefreshMedia()
+{
+	StopMedia();
+	SelectedMedia.Reset();
+	if (MediaCombo) MediaCombo->ClearSelection();
+	Session.GetMediaChannels(MediaChannels, UnresolvedMediaBindings);
+	if (MediaCombo)
+	{
+		MediaCombo->RefreshOptions();
+	}
+	const auto* FirstAudio = MediaChannels.FindByPredicate([](const TSharedPtr<FGridWorkshopMediaChannel>& Channel)
+	{
+		return Channel && !Channel->Audio.Sounds.IsEmpty();
+	});
+	const TSharedPtr<FGridWorkshopMediaChannel> First = FirstAudio ? *FirstAudio :
+		(MediaChannels.IsEmpty() ? TSharedPtr<FGridWorkshopMediaChannel>() : MediaChannels[0]);
+	SelectMedia(First);
+	if (MediaCombo && First) MediaCombo->SetSelectedItem(First);
+}
+
+void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channel)
+{
+	StopMedia();
+	SelectedMedia = MoveTemp(Channel);
+	MediaVariant = 1;
+	MediaVolume = SelectedMedia ? SelectedMedia->Audio.VolumeMultiplier : 1.f;
+	MediaPitch = SelectedMedia ? FMath::Lerp(SelectedMedia->Audio.PitchMin, SelectedMedia->Audio.PitchMax, .5f) : 1.f;
+}
+
+void SGridItemWorkshop::StopMedia()
+{
+	if (MediaAudio.IsValid())
+	{
+		MediaAudio->Stop();
+		MediaAudio.Reset();
+	}
+	MediaStatus = FText::GetEmpty();
+}
+
+FReply SGridItemWorkshop::PlayMedia()
+{
+	StopMedia();
+	TSoftObjectPtr<USoundBase> Reference;
+	if (!SelectedMedia || !SelectedMedia->TrySelectAudio(MediaVariant - 1, Reference))
+	{
+		MediaStatus = LOCTEXT("MissingAudio", "Variante non configurée.");
+		return FReply::Handled();
+	}
+	USoundBase* Sound = Reference.LoadSynchronous();
+	if (!Sound || !GEditor || GEditor->PlayWorld || !GEngine || !GEngine->GetMainAudioDeviceRaw())
+	{
+		MediaStatus = LOCTEXT("AudioUnavailable", "Son ou périphérique indisponible (hors PIE uniquement).");
+		return FReply::Handled();
+	}
+	// Own a private worldless preview component; do not stop the shared
+	// Content Browser preview or attach audio to the player's world.
+	MediaAudio.Reset(NewObject<UAudioComponent>(GetTransientPackage(), NAME_None, RF_Transient));
+	MediaAudio->bAutoDestroy = false;
+	MediaAudio->bIsUISound = true;
+	MediaAudio->bIsPreviewSound = true;
+	MediaAudio->bAllowSpatialization = false;
+	MediaAudio->SetSound(Sound);
+	MediaAudio->SetVolumeMultiplier(MediaVolume);
+	MediaAudio->SetPitchMultiplier(MediaPitch);
+	MediaAudio->Play();
+	MediaStatus = FText::Format(LOCTEXT("PlayingMedia", "Écoute : {0}"), FText::FromString(Sound->GetName()));
+	return FReply::Handled();
+}
+
+void SGridItemWorkshop::OnBeginPIE(bool)
+{
+	StopMedia();
+}
+
 void SGridItemWorkshop::RefreshRegistry(bool bInitial)
 {
 	bRefreshPending = false;
@@ -470,6 +689,7 @@ void SGridItemWorkshop::RefreshList()
 
 void SGridItemWorkshop::RefreshSelection(bool bRecenter)
 {
+	RefreshMedia();
 	const bool bContextUnavailable = Context != EGridWorkshopContext::Examination && !FGridWorkshopContext::CanShow(Session.GetView(), Context);
 	if (bContextUnavailable)
 	{

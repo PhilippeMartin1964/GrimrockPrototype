@@ -76,6 +76,7 @@ bool FGridArmamentFXFinishTest::RunTest(const FString&)
 	TestFalse(TEXT("The authored ARM014 progression material survives package loading"), SwordFinish.WeaponFinish.ProgressionMaterial.IsNull());
 	TestEqual(TEXT("The ARM014 package retains the authored N5 roughness"), SwordFinish.WeaponFinish.BladeRoughnessDelta, -0.3f);
 	TestEqual(TEXT("The ARM014 package retains the authored N5 engraving"), SwordFinish.WeaponFinish.EngravingHighlight, 1.75f);
+	TestEqual(TEXT("The ARM014 package retains the approved N5 gold"), SwordFinish.WeaponFinish.EngravingGoldAmount, 1.f);
 
 	const FName Delta(TEXT("Blade_RoughnessDelta"));
 	const float SecondDelta = SecondMaterial->K2_GetScalarParameterValue(Delta);
