@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "../EditorTools/Inspection/GridItemWorkshopSession.h"
+#include "../EditorTools/Inspection/GridItemWorkshopReport.h"
 #include "Runtime/Inspection/GridItemInspectionOrbit.h"
 #include "../EditorTools/Inspection/GridItemWorkshopContext.h"
 #include "Runtime/Combat/GridPlayerAttackPresentationComponent.h"
@@ -63,6 +64,28 @@ bool FGridEditorItemWorkshopSelectionTest::RunTest(const FString&)
 	TestFalse(TEXT("No simulated ARM level for stone"), Session.SelectLevel(2));
 	TestFalse(TEXT("Unknown identity fails closed"), Session.Select(TEXT("Inspection_Unknown")));
 	TestFalse(TEXT("Prior valid view cleared"), Session.GetView().IsValid());
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopReportTest,
+	"Grimrock.Editor.Items.Inspection.Trial.Report",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopReportTest::RunTest(const FString&)
+{
+	FGridWorkshopReport Report;
+	Report.Add(TEXT("Finition"), TEXT("Blade_RoughnessDelta"), TEXT("-0.3"), TEXT("-0.4"));
+	Report.Add(TEXT("Recette"), TEXT("Notes"), {}, {}, TEXT("Acier | gravures\n\"test\", suite <tag>"));
+	Report.Add(TEXT("Recette"), TEXT("Texte libre"), {}, {}, TEXT("=1+1"));
+	const FString Markdown = Report.Markdown();
+	const FString Csv = Report.Csv();
+	TestTrue(TEXT("Source and proposal preserved"), Markdown.Contains(TEXT("| -0.3 | -0.4 |")));
+	TestTrue(TEXT("Markdown pipe escaped"), Markdown.Contains(TEXT("Acier &#124; gravures<br>")));
+	TestTrue(TEXT("Markdown HTML escaped"), Markdown.Contains(TEXT("&lt;tag&gt;")));
+	TestTrue(TEXT("CSV quotes and multiline preserved"), Csv.Contains(TEXT("\"Acier | gravures\n\"\"test\"\", suite <tag>\"")));
+	TestTrue(TEXT("CSV formula treated as text"), Csv.Contains(TEXT("\"'=1+1\"")));
+	TestTrue(TEXT("Signed numeric values unchanged"), Csv.Contains(TEXT("\"-0.3\",\"-0.4\"")));
+	TestEqual(TEXT("Snapshot remains unchanged"), Report.Rows[1].Observation, FString(TEXT("Acier | gravures\n\"test\", suite <tag>")));
 	return !HasAnyErrors();
 }
 

@@ -1,4 +1,9 @@
 #include "SGridItemWorkshop.h"
+#include "GridItemWorkshopReport.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Combat/GridPlayerAttackPresentationComponent.h"
@@ -57,6 +62,12 @@ void SGridItemWorkshop::Construct(const FArguments&)
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
 				SNew(STextBlock).Text(LOCTEXT("Title", "Grimrock — Atelier d'objets | Lecture seule"))
+			]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SButton).Text(LOCTEXT("ExportTrial", "Exporter les essais"))
+				.IsEnabled(this, &SGridItemWorkshop::CanExportReport)
+				.OnClicked(this, &SGridItemWorkshop::ExportReport)
 			]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
@@ -202,6 +213,10 @@ void SGridItemWorkshop::Construct(const FArguments&)
 							SNew(STextBlock).AutoWrapText(true)
 							.Visibility_Lambda([this]() { return bShowComparison ? EVisibility::Visible : EVisibility::Collapsed; })
 							.Text_Lambda([this]() { return ComparisonDetails; })
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+						[
+							MakeReportControls()
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
 						[
@@ -2016,6 +2031,7 @@ void SGridItemWorkshop::RefreshList()
 
 void SGridItemWorkshop::RefreshSelection(bool bRecenter)
 {
+	ReportNotes.Reset();
 	RefreshMedia();
 	FinishTrial.Begin(Session.GetView());
 	const bool bContextUnavailable = Context != EGridWorkshopContext::Examination && !FGridWorkshopContext::CanShow(Session.GetView(), Context);
@@ -2204,6 +2220,138 @@ FText SGridItemWorkshop::BuildDetails(const FGridItemInspectionView& View, const
 		}
 	}
 	return FText::FromString(Details);
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeReportControls()
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ReportNotes", "Observations de recette — objet/niveau/contexte courant"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SMultiLineEditableTextBox).AutoWrapText(true)
+			.Text_Lambda([this]() { return FText::FromString(ReportNotes); })
+			.OnTextChanged_Lambda([this](const FText& Text) { ReportNotes = Text.ToString(); })
+			.IsEnabled_Lambda([this]() { return Session.GetView().IsValid() && GEditor && !GEditor->PlayWorld; })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ReportHint", "Exporter avant changement d'objet, de niveau, de contexte ou actualisation : notes et essais temporaires. Fichiers dans Saved/DevTemp/Inspection."))
+		];
+}
+
+bool SGridItemWorkshop::CanExportReport() const
+{
+	return Session.GetView().IsValid() && !bRefreshPending && PendingLevel == INDEX_NONE &&
+		PendingComparisonLevel == INDEX_NONE && GEditor && !GEditor->PlayWorld;
+}
+
+FGridWorkshopReport SGridItemWorkshop::BuildReport() const
+{
+	FGridWorkshopReport Report;
+	const auto& Item = Session.GetView().Item;
+	const auto N = [](double Value) { return FGridWorkshopReport::Number(Value); };
+	const auto YesNo = [](bool bValue) { return bValue ? TEXT("Oui") : TEXT("Non"); };
+	Report.Add(TEXT("Identité"), TEXT("UTC"), FDateTime::UtcNow().ToIso8601());
+	Report.Add(TEXT("Identité"), TEXT("ItemId"), Item.ItemId.ToString());
+	Report.Add(TEXT("Identité"), TEXT("ARM"), Item.ArchetypeId.ToString());
+	Report.Add(TEXT("Identité"), TEXT("Nom"), Item.DisplayName.ToString());
+	Report.Add(TEXT("Identité"), TEXT("Niveau A"), FString::FromInt(Item.ItemLevel));
+	Report.Add(TEXT("Identité"), TEXT("Niveau B"), bShowComparison ? FString::FromInt(ComparisonLevel) : FString(TEXT("Non affiché")));
+	const TCHAR* ContextNames[] = {TEXT("Examen"), TEXT("Sol"), TEXT("Décor"), TEXT("Main"), TEXT("Vol")};
+	const TCHAR* LightingNames[] = {TEXT("Studio"), TEXT("Torche"), TEXT("Donjon")};
+	Report.Add(TEXT("Identité"), TEXT("Contexte"), ContextNames[static_cast<int32>(Context)]);
+	Report.Add(TEXT("Identité"), TEXT("Éclairage"), LightingNames[static_cast<int32>(Lighting)]);
+	Report.Add(TEXT("Identité"), TEXT("Preview prêt"), YesNo(PreviewResult == EGridItemPreviewResult::Ready));
+	Report.Add(TEXT("Finition"), TEXT("Matériau / slot"), Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath().ToString(),
+		{}, Item.WeaponFinish.ProgressionMaterialSlot.ToString());
+	for (int32 I = 0; I < static_cast<int32>(EGridWorkshopFinishField::Count); ++I)
+	{
+		const auto Field = static_cast<EGridWorkshopFinishField>(I);
+		const bool bSupported = FinishTrial.Matches(Session.GetView()) && FinishTrial.Supports(Field);
+		Report.Add(TEXT("Finition"), FGridWorkshopFinishTrial::Parameter(Field).ToString(),
+			bSupported ? N(FinishTrial.OriginalValue(Field)) : FString(TEXT("Non raccordé")),
+			bSupported ? N(FinishTrial.ProposedValue(Field)) : FString(),
+			bSupported && Context == EGridWorkshopContext::Examination ? FinishTrialDetails(Field).ToString() : FString(TEXT("Pas de mesure MID dans ce contexte")));
+	}
+	Report.Add(TEXT("Finition"), TEXT("Portée"), TEXT("Valeurs au niveau courant, pas endpoints N5"));
+	if (SelectedMedia)
+	{
+		const auto& C = *SelectedMedia;
+		Report.Add(TEXT("Canal"), TEXT("Action / présentation / événement"), C.ActionId.ToString(), C.PresentationId.ToString(), C.Event.ToString());
+		Report.Add(TEXT("Audio isolé"), TEXT("Volume (×)"), N(C.Audio.VolumeMultiplier), N(MediaVolume));
+		Report.Add(TEXT("Audio isolé"), TEXT("Pitch (×)"), N(FMath::Lerp(C.Audio.PitchMin, C.Audio.PitchMax, .5f)), N(MediaPitch),
+			TEXT("Plage native : ") + N(C.Audio.PitchMin) + TEXT("–") + N(C.Audio.PitchMax));
+		TSoftObjectPtr<USoundBase> Sound;
+		Report.Add(TEXT("Audio isolé"), TEXT("Variante"), FString::FromInt(MediaVariant), {},
+			C.TrySelectAudio(MediaVariant - 1, Sound) ? Sound.ToSoftObjectPath().ToString() : FString(TEXT("Non configurée")));
+		const auto P = MediaVFXTrial.Project(C.VFX);
+		Report.Add(TEXT("Niagara isolé"), TEXT("Position (cm)"), C.VFX.LocationOffset.ToString(), P.LocationOffset.ToString());
+		Report.Add(TEXT("Niagara isolé"), TEXT("Rotation (°)"), C.VFX.RotationOffset.ToString(), P.RotationOffset.ToString());
+		Report.Add(TEXT("Niagara isolé"), TEXT("Échelle (×)"), C.VFX.Scale.ToString(), P.Scale.ToString());
+		Report.Add(TEXT("Niagara isolé"), TEXT("Socket"), C.VFX.SocketName.ToString(), P.SocketName.ToString(),
+			TEXT("Attache native : ") + FString(YesNo(C.VFX.bAttachToHeldItem)));
+		TSoftObjectPtr<UNiagaraSystem> System;
+		Report.Add(TEXT("Niagara isolé"), TEXT("Variante"), FString::FromInt(VFXVariant), {},
+			C.TrySelectVFX(VFXVariant - 1, System) ? System.ToSoftObjectPath().ToString() : FString(TEXT("Non configurée")));
+		Report.Add(TEXT("Canal"), TEXT("Portée"), TEXT("Audio et Niagara isolés ; propositions non appliquées aux séquences"));
+	}
+	if (!MotionTrial.ActionId.IsNone())
+	{
+		const auto& S = MotionTrial.Source;
+		const auto& P = MotionTrial.Proposed;
+		Report.Add(TEXT("Mouvement"), TEXT("Action"), MotionTrial.ActionId.ToString(), {}, TEXT("Main principale seulement"));
+		Report.Add(TEXT("Mouvement"), TEXT("Animation native"), YesNo(S.bAnimateHeldItem));
+		Report.Add(TEXT("Mouvement"), TEXT("Durée (s)"), N(S.MotionDurationSeconds), N(P.MotionDurationSeconds));
+		Report.Add(TEXT("Mouvement"), TEXT("Impact (s)"), N(S.ImpactDelaySeconds), N(P.ImpactDelaySeconds), bDelayedStrike ? TEXT("Séquencé") : TEXT("Impact immédiat en frappe simple"));
+		Report.Add(TEXT("Mouvement"), TEXT("Récupération (s)"), N(S.RecoveryDelaySeconds), N(P.RecoveryDelaySeconds));
+		Report.Add(TEXT("Mouvement"), TEXT("Amplitude (cm)"), S.PeakLocationOffset.ToString(), P.PeakLocationOffset.ToString());
+		Report.Add(TEXT("Mouvement"), TEXT("Rotation (°)"), S.PeakRotationOffset.ToString(), P.PeakRotationOffset.ToString());
+	}
+	Report.Add(TEXT("Double frappe"), TEXT("Intervalle minimal (s)"), N(SourceStrikeInterval), N(ProposedStrikeInterval));
+	Report.Add(TEXT("Double frappe"), TEXT("Main secondaire"), OffId.ToString(), FString::FromInt(OffLevel));
+	Report.Add(TEXT("Double frappe"), TEXT("Premier fatal"), YesNo(bFirstDefeatsTarget));
+	Report.Add(TEXT("Séquence"), TEXT("Scénario"), StrikeDetails().ToString());
+	Report.Add(TEXT("Séquence"), TEXT("Vitesse horloge (×)"), N(Playback.Rate), {}, TEXT("Pas de time dilation audio/Niagara"));
+	Report.Add(TEXT("Séquence"), TEXT("Audio / Niagara / mouvement"),
+		FString::Printf(TEXT("%s / %s / %s"), YesNo(Playback.bAudio), YesNo(Playback.bVFX), YesNo(Playback.bMotion)));
+	Report.Add(TEXT("Séquence"), TEXT("Variantes principales audio / Niagara (attaque, impact)"),
+		FString::Printf(TEXT("%d,%d / %d,%d"), StrikeAttackVariant, StrikeImpactVariant, StrikeAttackVFX, StrikeImpactVFX));
+	Report.Add(TEXT("Double frappe"), TEXT("Variantes secondaires audio / Niagara (attaque, impact)"),
+		FString::Printf(TEXT("%d,%d / %d,%d"), OffAttackVariant, OffImpactVariant, OffAttackVFX, OffImpactVFX));
+	Report.Add(TEXT("Double frappe"), TEXT("Scénario secondaire"), !bOffHit ? TEXT("Raté") : bOffCritical ? TEXT("Critique") : TEXT("Touché"));
+	Report.Add(TEXT("Projectile"), TEXT("Contact (s)"), N(ProjectileContactSeconds), {}, bProjectileCollision ? TEXT("Collision") : TEXT("Arrêt seul"));
+	Report.Add(TEXT("Projectile"), TEXT("Variantes release A/V, flight V, collision A/V, stop V"),
+		FString::Printf(TEXT("%d/%d, %d, %d/%d, %d"), ProjectileVariants.ReleaseAudio, ProjectileVariants.ReleaseVFX,
+			ProjectileVariants.FlightVFX, ProjectileVariants.CollisionAudio, ProjectileVariants.CollisionVFX, ProjectileVariants.StopVFX));
+	Report.Add(TEXT("Contact"), TEXT("Distance (cm)"), N(ContactSettings.FlightDistanceCm), {}, TEXT("0 = automatique"));
+	Report.Add(TEXT("Contact"), TEXT("Décalage / normale"), ContactSettings.Offset().ToString(), ContactSettings.NormalOffset().ToString());
+	Report.Add(TEXT("Séquence"), TEXT("État au moment de l'export"), PlaybackTime().ToString(), {}, MediaStatus.ToString());
+	Report.Add(TEXT("Séquence"), TEXT("Trace courante"), {}, {}, MediaTrace.IsEmpty() ? FString(TEXT("Aucune trace conservée")) : MediaTrace);
+	for (const auto& Asset : Assets)
+		Report.Add(TEXT("Assets"), FString::Join(Asset->Roles, TEXT(" ; ")), Asset->Path.ToString(), {}, TEXT("Vérifier les partages avant édition native"));
+	Report.Add(TEXT("Recette"), TEXT("Observations utilisateur"), {}, {}, ReportNotes);
+	return Report;
+}
+
+FReply SGridItemWorkshop::ExportReport()
+{
+	if (!CanExportReport()) return FReply::Handled();
+	const FGridWorkshopReport Report = BuildReport();
+	const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("DevTemp"), TEXT("Inspection")));
+	const FString Stem = TEXT("Workshop_") + FDateTime::UtcNow().ToString(TEXT("%Y%m%d_%H%M%S")) + TEXT("_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	const FString MarkdownPath = FPaths::Combine(Directory, Stem + TEXT(".md"));
+	const FString CsvPath = FPaths::Combine(Directory, Stem + TEXT(".csv"));
+	IFileManager::Get().MakeDirectory(*Directory, true);
+	const bool bMarkdown = !FPaths::FileExists(MarkdownPath) &&
+		FFileHelper::SaveStringToFile(Report.Markdown(), *MarkdownPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	const bool bCsv = !FPaths::FileExists(CsvPath) &&
+		FFileHelper::SaveStringToFile(Report.Csv(), *CsvPath, FFileHelper::EEncodingOptions::ForceUTF8);
+	FMessageDialog::Open(EAppMsgType::Ok, FText::FromString(FString::Printf(TEXT("Export Markdown : %s\n%s\n\nExport CSV : %s\n%s\n\nAucun asset modifié."),
+		bMarkdown ? TEXT("OK") : TEXT("ÉCHEC"), *MarkdownPath, bCsv ? TEXT("OK") : TEXT("ÉCHEC"), *CsvPath)));
+	return FReply::Handled();
 }
 
 void SGridItemWorkshop::UpdateAssets()

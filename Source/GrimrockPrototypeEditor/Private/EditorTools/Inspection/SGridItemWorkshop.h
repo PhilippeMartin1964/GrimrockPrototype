@@ -15,6 +15,7 @@ class STableViewBase;
 class ITableRow;
 struct FPropertyChangedEvent;
 class FTransactionObjectEvent;
+struct FGridWorkshopReport;
 
 struct FGridWorkshopAssetLink
 {
@@ -39,6 +40,11 @@ private:
 	void RefreshList();
 	void RefreshSelection(bool bRecenter);
 	void UpdateAssets();
+	TSharedRef<SWidget> MakeReportControls();
+	bool CanExportReport() const;
+	FGridWorkshopReport BuildReport() const;
+	FReply ExportReport();
+	FString ReportNotes;
 	FText DescribeAssetReferences(const FGridWorkshopAssetLink& Entry) const;
 	FReply InspectAssetReferences(TSharedPtr<FGridWorkshopAssetLink> Entry);
 	FReply OpenNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry);
