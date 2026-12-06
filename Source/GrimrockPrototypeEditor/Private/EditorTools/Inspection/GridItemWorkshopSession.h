@@ -41,6 +41,26 @@ struct FGridWorkshopPlaybackSettings
 	}
 };
 
+/** Real-time gap after a timed sequence. Restart is always through the normal Play/Stop path. */
+struct FGridWorkshopRepeatClock
+{
+	float WaitingSeconds = 0.f;
+
+	void Reset() { WaitingSeconds = 0.f; }
+	bool Advance(bool bEnabled, bool bFinished, float RealDelta, float Interval)
+	{
+		if (!bEnabled || !bFinished)
+		{
+			Reset();
+			return false;
+		}
+		WaitingSeconds += FMath::Clamp(RealDelta, 0.f, .10f);
+		if (WaitingSeconds < FMath::Clamp(Interval, .25f, 10.f)) return false;
+		Reset();
+		return true;
+	}
+};
+
 /** One authored channel, including empty media arrays. No execution permission. */
 struct FGridWorkshopMediaChannel
 {
@@ -169,6 +189,28 @@ struct FGridWorkshopProjectilePlan
 	int32 ProjectileItemLevel = INDEX_NONE;
 	float ContactSeconds = 0.f;
 	bool bCollision = true;
+};
+
+/** One-based choices for real authored phases; flight and stop have no audio channel. */
+struct FGridWorkshopProjectileVariants
+{
+	int32 ReleaseAudio = 1;
+	int32 ReleaseVFX = 1;
+	int32 FlightVFX = 1;
+	int32 CollisionAudio = 1;
+	int32 CollisionVFX = 1;
+	int32 StopVFX = 1;
+
+	bool Accept(const FGridWorkshopProjectilePlan& Plan, const FGridWorkshopPlaybackSettings& Settings) const
+	{
+		const auto& C = Plan.Cues;
+		const auto Valid = FGridWorkshopPlaybackSettings::AcceptVariant;
+		return (!Settings.bAudio || (Valid(C.ReleaseAudio.Sounds.Num(), ReleaseAudio) &&
+			(!Plan.bCollision || Valid(C.CollisionAudio.Sounds.Num(), CollisionAudio)))) &&
+			(!Settings.bVFX || (Valid(C.ReleaseVFX.Systems.Num(), ReleaseVFX) &&
+				Valid(Plan.FlightVFX.Systems.Num(), FlightVFX) && Valid(C.StopVFX.Systems.Num(), StopVFX) &&
+				(!Plan.bCollision || Valid(C.CollisionVFX.Systems.Num(), CollisionVFX))));
+	}
 };
 
 /** Session-only target settings; offsets are in preview-world centimetres. */

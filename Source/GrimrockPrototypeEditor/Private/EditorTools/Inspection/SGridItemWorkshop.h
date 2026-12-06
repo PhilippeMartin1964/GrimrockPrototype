@@ -42,6 +42,9 @@ private:
 	TSharedRef<SWidget> MakeContactControls();
 	TSharedRef<SWidget> MakeDualControls();
 	TSharedRef<SWidget> MakePlaybackControls();
+	TSharedRef<SWidget> MakeProjectileVariantControls();
+	void AdvanceRepeat(float RealDelta);
+	void RecordMedia(const TCHAR* Stage, const TCHAR* Channel, int32 Index, int32 Count, const FSoftObjectPath& Path, bool bStarted);
 	TSharedRef<SWidget> MakeStrikeVFXControls(bool bOffHand);
 	TOptional<float> PlaybackProgress() const;
 	FText PlaybackTime() const;
@@ -112,6 +115,7 @@ private:
 	TStrongObjectPtr<UAudioComponent> OffImpactVoice;
 	FGridWorkshopProjectilePlan ProjectilePlan;
 	FGridWorkshopProjectileClock ProjectileClock;
+	FGridWorkshopProjectileVariants ProjectileVariants;
 	FGridWorkshopContactSettings ContactSettings;
 	FTransform StrikeContactPose = FTransform::Identity;
 	float ProjectileContactSeconds = .5f;
@@ -127,6 +131,10 @@ private:
 	int32 StrikeAttackVFX = 1;
 	int32 StrikeImpactVFX = 1;
 	FGridWorkshopPlaybackSettings Playback;
+	FGridWorkshopRepeatClock RepeatClock;
+	bool bRepeat = false;
+	float RepeatInterval = 1.f;
+	FString MediaTrace;
 	enum class ETimedPlayback : uint8 { None, Strike, Dual, Projectile };
 	ETimedPlayback TimedPlayback = ETimedPlayback::None;
 	int32 MediaVariant = 1;

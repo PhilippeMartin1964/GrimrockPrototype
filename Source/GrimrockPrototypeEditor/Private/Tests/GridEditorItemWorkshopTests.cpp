@@ -339,6 +339,35 @@ bool FGridEditorItemWorkshopPlaybackSettingsTest::RunTest(const FString&)
 	TestTrue(TEXT("Second real variant accepted"), Settings.AcceptVariant(2, 2));
 	TestFalse(TEXT("Invalid variant is not silently substituted"), Settings.AcceptVariant(2, 3));
 	TestFalse(TEXT("Zero is not a one-based index"), Settings.AcceptVariant(2, 0));
+	FGridWorkshopRepeatClock Repeat;
+	TestFalse(TEXT("No repeat while playing"), Repeat.Advance(true, false, .1f, .25f));
+	TestFalse(TEXT("First gap step"), Repeat.Advance(true, true, .1f, .25f));
+	TestFalse(TEXT("Second gap step"), Repeat.Advance(true, true, .1f, .25f));
+	TestTrue(TEXT("Repeat only after gap"), Repeat.Advance(true, true, .1f, .25f));
+	TestEqual(TEXT("Gap reset after repeat"), Repeat.WaitingSeconds, 0.f);
+	Repeat.Advance(true, true, .1f, .25f);
+	Repeat.Reset();
+	TestFalse(TEXT("Stop clears pending repeat"), Repeat.Advance(true, true, .1f, .25f));
+	TestFalse(TEXT("Disabled repeat never fires"), Repeat.Advance(false, true, 1.f, .25f));
+	FGridWorkshopProjectilePlan Projectile;
+	Projectile.Cues.ReleaseAudio.Sounds.AddDefaulted(2);
+	Projectile.FlightVFX.Systems.AddDefaulted(2);
+	Projectile.Cues.CollisionVFX.Systems.AddDefaulted(1);
+	FGridWorkshopProjectileVariants Variants;
+	Settings = FGridWorkshopPlaybackSettings();
+	Variants.ReleaseAudio = 2;
+	Variants.FlightVFX = 2;
+	TestTrue(TEXT("Independent phase variants"), Variants.Accept(Projectile, Settings));
+	Variants.FlightVFX = 3;
+	TestFalse(TEXT("Invalid flight variant refused"), Variants.Accept(Projectile, Settings));
+	Settings.bVFX = false;
+	TestTrue(TEXT("Disabled VFX not validated"), Variants.Accept(Projectile, Settings));
+	Settings.bVFX = true;
+	Variants.FlightVFX = 2;
+	Variants.CollisionVFX = 2;
+	TestFalse(TEXT("Invalid collision variant refused"), Variants.Accept(Projectile, Settings));
+	Projectile.bCollision = false;
+	TestTrue(TEXT("No collision ignores its variant"), Variants.Accept(Projectile, Settings));
 	return !HasAnyErrors();
 }
 

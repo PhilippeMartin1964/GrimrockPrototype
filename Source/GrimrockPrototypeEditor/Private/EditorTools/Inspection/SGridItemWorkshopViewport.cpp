@@ -433,7 +433,7 @@ FTransform SGridItemWorkshopViewport::PrepareStrikeContact(const FGridWorkshopCo
 }
 
 bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan,
-	const FGridWorkshopContactSettings& Settings, bool& bTrailStarted, bool bShowMotion, bool bShowVFX)
+	const FGridWorkshopContactSettings& Settings, bool& bTrailStarted, bool bShowMotion, bool bShowVFX, int32 FlightVariantIndex)
 {
 	StopProjectileFlight();
 	bTrailStarted = false;
@@ -478,10 +478,10 @@ bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProject
 	}
 	const FGridVFXVariants& VFX = Plan.FlightVFX;
 	USceneComponent* Root = Actor->GetRootComponent();
-	if (bShowVFX && Root && VFX.IsValid() && VFX.Systems.IsValidIndex(0) &&
+	if (bShowVFX && Root && VFX.IsValid() && VFX.Systems.IsValidIndex(FlightVariantIndex) &&
 		(VFX.SocketName.IsNone() || Root->DoesSocketExist(VFX.SocketName)))
 	{
-		if (UNiagaraSystem* System = VFX.Systems[0].LoadSynchronous())
+		if (UNiagaraSystem* System = VFX.Systems[FlightVariantIndex].LoadSynchronous())
 		{
 			FlightTrail = UNiagaraFunctionLibrary::SpawnSystemAttached(System, Root, VFX.SocketName,
 				VFX.LocationOffset, VFX.RotationOffset, VFX.Scale, EAttachLocation::KeepRelativeOffset,
