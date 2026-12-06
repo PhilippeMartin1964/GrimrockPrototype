@@ -163,6 +163,30 @@ struct GRIMROCKPROTOTYPE_API FGridPlayerAttackPresentationProfile
 	const FGridPlayerAttackAudioDefinition& SelectImpactAudio(const FGridAttackResult& Result, EGridAttackImpactSurface Surface) const;
 };
 
+/** Shared pure scheduling of an authored strike; no gameplay result or queue ownership. */
+struct FGridStrikePresentationTiming
+{
+	float AttackAtSeconds = 0.f;
+	float ImpactAtSeconds = 0.f;
+	float CompleteAtSeconds = 0.f;
+
+	static FGridStrikePresentationTiming Schedule(const FGridPlayerAttackPresentationProfile& Profile,
+		float ClockSeconds, float TailSeconds, float MinimumStartInterval, const TOptional<float>& PreviousStart = {})
+	{
+		FGridStrikePresentationTiming Timing;
+		Timing.AttackAtSeconds = FMath::Max(ClockSeconds, TailSeconds);
+		if (PreviousStart.IsSet())
+		{
+			Timing.AttackAtSeconds = FMath::Max(Timing.AttackAtSeconds,
+				PreviousStart.GetValue() + FMath::Clamp(MinimumStartInterval, .25f, 2.f));
+		}
+		Timing.ImpactAtSeconds = Timing.AttackAtSeconds + Profile.ImpactDelaySeconds;
+		Timing.CompleteAtSeconds = FMath::Max(Timing.ImpactAtSeconds + Profile.RecoveryDelaySeconds,
+			Timing.AttackAtSeconds + (Profile.bAnimateHeldItem ? Profile.MotionDurationSeconds : 0.f));
+		return Timing;
+	}
+};
+
 /** Shared authored held-item pose, independent of the combat scheduler. */
 namespace GridAttackPresentationMotion
 {

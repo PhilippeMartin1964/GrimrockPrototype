@@ -35,6 +35,10 @@ public:
 	static constexpr int32 ActionPointCost = 3;
 	static constexpr int32 OffHandDamagePercent = 50;
 
+	/** Definition-level eligibility only, no physical ownership or execution permission. */
+	static bool TryResolveDefinition(const UGridItemSubsystem* Registry, FName ItemId, int32 ItemLevel,
+		EGridEquipmentSlot Hand, FName& OutActionId);
+
 	static bool TryResolve(const UGridPartyInventoryComponent* Inventory, int32 CharacterIndex,
 		FGridDualWieldPair& OutPair, const UGridItemSubsystem* RegistryOverride = nullptr);
 };

@@ -4,6 +4,7 @@
 #include "../EditorTools/Inspection/GridItemWorkshopSession.h"
 #include "Runtime/Inspection/GridItemInspectionOrbit.h"
 #include "../EditorTools/Inspection/GridItemWorkshopContext.h"
+#include "Runtime/Combat/GridPlayerAttackPresentationComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopCatalogueTest,
 	"Grimrock.Editor.Items.Inspection.Catalogue",
@@ -311,6 +312,58 @@ bool FGridEditorItemWorkshopFocusTest::RunTest(const FString&)
 		TestFalse(TEXT("No invented offensive action"), Session.ResolveStrike(NAME_None, true, false, EGridAttackImpactSurface::Unknown, false, Strike));
 		TestFalse(TEXT("No invented projectile"), Session.ResolveProjectile(NAME_None, .5f, true, Projectile));
 	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopDualPlanTest,
+	"Grimrock.Editor.Items.Inspection.Playback.DualPlan",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopDualPlanTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	if (!TestTrue(TEXT("Production registry"), Session.Rebuild()) ||
+		!TestTrue(TEXT("ARM001 main"), Session.Select(TEXT("Weapon_Dagger_01"))) ||
+		!TestTrue(TEXT("Main level N2"), Session.SelectLevel(2))) return false;
+	FGridAttackResult Main;
+	Main.bHit = true;
+	Main.bCriticalHit = true;
+	FGridAttackResult Off;
+	Off.bHit = false;
+	FGridWorkshopDualPlan Plan;
+	const FName MainGauche(TEXT("Weapon_MainGauche_01"));
+	const auto Resolve = [&](FName Id, int32 Level, bool bDefeated = false)
+	{
+		return Session.ResolveDual(Id, Level, Main, Off, EGridAttackImpactSurface::Flesh, bDefeated, Plan);
+	};
+	if (!TestTrue(TEXT("Canonical pair"), Resolve(MainGauche, 4)) ||
+		!TestEqual(TEXT("Two resolved strikes"), Plan.Strikes.Num(), 2)) return false;
+	const auto& A = Plan.Strikes[0];
+	const auto& B = Plan.Strikes[1];
+	TestTrue(TEXT("Exact identities, hands and independent levels"),
+		A.View.Item.ItemId == FName(TEXT("Weapon_Dagger_01")) && A.View.Item.ItemLevel == 2 &&
+		A.Hand == EGridEquipmentSlot::MainHand && B.View.Item.ItemId == MainGauche &&
+		B.View.Item.ItemLevel == 4 && B.Hand == EGridEquipmentSlot::OffHand && A.ActionId != B.ActionId);
+	TestTrue(TEXT("Independent outcomes"), A.Strike.Result.bHit && A.Strike.Result.bCriticalHit && !B.Strike.Result.bHit);
+	TestTrue(TEXT("No physical instance fabricated"), !A.View.bPhysicalInstance && !B.View.bPhysicalInstance);
+	const float Interval = FMath::Clamp(GetDefault<UGridPlayerAttackPresentationComponent>()->MinimumStrikeStartIntervalSeconds, .25f, 2.f);
+	TestTrue(TEXT("Second starts after recovery and start interval"), B.Timing.AttackAtSeconds >= A.Timing.CompleteAtSeconds &&
+		B.Timing.AttackAtSeconds >= A.Timing.AttackAtSeconds + Interval);
+	TestTrue(TEXT("Each impact uses its own authored delay"),
+		FMath::IsNearlyEqual(A.Timing.ImpactAtSeconds - A.Timing.AttackAtSeconds, A.Strike.Profile.ImpactDelaySeconds) &&
+		FMath::IsNearlyEqual(B.Timing.ImpactAtSeconds - B.Timing.AttackAtSeconds, B.Strike.Profile.ImpactDelaySeconds));
+	TestTrue(TEXT("Fatal first hit omits second presentation"), Resolve(MainGauche, 4, true) && Plan.Strikes.Num() == 1 && Plan.bFirstDefeatsTarget);
+	Main.bHit = false;
+	TestFalse(TEXT("A miss cannot defeat target in this scenario"), Resolve(MainGauche, 4, true));
+	TestTrue(TEXT("Refused plan cleared"), Plan.Strikes.IsEmpty());
+	TestFalse(TEXT("Shield refused"), Resolve(TEXT("Weapon_RoundShield_01"), 1));
+	TestFalse(TEXT("Passive orb refused"), Resolve(TEXT("Weapon_ArcaneOrb_01"), 1));
+	TestFalse(TEXT("Bow refused"), Resolve(TEXT("Weapon_RecurveBow_01"), 1));
+	TestFalse(TEXT("Invalid level refused"), Resolve(MainGauche, 0));
+	TestFalse(TEXT("Unknown identity refused"), Resolve(NAME_None, 1));
+	TestTrue(TEXT("Selection unchanged"), Session.GetSelectedId() == FName(TEXT("Weapon_Dagger_01")) && Session.GetSelectedLevel() == 2);
+	if (!TestTrue(TEXT("Select bow as main"), Session.Select(TEXT("Weapon_RecurveBow_01")))) return false;
+	TestFalse(TEXT("Ranged main refused"), Resolve(MainGauche, 1));
 	return !HasAnyErrors();
 }
 

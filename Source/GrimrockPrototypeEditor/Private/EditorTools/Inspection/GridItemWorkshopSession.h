@@ -70,6 +70,22 @@ struct FGridWorkshopStrikePlan
 	const FGridPlayerAttackAudioDefinition& ImpactAudio() const { return Profile.SelectImpactAudio(Result, Surface); }
 };
 
+/** Definition-only sequence; distinct slots, never a fabricated physical GUID. */
+struct FGridWorkshopDualStrike
+{
+	FGridItemInspectionView View;
+	FName ActionId = NAME_None;
+	EGridEquipmentSlot Hand = EGridEquipmentSlot::None;
+	FGridWorkshopStrikePlan Strike;
+	FGridStrikePresentationTiming Timing;
+};
+
+struct FGridWorkshopDualPlan
+{
+	TArray<FGridWorkshopDualStrike> Strikes;
+	bool bFirstDefeatsTarget = false;
+};
+
 struct FGridWorkshopStrikeClock
 {
 	float Elapsed = 0.f;
@@ -179,6 +195,9 @@ public:
 	void ClearSelection();
 	bool ResolveStrike(FName ActionId, bool bHit, bool bCritical, EGridAttackImpactSurface Surface,
 		bool bDelayed, FGridWorkshopStrikePlan& Out) const;
+	bool ResolveDual(FName OffId, int32 OffLevel, const FGridAttackResult& MainResult,
+		const FGridAttackResult& OffResult, EGridAttackImpactSurface Surface, bool bFirstDefeatsTarget,
+		FGridWorkshopDualPlan& Out) const;
 	bool ResolveDefense(FName Event, FGridWorkshopMediaChannel& Out) const;
 	bool ResolveProjectile(FName ActionId, float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const;
 	void GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const;

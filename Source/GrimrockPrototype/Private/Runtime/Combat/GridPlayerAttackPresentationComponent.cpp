@@ -316,21 +316,13 @@ void UGridPlayerAttackPresentationComponent::HandlePlayerAttackRequested(FGridPl
 		Strike.Request = Request;
 		Strike.Profile = Profile;
 		Strike.TargetMonster = TargetMonster;
-		Strike.AttackAtSeconds = FMath::Max(SequenceClockSeconds, SequenceTailSeconds);
-		if (ScheduledStrikes.Num() > 1)
-		{
-			// The two samples may each be several tenths long. Without this
-			// floor (old gap: 0.34 s), even two correct audio calls can be
-			// heard as only one hit or the second may be voice-stolen.
-			const FScheduledStrike& PreviousStrike = ScheduledStrikes[ScheduledStrikes.Num() - 2];
-			Strike.AttackAtSeconds = FMath::Max(
-				Strike.AttackAtSeconds,
-				PreviousStrike.AttackAtSeconds + FMath::Clamp(MinimumStrikeStartIntervalSeconds, 0.25f, 2.0f));
-		}
-		Strike.ImpactAtSeconds = Strike.AttackAtSeconds + Profile.ImpactDelaySeconds;
-		Strike.CompleteAtSeconds = FMath::Max(
-			Strike.ImpactAtSeconds + Profile.RecoveryDelaySeconds,
-			Strike.AttackAtSeconds + (Profile.bAnimateHeldItem ? Profile.MotionDurationSeconds : 0.0f));
+		const TOptional<float> PreviousStart = ScheduledStrikes.Num() > 1
+			? TOptional<float>(ScheduledStrikes[ScheduledStrikes.Num() - 2].AttackAtSeconds) : TOptional<float>();
+		const FGridStrikePresentationTiming Timing = FGridStrikePresentationTiming::Schedule(
+			Profile, SequenceClockSeconds, SequenceTailSeconds, MinimumStrikeStartIntervalSeconds, PreviousStart);
+		Strike.AttackAtSeconds = Timing.AttackAtSeconds;
+		Strike.ImpactAtSeconds = Timing.ImpactAtSeconds;
+		Strike.CompleteAtSeconds = Timing.CompleteAtSeconds;
 		SequenceTailSeconds = Strike.CompleteAtSeconds;
 		if (TurnManager)
 		{

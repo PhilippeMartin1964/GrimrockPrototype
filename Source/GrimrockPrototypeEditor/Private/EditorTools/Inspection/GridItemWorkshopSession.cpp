@@ -3,6 +3,8 @@
 #include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "Runtime/Combat/GridRangedAmmunitionPolicy.h"
+#include "Runtime/Combat/GridDualWieldPolicy.h"
+#include "Runtime/Combat/GridPlayerAttackPresentationComponent.h"
 
 bool FGridItemWorkshopSession::Rebuild()
 {
@@ -180,12 +182,14 @@ void FGridItemWorkshopSession::GetMediaChannels(TArray<TSharedPtr<FGridWorkshopM
 	}
 }
 
-bool FGridItemWorkshopSession::ResolveStrike(FName ActionId, bool bHit, bool bCritical, EGridAttackImpactSurface Surface,
-	bool bDelayed, FGridWorkshopStrikePlan& Out) const
+namespace
+{
+bool ResolveWorkshopStrike(const UGridItemSubsystem* Registry, const FGridItemInspectionView& View,
+	FName ActionId, bool bHit, bool bCritical, EGridAttackImpactSurface Surface, bool bDelayed, FGridWorkshopStrikePlan& Out)
 {
 	Out = FGridWorkshopStrikePlan();
 	FGridResolvedBoundAction Bound;
-	if (!Registry.IsValid() || !View.HasAttackStats() || !Registry->ResolveBoundAction(View.Item, ActionId, Bound) ||
+	if (!IsValid(Registry) || !View.HasAttackStats() || !Registry->ResolveBoundAction(View.Item, ActionId, Bound) ||
 		Bound.Action.Kind != EGridActionKind::Attack || Bound.Action.bRangedAttack ||
 		Bound.Presentation.MotionStyle == EGridPlayerAttackMotionStyle::Throw || Bound.Presentation.Projectile.HasMedia())
 	{
@@ -207,6 +211,42 @@ bool FGridItemWorkshopSession::ResolveStrike(FName ActionId, bool bHit, bool bCr
 	Plan.EndSeconds = FMath::Max(Plan.ImpactSeconds + Plan.Profile.RecoveryDelaySeconds,
 		Plan.Profile.bAnimateHeldItem ? Plan.Profile.MotionDurationSeconds : 0.f);
 	Out = MoveTemp(Plan);
+	return true;
+}
+}
+
+bool FGridItemWorkshopSession::ResolveStrike(FName ActionId, bool bHit, bool bCritical, EGridAttackImpactSurface Surface,
+	bool bDelayed, FGridWorkshopStrikePlan& Out) const
+{
+	return ResolveWorkshopStrike(Registry.Get(), View, ActionId, bHit, bCritical, Surface, bDelayed, Out);
+}
+
+bool FGridItemWorkshopSession::ResolveDual(FName OffId, int32 OffLevel, const FGridAttackResult& MainResult,
+	const FGridAttackResult& OffResult, EGridAttackImpactSurface Surface, bool bFirstDefeatsTarget,
+	FGridWorkshopDualPlan& Out) const
+{
+	Out = FGridWorkshopDualPlan();
+	if (!View.IsValid() || (bFirstDefeatsTarget && !MainResult.bHit)) return false;
+	FGridWorkshopDualStrike Main;
+	FGridWorkshopDualStrike Off;
+	Main.View = View;
+	Main.Hand = EGridEquipmentSlot::MainHand;
+	Off.Hand = EGridEquipmentSlot::OffHand;
+	if (!FGridItemInspectionReadModel::ResolveExact(Registry.Get(), OffId, OffLevel, Off.View) ||
+		!FGridDualWieldPolicy::TryResolveDefinition(Registry.Get(), Main.View.Item.ItemId, Main.View.Item.ItemLevel, Main.Hand, Main.ActionId) ||
+		!FGridDualWieldPolicy::TryResolveDefinition(Registry.Get(), OffId, OffLevel, Off.Hand, Off.ActionId) ||
+		!ResolveWorkshopStrike(Registry.Get(), Main.View, Main.ActionId, MainResult.bHit, MainResult.bCriticalHit, Surface, true, Main.Strike) ||
+		!ResolveWorkshopStrike(Registry.Get(), Off.View, Off.ActionId, OffResult.bHit, OffResult.bCriticalHit, Surface, true, Off.Strike))
+	{
+		return false;
+	}
+	const float Interval = GetDefault<UGridPlayerAttackPresentationComponent>()->MinimumStrikeStartIntervalSeconds;
+	Main.Timing = FGridStrikePresentationTiming::Schedule(Main.Strike.Profile, 0.f, 0.f, Interval);
+	Off.Timing = FGridStrikePresentationTiming::Schedule(Off.Strike.Profile, 0.f, Main.Timing.CompleteAtSeconds,
+		Interval, TOptional<float>(Main.Timing.AttackAtSeconds));
+	Out.bFirstDefeatsTarget = bFirstDefeatsTarget;
+	Out.Strikes.Add(MoveTemp(Main));
+	if (!bFirstDefeatsTarget) Out.Strikes.Add(MoveTemp(Off));
 	return true;
 }
 
