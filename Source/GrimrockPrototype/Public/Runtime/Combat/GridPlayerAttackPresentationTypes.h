@@ -163,6 +163,23 @@ struct GRIMROCKPROTOTYPE_API FGridPlayerAttackPresentationProfile
 	const FGridPlayerAttackAudioDefinition& SelectImpactAudio(const FGridAttackResult& Result, EGridAttackImpactSurface Surface) const;
 };
 
+/** Shared authored held-item pose, independent of the combat scheduler. */
+namespace GridAttackPresentationMotion
+{
+	inline FTransform Evaluate(const FTransform& Initial, const FVector& PeakLocation, const FRotator& PeakRotation, float Alpha)
+	{
+		if (Alpha <= 0.f || Alpha >= 1.f)
+		{
+			return Initial;
+		}
+		const float MotionAlpha = FMath::Sin(PI * Alpha);
+		FTransform Pose = Initial;
+		Pose.SetLocation(Initial.GetLocation() + PeakLocation * MotionAlpha);
+		Pose.SetRotation(FQuat((Initial.Rotator() + PeakRotation * MotionAlpha).GetNormalized()));
+		return Pose;
+	}
+}
+
 USTRUCT(BlueprintType)
 struct FGridPlayerAttackPresentationRequest
 {

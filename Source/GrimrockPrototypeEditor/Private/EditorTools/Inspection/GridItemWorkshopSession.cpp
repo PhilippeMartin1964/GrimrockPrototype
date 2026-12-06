@@ -1,5 +1,6 @@
 #include "GridItemWorkshopSession.h"
 #include "Runtime/Items/GridItemLevel.h"
+#include "Runtime/Combat/GridAttackPresentationReadModel.h"
 
 bool FGridItemWorkshopSession::Rebuild()
 {
@@ -170,4 +171,34 @@ void FGridItemWorkshopSession::GetMediaChannels(TArray<TSharedPtr<FGridWorkshopM
 			Add(NAME_None, *Defense, TEXT("MagicalBlock"), Defense->MagicalBlockAudio, Defense->MagicalBlockVFX);
 		}
 	}
+}
+
+bool FGridItemWorkshopSession::ResolveStrike(FName ActionId, bool bHit, bool bCritical, EGridAttackImpactSurface Surface,
+	bool bDelayed, FGridWorkshopStrikePlan& Out) const
+{
+	Out = FGridWorkshopStrikePlan();
+	FGridResolvedBoundAction Bound;
+	if (!Registry.IsValid() || !View.HasAttackStats() || !Registry->ResolveBoundAction(View.Item, ActionId, Bound) ||
+		Bound.Action.Kind != EGridActionKind::Attack || Bound.Action.bRangedAttack ||
+		Bound.Presentation.MotionStyle == EGridPlayerAttackMotionStyle::Throw || Bound.Presentation.Projectile.HasMedia())
+	{
+		return false;
+	}
+	FGridWorkshopStrikePlan Plan;
+	if (!FGridAttackPresentationReadModel::ProjectProfile(Bound.Presentation, Plan.Profile))
+	{
+		return false;
+	}
+	Plan.Result.bHit = bHit;
+	Plan.Result.bCriticalHit = bHit && bCritical;
+	Plan.Surface = Surface;
+	Plan.AttackVFX = Bound.Presentation.AttackVFX;
+	Plan.ImpactVFX = bHit ? Bound.Presentation.ImpactHitVFX : Bound.Presentation.ImpactMissVFX;
+	// Single resolved attacks emit impact immediately in the current runtime.
+	// Delayed audition uses the first scheduled strike's authored cadence.
+	Plan.ImpactSeconds = bDelayed ? Plan.Profile.ImpactDelaySeconds : 0.f;
+	Plan.EndSeconds = FMath::Max(Plan.ImpactSeconds + Plan.Profile.RecoveryDelaySeconds,
+		Plan.Profile.bAnimateHeldItem ? Plan.Profile.MotionDurationSeconds : 0.f);
+	Out = MoveTemp(Plan);
+	return true;
 }

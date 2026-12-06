@@ -118,12 +118,8 @@ void UGridPlayerAttackPresentationComponent::TickComponent(float DeltaTime, ELev
 		{
 			MotionElapsedSeconds += FMath::Max(0.0f, DeltaTime);
 			const float Alpha = FMath::Clamp(MotionElapsedSeconds / FMath::Max(0.01f, MotionDurationSeconds), 0.0f, 1.0f);
-			const float MotionAlpha = FMath::Sin(PI * Alpha);
-			FTransform AnimatedTransform = MotionInitialRelativeTransform;
-			AnimatedTransform.SetLocation(MotionInitialRelativeTransform.GetLocation() + MotionPeakLocationOffset * MotionAlpha);
-			const FRotator InitialRotation = MotionInitialRelativeTransform.Rotator();
-			AnimatedTransform.SetRotation(FQuat((InitialRotation + MotionPeakRotationOffset * MotionAlpha).GetNormalized()));
-			HeldItem->SetActorRelativeTransform(AnimatedTransform);
+			HeldItem->SetActorRelativeTransform(GridAttackPresentationMotion::Evaluate(
+				MotionInitialRelativeTransform, MotionPeakLocationOffset, MotionPeakRotationOffset, Alpha));
 			if (Alpha >= 1.0f)
 			{
 				RestoreHeldItemMotion();

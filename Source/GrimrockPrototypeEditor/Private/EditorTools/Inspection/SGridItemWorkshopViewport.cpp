@@ -231,6 +231,7 @@ void SGridItemWorkshopViewport::Construct(const FArguments&)
 
 SGridItemWorkshopViewport::~SGridItemWorkshopViewport()
 {
+	StopEventMotion();
 	StopEventVFX();
 	if (AGridItemPreviewActor* Actor = Preview.Get())
 	{
@@ -250,6 +251,7 @@ TSharedRef<FEditorViewportClient> SGridItemWorkshopViewport::MakeEditorViewportC
 
 EGridItemPreviewResult SGridItemWorkshopViewport::Display(const FGridItemInspectionView& View, bool bRecenter, EGridWorkshopContext Context)
 {
+	StopEventMotion();
 	StopEventVFX();
 	if (!Preview.IsValid())
 	{
@@ -290,9 +292,10 @@ EGridItemPreviewResult SGridItemWorkshopViewport::Display(const FGridItemInspect
 	return Result;
 }
 
-bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent)
+bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace)
 {
-	StopEventVFX();
+	if (bReplace) StopEventVFX();
+	EventVFX.RemoveAll([](const TWeakObjectPtr<UNiagaraComponent>& Entry) { return !Entry.IsValid(); });
 	AGridItemPreviewActor* Actor = Preview.Get();
 	UStaticMeshComponent* Mesh = GetMesh();
 	UWorld* World = Scene.IsValid() ? Scene->GetWorld() : nullptr;
@@ -307,32 +310,71 @@ bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 
 	{
 		return false;
 	}
+	UNiagaraComponent* Spawned = nullptr;
 	if (bAttackEvent && VFX.bAttachToHeldItem)
 	{
 		if (!VFX.SocketName.IsNone() && !Mesh->DoesSocketExist(VFX.SocketName))
 		{
 			return false;
 		}
-		EventVFX = UNiagaraFunctionLibrary::SpawnSystemAttached(System, Mesh, VFX.SocketName,
+		Spawned = UNiagaraFunctionLibrary::SpawnSystemAttached(System, Mesh, VFX.SocketName,
 			VFX.LocationOffset, VFX.RotationOffset, VFX.Scale, EAttachLocation::KeepRelativeOffset,
 			true, ENCPoolMethod::None, true, true);
 	}
 	else
 	{
 		const FTransform Transform = WorkshopEventTransform(VFX, Actor->GetPresentationBounds().Origin);
-		EventVFX = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Actor, System, Transform.GetLocation(),
+		Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Actor, System, Transform.GetLocation(),
 			Transform.Rotator(), Transform.GetScale3D(), true, true, ENCPoolMethod::None, true);
 	}
 	if (WorkshopClient.IsValid())
 	{
 		WorkshopClient->Invalidate();
 	}
-	return EventVFX.IsValid();
+	if (IsValid(Spawned))
+	{
+		EventVFX.Add(Spawned);
+		return true;
+	}
+	return false;
 }
 
 void SGridItemWorkshopViewport::StopEventVFX()
 {
-	StopWorkshopEvent(EventVFX);
+	auto Components = MoveTemp(EventVFX);
+	EventVFX.Reset();
+	for (auto& Component : Components)
+	{
+		StopWorkshopEvent(Component);
+	}
+}
+
+void SGridItemWorkshopViewport::UpdateEventMotion(const FGridPlayerAttackPresentationProfile& Profile, float Elapsed)
+{
+	AGridItemPreviewActor* Actor = Preview.Get();
+	if (!Actor || !Actor->GetRootComponent() || !Profile.bAnimateHeldItem || Elapsed >= Profile.MotionDurationSeconds)
+	{
+		StopEventMotion();
+		return;
+	}
+	if (!MotionInitial.IsSet())
+	{
+		MotionInitial = Actor->GetRootComponent()->GetRelativeTransform();
+	}
+	Actor->SetActorRelativeTransform(GridAttackPresentationMotion::Evaluate(MotionInitial.GetValue(),
+		Profile.PeakLocationOffset, Profile.PeakRotationOffset, Elapsed / Profile.MotionDurationSeconds));
+}
+
+void SGridItemWorkshopViewport::StopEventMotion()
+{
+	if (MotionInitial.IsSet())
+	{
+		if (AGridItemPreviewActor* Actor = Preview.Get())
+		{
+			Actor->SetActorRelativeTransform(MotionInitial.GetValue());
+		}
+		MotionInitial.Reset();
+	}
 }
 
 void SGridItemWorkshopViewport::SetLighting(EGridWorkshopLighting Lighting)

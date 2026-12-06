@@ -35,7 +35,9 @@ public:
 	void MatchFraming(const SGridItemWorkshopViewport& Other);
 	bool HasOrbitTarget() const { return Orbit.bReady; }
 	UStaticMeshComponent* GetMesh() const;
-	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent);
+	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true);
+	void UpdateEventMotion(const FGridPlayerAttackPresentationProfile& Profile, float Elapsed);
+	void StopEventMotion();
 	void StopEventVFX();
 
 protected:
@@ -53,7 +55,8 @@ private:
 	TSharedPtr<FAdvancedPreviewScene> Scene;
 	TSharedPtr<FGridItemWorkshopViewportClient> WorkshopClient;
 	TWeakObjectPtr<AGridItemPreviewActor> Preview;
-	TWeakObjectPtr<UNiagaraComponent> EventVFX;
+	TArray<TWeakObjectPtr<UNiagaraComponent>> EventVFX;
+	TOptional<FTransform> MotionInitial;
 };
 
 /** Hit-testable overlay exclusively owning pointer navigation. Native

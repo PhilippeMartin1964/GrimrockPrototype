@@ -54,6 +54,39 @@ struct FGridWorkshopMediaChannel
 	}
 };
 
+/** One scripted strike: no combat transaction, damage or invented media. */
+struct FGridWorkshopStrikePlan
+{
+	FGridPlayerAttackPresentationProfile Profile;
+	FGridVFXVariants AttackVFX;
+	FGridVFXVariants ImpactVFX;
+	FGridAttackResult Result;
+	EGridAttackImpactSurface Surface = EGridAttackImpactSurface::Unknown;
+	float ImpactSeconds = 0.f;
+	float EndSeconds = 0.f;
+
+	const FGridPlayerAttackAudioDefinition& ImpactAudio() const { return Profile.SelectImpactAudio(Result, Surface); }
+};
+
+struct FGridWorkshopStrikeClock
+{
+	float Elapsed = 0.f;
+	bool bRunning = false;
+	bool bImpactEmitted = false;
+
+	void Start() { *this = FGridWorkshopStrikeClock(); bRunning = true; }
+	void Stop() { *this = FGridWorkshopStrikeClock(); }
+	bool Advance(const FGridWorkshopStrikePlan& Plan, float Delta)
+	{
+		if (!bRunning) return false;
+		Elapsed = FMath::Min(Plan.EndSeconds, Elapsed + FMath::Clamp(Delta, 0.f, .10f));
+		const bool bEmit = !bImpactEmitted && Elapsed >= Plan.ImpactSeconds;
+		bImpactEmitted |= bEmit;
+		bRunning = Elapsed < Plan.EndSeconds;
+		return bEmit;
+	}
+};
+
 /** Session-only registry projection; no world, physical instance or asset writes. */
 class FGridItemWorkshopSession
 {
@@ -63,6 +96,8 @@ public:
 	bool SelectLevel(int32 Level);
 	bool ResolveComparison(int32 Level, FGridItemInspectionView& Out) const;
 	void ClearSelection();
+	bool ResolveStrike(FName ActionId, bool bHit, bool bCritical, EGridAttackImpactSurface Surface,
+		bool bDelayed, FGridWorkshopStrikePlan& Out) const;
 	void GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const;
 	void Filter(const FString& Search, EGridWorkshopFilter Mode, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const;
 

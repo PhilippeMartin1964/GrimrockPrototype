@@ -122,6 +122,64 @@ bool FGridEditorItemWorkshopMediaTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopStrikeTest,
+	"Grimrock.Editor.Items.Inspection.Playback.Sequence",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopStrikeTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	if (!TestTrue(TEXT("Production sword"), Session.Rebuild() && Session.Select(TEXT("Weapon_StraightSword_01"))))
+	{
+		return false;
+	}
+	const FName Action(TEXT("Attack_StraightSword_01"));
+	FGridWorkshopStrikePlan Plan;
+	if (!TestTrue(TEXT("Authored strike"), Session.ResolveStrike(Action, true, false, EGridAttackImpactSurface::Flesh, true, Plan)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Delayed cadence uses authored impact"), Plan.ImpactSeconds, Plan.Profile.ImpactDelaySeconds);
+	TestEqual(TEXT("Recovery uses authored cadence"), Plan.EndSeconds, FMath::Max(Plan.ImpactSeconds + Plan.Profile.RecoveryDelaySeconds,
+		Plan.Profile.bAnimateHeldItem ? Plan.Profile.MotionDurationSeconds : 0.f));
+	TestTrue(TEXT("Flesh channel selected by runtime"), &Plan.ImpactAudio() == &Plan.Profile.ImpactFleshAudio);
+	TestEqual(TEXT("Native flesh variants"), Plan.ImpactAudio().Sounds.Num(), 4);
+	FGridWorkshopStrikeClock Clock;
+	Clock.Start();
+	TestFalse(TEXT("No delayed impact at attack start"), Clock.Advance(Plan, 0.f));
+	int32 Impacts = 0;
+	for (int32 I = 0; I < 100 && Clock.bRunning; ++I) Impacts += Clock.Advance(Plan, .05f) ? 1 : 0;
+	TestEqual(TEXT("Exactly one contact"), Impacts, 1);
+	TestFalse(TEXT("Sequence completes"), Clock.bRunning);
+	TestFalse(TEXT("No duplicate contact"), Clock.Advance(Plan, 1.f));
+	if (!TestTrue(TEXT("Metal contact"), Session.ResolveStrike(Action, true, false, EGridAttackImpactSurface::Metal, true, Plan))) return false;
+	TestTrue(TEXT("Native metal routing"), &Plan.ImpactAudio() == &Plan.Profile.ImpactMetalAudio);
+	if (!TestTrue(TEXT("Critical contact"), Session.ResolveStrike(Action, true, true, EGridAttackImpactSurface::Flesh, true, Plan))) return false;
+	TestTrue(TEXT("Scripted critical"), Plan.Result.bCriticalHit);
+	const bool bCriticalConfigured = Plan.Profile.CriticalAudio.HasConfiguredSound() &&
+		(Plan.Profile.CriticalAudioSurface == EGridAttackImpactSurface::Unknown || Plan.Profile.CriticalAudioSurface == EGridAttackImpactSurface::Flesh);
+	TestTrue(TEXT("Critical uses authored surface condition"), &Plan.ImpactAudio() ==
+		(bCriticalConfigured ? &Plan.Profile.CriticalAudio : &Plan.Profile.ImpactFleshAudio));
+	if (!TestTrue(TEXT("Immediate miss"), Session.ResolveStrike(Action, false, true, EGridAttackImpactSurface::Metal, false, Plan)))
+	{
+		return false;
+	}
+	TestFalse(TEXT("Miss cannot be critical"), Plan.Result.bCriticalHit);
+	TestTrue(TEXT("Miss channel"), &Plan.ImpactAudio() == &Plan.Profile.ImpactMissAudio);
+	Clock.Start();
+	TestTrue(TEXT("Immediate impact on start"), Clock.Advance(Plan, 0.f));
+	Clock.Stop();
+	TestFalse(TEXT("Cancelled sequence never emits"), Clock.Advance(Plan, 1.f));
+	const FTransform Initial(FRotator(10, 20, 30), FVector(1, 2, 3), FVector(2, 2, 2));
+	const FVector Peak(20, 0, 5);
+	const FRotator Rotation(0, 45, 0);
+	TestTrue(TEXT("Motion starts at original pose"), GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, 0.f).Equals(Initial));
+	TestTrue(TEXT("Motion reaches authored peak"), GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, .5f).GetLocation().Equals(Initial.GetLocation() + Peak));
+	TestTrue(TEXT("Motion restores original pose"), GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, 1.f).Equals(Initial));
+	TestFalse(TEXT("Unknown binding rejected"), Session.ResolveStrike(TEXT("Invalid"), true, false, EGridAttackImpactSurface::Flesh, true, Plan));
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopOrbitTest,
 	"Grimrock.Editor.Items.Inspection.Orbit",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
