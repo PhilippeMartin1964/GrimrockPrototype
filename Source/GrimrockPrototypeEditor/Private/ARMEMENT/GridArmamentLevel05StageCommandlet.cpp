@@ -1,5 +1,6 @@
 #include "ARMEMENT/GridArmamentLevel05StageCommandlet.h"
 #include "GridArmamentLevel05Conversion.h"
+#include "GridArmamentLevel05SaveExport.h"
 #include "GridArmamentLevel05NativePlan.h"
 #include "GridEditorInstanceCacheEvidence.h"
 #include "../../../GrimrockPrototype/Private/Tests/GridArmamentLevel05Oracle.h"
@@ -39,6 +40,61 @@ namespace
         FSHA1::HashBuffer(Bytes.GetData(), Bytes.Num(), Hash.Hash);
         Out = Hash.ToString();
         return true;
+    }
+
+    bool IsUnder(const FString& Path, const FString& Root)
+    {
+        return Path.Equals(Root, ESearchCase::IgnoreCase) ||
+            Path.StartsWith(Root + TEXT("/"), ESearchCase::IgnoreCase);
+    }
+
+    int32 ExportSave(const FString& Params)
+    {
+        FString RootPath, Name, Error;
+        if (FParse::Param(*Params, TEXT("Stage")) ||
+            !FParse::Value(*Params, TEXT("SnapshotRoot="), RootPath) || FPaths::IsRelative(RootPath) ||
+            !FParse::Value(*Params, TEXT("File="), Name) || !Name.EndsWith(TEXT(".sav"), ESearchCase::IgnoreCase))
+            return 1;
+        const FString Stem = Name.LeftChop(4);
+        if (Stem.IsEmpty()) return 1;
+        for (TCHAR Ch : Stem)
+            if (!FChar::IsAlnum(Ch) && Ch != TEXT('_') && Ch != TEXT('-')) return 1;
+        RootPath = Normalize(RootPath);
+        const FString Project = Normalize(FPaths::ProjectDir());
+        const FString Engine = Normalize(FPaths::EngineDir());
+        if (IsUnder(RootPath, Project) || IsUnder(Project, RootPath) ||
+            IsUnder(RootPath, Engine) || IsUnder(Engine, RootPath)) return 1;
+        const FString Input = RootPath / TEXT("Original") / Name;
+        const FString Output = RootPath / TEXT("Handoff") / (Stem + TEXT(".level05"));
+        if (!FPaths::DirectoryExists(RootPath / TEXT("Original")) ||
+            !FPaths::DirectoryExists(RootPath / TEXT("Handoff")) ||
+            !FPaths::FileExists(Input) || FPaths::FileExists(Output)) return 2;
+
+        TStrongObjectPtr<UGridItemSystemAsset> Root(GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview());
+        TStrongObjectPtr<UGameInstance> GI(NewObject<UGameInstance>(GetTransientPackage()));
+        TStrongObjectPtr<UGridItemSubsystem> Registry(NewObject<UGridItemSubsystem>(GI.Get()));
+        TArray<FString> Errors;
+        if (!Root.IsValid() || !Registry->RegisterItemSystem(Root.Get(), Errors)) return 2;
+        TArray<uint8> Original, Transport, Current;
+        int32 Items = 0;
+        if (!FFileHelper::LoadFileToArray(Original, *Input) ||
+            !GridArmamentLevel05SaveExport::Convert(Original, *Registry.Get(), Transport, Items, Error))
+        {
+            UE_LOG(LogTemp, Error, TEXT("[LEVEL05] Save export refused: %s"), *Error);
+            return 3;
+        }
+        if (!FFileHelper::LoadFileToArray(Current, *Input) || Current != Original) return 3;
+        TUniquePtr<FArchive> Writer(IFileManager::Get().CreateFileWriter(*Output, FILEWRITE_NoReplaceExisting));
+        if (!Writer) return 4;
+        Writer->Serialize(Transport.GetData(), Transport.Num());
+        const bool bClosed = Writer->Close();
+        const bool bError = Writer->IsError();
+        Writer.Reset();
+        TArray<uint8> Readback;
+        if (!bClosed || bError || !FFileHelper::LoadFileToArray(Readback, *Output) ||
+            Readback != Transport || !FFileHelper::LoadFileToArray(Current, *Input) || Current != Original) return 4;
+        UE_LOG(LogTemp, Display, TEXT("[LEVEL05] SAVE HANDOFF VERIFIED items=%d bytes=%d"), Items, Transport.Num());
+        return 0;
     }
 
     // Direct native actor/component defaults in maps and Blueprint packages
@@ -156,6 +212,7 @@ int32 UGridArmamentLevel05StageCommandlet::Main(const FString& Params)
 {
     using namespace GridArmamentLevel05Conversion;
     static_assert(GridItemLevel::MaxArmament == 20, "Run only against the historical source.");
+    if (FParse::Param(*Params, TEXT("ExportSave"))) return ExportSave(Params);
     FString Output, Error;
     if (!FParse::Param(*Params, TEXT("Stage")) || !FParse::Value(*Params, TEXT("Output="), Output) ||
         Output.IsEmpty() || FPaths::IsRelative(Output)) return 1;

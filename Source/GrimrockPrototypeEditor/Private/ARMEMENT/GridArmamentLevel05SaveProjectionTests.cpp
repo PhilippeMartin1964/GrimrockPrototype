@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "GridArmamentLevel05SaveProjection.h"
+#include "GridArmamentLevel05SaveExport.h"
 #include "GridEditorInstanceSchemaProjection.h"
 #include "Engine/GameInstance.h"
 #include "UObject/StrongObjectPtr.h"
@@ -116,6 +117,63 @@ bool FGridArmamentLevel05SaveProjectionTest::RunTest(const FString&)
     TestEqual(TEXT("World level"), Projected.Dungeon.LevelStates[LevelA].Items[WorldId].ItemLevel, 4);
     TestEqual(TEXT("Contained level"), Projected.Dungeon.LevelStates[LevelA].Receptacles[ReceptacleId].ContainedItems[0].ItemLevel, 3);
     TestEqual(TEXT("Pending level"), Projected.Dungeon.LevelStates[LevelB].PendingInboundItems[InboundId].ItemState.ItemLevel, 4);
+
+    // Transport must keep all root and nested durable properties, but
+    // must never serialize a converted snapshot through the v27 override.
+    TStrongObjectPtr<UGrimrockPartySaveGame> Handoff(DuplicateObject<UGrimrockPartySaveGame>(Source.Get(), GetTransientPackage()));
+    Handoff->SaveVersion = Projected.Version;
+    Handoff->PartyInventoryState = Projected.Party;
+    Handoff->DungeonRuntimeState = Projected.Dungeon;
+    Handoff->PartyCellX = 12;
+    Handoff->GameplayElapsedSeconds = 247.5;
+    TArray<uint8> Bytes;
+    if (!TestTrue(TEXT("Neutral tagged property handoff encodes"),
+        GridArmamentLevel05SaveHandoff::Encode(*Handoff.Get(), Bytes, Error)))
+    {
+        AddError(Error);
+        return false;
+    }
+    TStrongObjectPtr<UGrimrockPartySaveGame> Reloaded(NewObject<UGrimrockPartySaveGame>(GetTransientPackage()));
+    if (!TestTrue(TEXT("Neutral handoff decodes"),
+        GridArmamentLevel05SaveHandoff::DecodeProperties(Bytes, *Reloaded.Get(), Error)))
+    {
+        AddError(Error);
+        return false;
+    }
+    TestEqual(TEXT("Handoff target version"), Reloaded->SaveVersion, 28);
+    TestTrue(TEXT("Every durable root property retains its projection"),
+        GridEditorInstanceSchemaProjection::Build(*Handoff.Get()) == GridEditorInstanceSchemaProjection::Build(*Reloaded.Get()));
+    TestTrue(TEXT("Original source remains untouched"), Before == GridEditorInstanceSchemaProjection::Build(*Source.Get()));
+    TArray<uint8> Corrupt = Bytes;
+    Corrupt.Last() ^= 1;
+    TestFalse(TEXT("Corrupt handoff refused"), GridArmamentLevel05SaveHandoff::DecodeProperties(Corrupt, *Reloaded.Get(), Error));
+    TestFalse(TEXT("v27 cannot be transported as target"), GridArmamentLevel05SaveHandoff::Encode(*Source.Get(), Corrupt, Error));
+    TestTrue(TEXT("Failed transport leaves no output"), Corrupt.IsEmpty());
+
+    // Also exercise actual UE v27 archive -> exporter -> target properties.
+    TStrongObjectPtr<UGrimrockPartySaveGame> Minimal(NewObject<UGrimrockPartySaveGame>(GetTransientPackage()));
+    Minimal->PartyCellX = 3;
+    Minimal->GameplayElapsedSeconds = 17.5;
+    TArray<uint8> SaveBytes, Transport;
+    if (!TestTrue(TEXT("Empty-party v27 native serialization"), GridEditorAlchemySaveCopy::EncodeChecked(*Minimal.Get(), SaveBytes, Error)))
+    {
+        AddError(Error);
+        return false;
+    }
+    const TArray<uint8> OriginalBytes = SaveBytes;
+    int32 TransportItems = INDEX_NONE;
+    if (!TestTrue(TEXT("Actual v27 bytes project to neutral handoff"),
+        GridArmamentLevel05SaveExport::Convert(SaveBytes, *Registry.Get(), Transport, TransportItems, Error)))
+    {
+        AddError(Error);
+        return false;
+    }
+    TestTrue(TEXT("Source bytes unchanged"), SaveBytes == OriginalBytes);
+    TestEqual(TEXT("No items in minimal archive"), TransportItems, 0);
+    TStrongObjectPtr<UGrimrockPartySaveGame> MinimalReloaded(NewObject<UGrimrockPartySaveGame>(GetTransientPackage()));
+    TestTrue(TEXT("Actual v27 transport reloads"), GridArmamentLevel05SaveHandoff::DecodeProperties(Transport, *MinimalReloaded.Get(), Error));
+    TestEqual(TEXT("Position retained"), MinimalReloaded->PartyCellX, 3);
+    TestEqual(TEXT("Clock retained"), MinimalReloaded->GameplayElapsedSeconds, 17.5);
 
     // Reject a second owner and an already migrated source without assigning output.
     Party.CursorItem.RuntimeObjectId = BagId;
