@@ -201,6 +201,8 @@ bool FGridEditorItemWorkshopDefenseProjectileTest::RunTest(const FString&)
 	FGridWorkshopProjectilePlan Plan;
 	if (!TestTrue(TEXT("Production bow"), Session.Select(TEXT("Weapon_RecurveBow_01"))) ||
 		!TestTrue(TEXT("Projectile cues"), Session.ResolveProjectile(TEXT("Attack_RecurveBow_01"), .5f, true, Plan))) return false;
+	TestEqual(TEXT("Bow launches canonical arrows, not the bow"), Plan.ProjectileItemId, FName(TEXT("Item_Arrows_01")));
+	TestEqual(TEXT("Ammo remains N0"), Plan.ProjectileItemLevel, 0);
 	TestTrue(TEXT("Native three stages"), !Plan.Cues.ReleaseVFX.Systems.IsEmpty() &&
 		!Plan.Cues.CollisionVFX.Systems.IsEmpty() && !Plan.Cues.StopVFX.Systems.IsEmpty());
 	FGridWorkshopProjectileClock Clock;
@@ -217,6 +219,14 @@ bool FGridEditorItemWorkshopDefenseProjectileTest::RunTest(const FString&)
 	TestFalse(TEXT("No simulated collision"), Plan.bCollision);
 	TestFalse(TEXT("Invalid time refused"), Session.ResolveProjectile(TEXT("Attack_RecurveBow_01"), -1.f, true, Plan));
 	TestFalse(TEXT("Invalid plan cleared"), Plan.Cues.HasMedia());
+	TestTrue(TEXT("Invalid plan clears projectile identity"), Plan.ProjectileItemId.IsNone() && Plan.ProjectileItemLevel == INDEX_NONE);
+	if (!TestTrue(TEXT("Production throwing knife"), Session.Select(TEXT("Weapon_ThrowingKnife_01"))) ||
+		!TestTrue(TEXT("Knife level N2"), Session.SelectLevel(2)) ||
+		!TestTrue(TEXT("Native thrown weapon cues"), Session.ResolveProjectile(TEXT("Attack_ThrowingKnife_01"), .5f, true, Plan))) return false;
+	TestEqual(TEXT("Thrown weapon is its own projectile"), Plan.ProjectileItemId, FName(TEXT("Weapon_ThrowingKnife_01")));
+	TestEqual(TEXT("Thrown weapon retains actual level"), Plan.ProjectileItemLevel, 2);
+	TestTrue(TEXT("Thrown weapon retains native release collision and stop"), !Plan.Cues.ReleaseVFX.Systems.IsEmpty() &&
+		!Plan.Cues.CollisionVFX.Systems.IsEmpty() && !Plan.Cues.StopVFX.Systems.IsEmpty());
 	if (!TestTrue(TEXT("Melee sword"), Session.Select(TEXT("Weapon_StraightSword_01")))) return false;
 	TestFalse(TEXT("No projectile invented for melee"), Session.ResolveProjectile(TEXT("Attack_StraightSword_01"), .5f, true, Plan));
 	return !HasAnyErrors();

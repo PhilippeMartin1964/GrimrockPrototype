@@ -91,6 +91,8 @@ struct FGridWorkshopStrikeClock
 struct FGridWorkshopProjectilePlan
 {
 	FGridProjectileActionPresentation Cues;
+	FName ProjectileItemId = NAME_None;
+	int32 ProjectileItemLevel = INDEX_NONE;
 	float ContactSeconds = 0.f;
 	bool bCollision = true;
 };

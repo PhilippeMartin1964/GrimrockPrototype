@@ -1,6 +1,7 @@
 #include "GridItemWorkshopSession.h"
 #include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
+#include "Runtime/Combat/GridRangedAmmunitionPolicy.h"
 
 bool FGridItemWorkshopSession::Rebuild()
 {
@@ -236,13 +237,34 @@ bool FGridItemWorkshopSession::ResolveProjectile(FName ActionId, float ContactSe
 {
 	Out = FGridWorkshopProjectilePlan();
 	FGridResolvedBoundAction Bound;
-	if (!Registry.IsValid() || !View.HasAttackStats() || !View.Item.Weapon.Projectile.bEnabled ||
+	if (!Registry.IsValid() || !View.HasAttackStats() ||
 		!Registry->ResolveBoundAction(View.Item, ActionId, Bound) || Bound.Action.Kind != EGridActionKind::Attack ||
 		!Bound.Presentation.Projectile.IsValid() || !Bound.Presentation.Projectile.HasMedia() ||
 		!FMath::IsFinite(ContactSeconds) || ContactSeconds < .01f || ContactSeconds > 10.f)
 	{
 		return false;
 	}
+	// A bow launches a separate canonical N0 ammunition unit. Its weapon
+	// does not need the specialized flight policy of a throwing knife.
+	FName ProjectileItemId = View.Item.ItemId;
+	int32 ProjectileItemLevel = View.Item.ItemLevel;
+	if (!View.Item.Weapon.RequiredAmmoKindId.IsNone())
+	{
+		const FGridRangedAmmunitionRequirement Ammo = FGridRangedAmmunitionPolicy::ResolveForAttack(
+			Registry.Get(), View.Item.ItemId, View.Item.ItemLevel, Bound.Action.bRangedAttack);
+		if (!Ammo.bValid || !Ammo.bRegisteredSource || !Ammo.bRegisteredAmmunition || Ammo.AmmunitionItemId.IsNone())
+		{
+			return false;
+		}
+		ProjectileItemId = Ammo.AmmunitionItemId;
+		ProjectileItemLevel = 0;
+	}
+	else if (!View.Item.Weapon.Projectile.bEnabled)
+	{
+		return false;
+	}
+	Out.ProjectileItemId = ProjectileItemId;
+	Out.ProjectileItemLevel = ProjectileItemLevel;
 	Out.Cues = Bound.Presentation.Projectile;
 	Out.ContactSeconds = ContactSeconds;
 	Out.bCollision = bCollision;
