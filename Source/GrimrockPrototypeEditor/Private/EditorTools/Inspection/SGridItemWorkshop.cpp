@@ -658,7 +658,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
 		[
-			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ProjectileTitle", "Projectile — médias départ/contact/arrêt (sans vol physique)"))
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ProjectileTitle", "Projectile — vol visuel et médias (sans balistique)"))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -681,7 +681,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SButton).Text(LOCTEXT("PlayProjectile", "Rejouer les événements du projectile"))
+			SNew(SButton).Text(LOCTEXT("PlayProjectile", "Rejouer le vol du projectile"))
 			.IsEnabled_Lambda([this]()
 			{
 				return SelectedMedia && SelectedMedia->Event == FName(TEXT("ProjectileRelease")) &&
@@ -965,7 +965,7 @@ void SGridItemWorkshop::PreloadCue(const FGridAudioVariants& Audio, const FGridV
 }
 
 void SGridItemWorkshop::EmitCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex,
-	int32 SystemIndex, TStrongObjectPtr<UAudioComponent>& Voice, const TCHAR* Stage)
+	int32 SystemIndex, TStrongObjectPtr<UAudioComponent>& Voice, const TCHAR* Stage, const FTransform* CuePose)
 {
 	if (!Audio.Sounds.IsValidIndex(AudioIndex))
 	{
@@ -979,7 +979,7 @@ void SGridItemWorkshop::EmitCue(const FGridAudioVariants& Audio, const FGridVFXV
 	{
 		StrikeWarnings += FString::Printf(TEXT("\n%s : VFX non configuré"), Stage);
 	}
-	else if (!PreviewViewport->PlayEventVFX(VFX, SystemIndex, false, false))
+	else if (!PreviewViewport->PlayEventVFX(VFX, SystemIndex, false, false, CuePose))
 	{
 		StrikeWarnings += FString::Printf(TEXT("\n%s : VFX indisponible"), Stage);
 	}
@@ -1024,9 +1024,24 @@ FReply SGridItemWorkshop::PlayProjectile()
 	PreloadCue(Cues.ReleaseAudio, Cues.ReleaseVFX, 0, 0);
 	if (ProjectilePlan.bCollision) PreloadCue(Cues.CollisionAudio, Cues.CollisionVFX, 0, 0);
 	PreloadCue(FGridAudioVariants(), Cues.StopVFX, 0, 0);
+	PreloadCue(FGridAudioVariants(), ProjectilePlan.FlightVFX, 0, 0);
+	bool bTrailStarted = false;
+	if (!PreviewViewport->StartProjectileFlight(ProjectilePlan, bTrailStarted))
+	{
+		StopMedia();
+		MediaStatus = LOCTEXT("ProjectileMeshUnavailable", "Mesh de vol indisponible ; les médias isolés restent accessibles.");
+		return FReply::Handled();
+	}
+	if (!bTrailStarted)
+	{
+		StrikeWarnings += ProjectilePlan.FlightVFX.Systems.IsEmpty()
+			? TEXT("\nFlight : VFX non configuré") : TEXT("\nFlight : VFX indisponible");
+	}
 	ProjectileClock.Start();
-	EmitCue(Cues.ReleaseAudio, Cues.ReleaseVFX, 0, 0, MediaAudio, TEXT("Release"));
-	MediaStatus = FText::FromString(FString(TEXT("Départ — aperçu des médias, sans vol physique")) + StrikeWarnings);
+	const FTransform Launch = PreviewViewport->ProjectileCuePose(false);
+	EmitCue(Cues.ReleaseAudio, Cues.ReleaseVFX, 0, 0, MediaAudio, TEXT("Release"), &Launch);
+	MediaStatus = FText::FromString(FString::Printf(TEXT("Vol visuel — %s N%d, durée simulée %.2f s%s"),
+		*ProjectilePlan.ProjectileItemId.ToString(), ProjectilePlan.ProjectileItemLevel, ProjectilePlan.ContactSeconds, *StrikeWarnings));
 	return FReply::Handled();
 }
 
@@ -1038,14 +1053,20 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 		StopMedia();
 		return;
 	}
-	if (!ProjectileClock.Advance(ProjectilePlan, Delta)) return;
+	const float Previous = ProjectileClock.Elapsed;
+	const bool bFinished = ProjectileClock.Advance(ProjectilePlan, Delta);
+	PreviewViewport->UpdateProjectileFlight(ProjectilePlan, ProjectileClock.Elapsed, ProjectileClock.Elapsed - Previous);
+	if (!bFinished) return;
+	const FTransform Contact = PreviewViewport->ProjectileCuePose(true, true);
+	const FTransform End = PreviewViewport->ProjectileCuePose(true);
+	PreviewViewport->StopProjectileFlight();
 	const auto& Cues = ProjectilePlan.Cues;
 	if (ProjectilePlan.bCollision)
 	{
-		EmitCue(Cues.CollisionAudio, Cues.CollisionVFX, 0, 0, ImpactVoice, TEXT("Collision"));
+		EmitCue(Cues.CollisionAudio, Cues.CollisionVFX, 0, 0, ImpactVoice, TEXT("Collision"), &Contact);
 	}
 	// Stop is a VFX-only authored cue. Do not invent a stop sound.
-	if (!Cues.StopVFX.Systems.IsEmpty() && !PreviewViewport->PlayEventVFX(Cues.StopVFX, 0, false, false))
+	if (!Cues.StopVFX.Systems.IsEmpty() && !PreviewViewport->PlayEventVFX(Cues.StopVFX, 0, false, false, &End))
 	{
 		StrikeWarnings += TEXT("\nStop : VFX indisponible");
 	}
@@ -1054,7 +1075,7 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 		StrikeWarnings += TEXT("\nStop : VFX non configuré");
 	}
 	MediaStatus = FText::FromString(FString(ProjectilePlan.bCollision ? TEXT("Collision puis arrêt") : TEXT("Arrêt sans collision")) +
-		TEXT(" — médias seuls") + StrikeWarnings);
+		TEXT(" — vol visuel terminé") + StrikeWarnings);
 }
 
 void SGridItemWorkshop::OnBeginPIE(bool)

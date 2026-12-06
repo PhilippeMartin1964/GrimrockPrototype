@@ -49,7 +49,7 @@ private:
 	FReply PlayProjectile();
 	void AdvanceProjectile(float Delta);
 	void EmitCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex,
-		int32 SystemIndex, TStrongObjectPtr<UAudioComponent>& Voice, const TCHAR* Stage);
+		int32 SystemIndex, TStrongObjectPtr<UAudioComponent>& Voice, const TCHAR* Stage, const FTransform* CuePose = nullptr);
 	void PreloadCue(const FGridAudioVariants& Audio, const FGridVFXVariants& VFX, int32 AudioIndex, int32 SystemIndex);
 	void AdvanceStrike(float Delta);
 	bool StartAudioVoice(TSoftObjectPtr<USoundBase> Reference, float Volume, float Pitch, TStrongObjectPtr<UAudioComponent>& Voice);

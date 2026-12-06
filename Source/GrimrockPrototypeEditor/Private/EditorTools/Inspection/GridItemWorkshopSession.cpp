@@ -1,4 +1,5 @@
 #include "GridItemWorkshopSession.h"
+#include "GridItemWorkshopContext.h"
 #include "Runtime/Items/GridItemLevel.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "Runtime/Combat/GridRangedAmmunitionPolicy.h"
@@ -263,6 +264,47 @@ bool FGridItemWorkshopSession::ResolveProjectile(FName ActionId, float ContactSe
 	{
 		return false;
 	}
+	FGridItemInspectionView Flight;
+	if (!FGridItemInspectionReadModel::ResolveExact(Registry.Get(), ProjectileItemId, ProjectileItemLevel, Flight))
+	{
+		return false;
+	}
+	FVector AngularVelocity = FVector::ZeroVector;
+	if (Flight.Item.bIsArmament)
+	{
+		Flight = FGridWorkshopContext::Project(Flight, EGridWorkshopContext::Flight);
+		if (!Flight.IsValid()) return false;
+		const FGridProjectileVisual& Appearance = Flight.Item.ProjectileAppearance;
+		if (Appearance.Mode == EGridProjectileVisualMode::Spin)
+		{
+			AngularVelocity.Z = FMath::Max(0.f, Appearance.SpinDegreesPerSecond);
+		}
+		else if (Appearance.Mode == EGridProjectileVisualMode::Tumble)
+		{
+			FVector Axis = Appearance.TumbleAxis;
+			if (Axis.ContainsNaN() || Axis.IsNearlyZero()) Axis = FVector(.65, .35, 1.);
+			AngularVelocity = Axis.GetSafeNormal() * FMath::Max(0.f, Appearance.TumbleDegreesPerSecond);
+		}
+	}
+	else
+	{
+		// Ranged ammunition uses its own world mesh, stable tip axis and
+		// generic-throw scale, never the launcher's visual profile.
+		const auto& Appearance = Flight.Item.GenericThrow;
+		FVector Scale = Appearance.VisualRelativeScale.ContainsNaN() ? FVector(1.5) : Appearance.VisualRelativeScale.GetAbs();
+		Scale.X = FMath::Clamp(Scale.X, .01, 100.);
+		Scale.Y = FMath::Clamp(Scale.Y, .01, 100.);
+		Scale.Z = FMath::Clamp(Scale.Z, .01, 100.);
+		Flight.Item.WorldVisualTransform = FTransform(FGridProjectileGeometry::MeshToFlightRotation(Appearance.MeshForwardAxis),
+			FVector::ZeroVector, Scale);
+		Flight.Item.OrnamentMesh.Reset();
+		Flight.Item.OrnamentTransform = FTransform::Identity;
+	}
+	if (Flight.Item.WorldMesh.IsNull()) return false;
+	Out.FlightView = MoveTemp(Flight);
+	// Runtime combat flight reads the trail from the offensive source.
+	Out.FlightVFX = View.Item.ProjectileAppearance.FlightVFX;
+	Out.AngularVelocity = AngularVelocity;
 	Out.ProjectileItemId = ProjectileItemId;
 	Out.ProjectileItemLevel = ProjectileItemLevel;
 	Out.Cues = Bound.Presentation.Projectile;

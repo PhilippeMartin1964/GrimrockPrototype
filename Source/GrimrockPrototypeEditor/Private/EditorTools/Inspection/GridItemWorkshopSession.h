@@ -87,14 +87,31 @@ struct FGridWorkshopStrikeClock
 	}
 };
 
-/** Scripted cues only; no physical flight or gameplay transaction. */
+/** Scripted visual flight; no physical instance, ballistics or gameplay transaction. */
 struct FGridWorkshopProjectilePlan
 {
 	FGridProjectileActionPresentation Cues;
+	FGridItemInspectionView FlightView;
+	FGridVFXVariants FlightVFX;
+	FVector AngularVelocity = FVector::ZeroVector;
 	FName ProjectileItemId = NAME_None;
 	int32 ProjectileItemLevel = INDEX_NONE;
 	float ContactSeconds = 0.f;
 	bool bCollision = true;
+};
+
+/** Preview-only segment; the same endpoints drive the mesh and event cues. */
+struct FGridWorkshopFlightPath
+{
+	FVector Start = FVector::ZeroVector;
+	FVector End = FVector::ForwardVector;
+
+	FVector At(float Alpha) const { return FMath::Lerp(Start, End, FMath::Clamp(Alpha, 0.f, 1.f)); }
+	FTransform Cue(bool bEnd, bool bContactNormal = false) const
+	{
+		const FVector Direction = (End - Start).GetSafeNormal(SMALL_NUMBER, FVector::ForwardVector);
+		return FTransform((bContactNormal ? -Direction : Direction).Rotation(), bEnd ? End : Start);
+	}
 };
 
 struct FGridWorkshopProjectileClock

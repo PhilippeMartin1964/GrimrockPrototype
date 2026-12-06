@@ -5,6 +5,7 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Runtime/Inspection/GridItemInspectionOrbit.h"
 #include "GridItemWorkshopContext.h"
+#include "GridItemWorkshopSession.h"
 #include "InputCoreTypes.h"
 #include "Runtime/Inspection/GridItemInspectionTypes.h"
 
@@ -35,7 +36,11 @@ public:
 	void MatchFraming(const SGridItemWorkshopViewport& Other);
 	bool HasOrbitTarget() const { return Orbit.bReady; }
 	UStaticMeshComponent* GetMesh() const;
-	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true);
+	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true, const FTransform* CuePose = nullptr);
+	bool StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan, bool& bTrailStarted);
+	void UpdateProjectileFlight(const FGridWorkshopProjectilePlan& Plan, float Elapsed, float Step);
+	void StopProjectileFlight();
+	FTransform ProjectileCuePose(bool bEnd, bool bContactNormal = false) const { return FlightPath.Cue(bEnd, bContactNormal); }
 	void UpdateEventMotion(const FGridPlayerAttackPresentationProfile& Profile, float Elapsed);
 	void StopEventMotion();
 	void StopEventVFX();
@@ -57,6 +62,9 @@ private:
 	TWeakObjectPtr<AGridItemPreviewActor> Preview;
 	TArray<TWeakObjectPtr<UNiagaraComponent>> EventVFX;
 	TOptional<FTransform> MotionInitial;
+	TWeakObjectPtr<AGridItemPreviewActor> FlightPreview;
+	TWeakObjectPtr<UNiagaraComponent> FlightTrail;
+	FGridWorkshopFlightPath FlightPath;
 };
 
 /** Hit-testable overlay exclusively owning pointer navigation. Native

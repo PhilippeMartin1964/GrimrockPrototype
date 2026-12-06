@@ -292,7 +292,7 @@ EGridItemPreviewResult SGridItemWorkshopViewport::Display(const FGridItemInspect
 	return Result;
 }
 
-bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace)
+bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace, const FTransform* CuePose)
 {
 	if (bReplace) StopEventVFX();
 	EventVFX.RemoveAll([](const TWeakObjectPtr<UNiagaraComponent>& Entry) { return !Entry.IsValid(); });
@@ -323,7 +323,9 @@ bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 
 	}
 	else
 	{
-		const FTransform Transform = WorkshopEventTransform(VFX, Actor->GetPresentationBounds().Origin);
+		const FTransform Transform = CuePose
+			? FTransform(CuePose->Rotator() + VFX.RotationOffset, CuePose->TransformPositionNoScale(VFX.LocationOffset), VFX.Scale)
+			: WorkshopEventTransform(VFX, Actor->GetPresentationBounds().Origin);
 		Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Actor, System, Transform.GetLocation(),
 			Transform.Rotator(), Transform.GetScale3D(), true, true, ENCPoolMethod::None, true);
 	}
@@ -339,8 +341,82 @@ bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 
 	return false;
 }
 
+bool SGridItemWorkshopViewport::StartProjectileFlight(const FGridWorkshopProjectilePlan& Plan, bool& bTrailStarted)
+{
+	StopProjectileFlight();
+	bTrailStarted = false;
+	UWorld* World = Scene.IsValid() ? Scene->GetWorld() : nullptr;
+	AGridItemPreviewActor* Source = Preview.Get();
+	if (!World || World->WorldType != EWorldType::EditorPreview || !Source || Source->GetWorld() != World ||
+		!WorkshopClient.IsValid() || !Plan.FlightView.IsValid())
+	{
+		return false;
+	}
+
+	// A bounded segment across the current framing, not dungeon distance
+	// or muzzle calibration. Freeze the direction for the whole audition.
+	const FBoxSphereBounds Bounds = Source->GetPresentationBounds();
+	const FRotator Camera = WorkshopClient->GetViewRotation();
+	const FVector Right = FRotator(0., Camera.Yaw, 0.).RotateVector(FVector::RightVector);
+	const double Radius = FMath::Max(10., Bounds.SphereRadius);
+	const FVector Centre = Bounds.Origin - Camera.Vector() * (Radius * .35) + FVector::UpVector * (Radius * .25);
+	FlightPath.Start = Centre - Right * (Radius * .65);
+	FlightPath.End = Centre + Right * (Radius * .65);
+	const FTransform Launch = FlightPath.Cue(false);
+	FActorSpawnParameters Params;
+	Params.ObjectFlags = RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	FlightPreview = World->SpawnActor<AGridItemPreviewActor>(Launch.GetLocation(), Launch.Rotator(), Params);
+	AGridItemPreviewActor* Actor = FlightPreview.Get();
+	if (!Actor || Actor->ApplyPreview(Plan.FlightView) != EGridItemPreviewResult::Ready)
+	{
+		StopProjectileFlight();
+		return false;
+	}
+
+	const FGridVFXVariants& VFX = Plan.FlightVFX;
+	USceneComponent* Root = Actor->GetRootComponent();
+	if (Root && VFX.IsValid() && VFX.Systems.IsValidIndex(0) &&
+		(VFX.SocketName.IsNone() || Root->DoesSocketExist(VFX.SocketName)))
+	{
+		if (UNiagaraSystem* System = VFX.Systems[0].LoadSynchronous())
+		{
+			FlightTrail = UNiagaraFunctionLibrary::SpawnSystemAttached(System, Root, VFX.SocketName,
+				VFX.LocationOffset, VFX.RotationOffset, VFX.Scale, EAttachLocation::KeepRelativeOffset,
+				true, ENCPoolMethod::None, true, true);
+			bTrailStarted = FlightTrail.IsValid();
+		}
+	}
+	WorkshopClient->Invalidate();
+	return true;
+}
+
+void SGridItemWorkshopViewport::UpdateProjectileFlight(const FGridWorkshopProjectilePlan& Plan, float Elapsed, float Step)
+{
+	if (AGridItemPreviewActor* Actor = FlightPreview.Get())
+	{
+		Actor->SetActorLocation(FlightPath.At(Elapsed / Plan.ContactSeconds));
+		if (UStaticMeshComponent* Mesh = Actor->GetPreviewMesh())
+		{
+			const FVector Angular = Plan.AngularVelocity * Step;
+			Mesh->AddLocalRotation(FRotator(Angular.X, Angular.Y, Angular.Z));
+		}
+		if (WorkshopClient.IsValid()) WorkshopClient->Invalidate();
+	}
+}
+
+void SGridItemWorkshopViewport::StopProjectileFlight()
+{
+	StopWorkshopEvent(FlightTrail);
+	const TWeakObjectPtr<AGridItemPreviewActor> Previous = FlightPreview;
+	FlightPreview.Reset();
+	if (AGridItemPreviewActor* Actor = Previous.Get()) Actor->Destroy();
+	if (WorkshopClient.IsValid()) WorkshopClient->Invalidate();
+}
+
 void SGridItemWorkshopViewport::StopEventVFX()
 {
+	StopProjectileFlight();
 	auto Components = MoveTemp(EventVFX);
 	EventVFX.Reset();
 	for (auto& Component : Components)
