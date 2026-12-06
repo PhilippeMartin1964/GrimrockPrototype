@@ -349,9 +349,27 @@ bool FGridEditorItemWorkshopDualPlanTest::RunTest(const FString&)
 	const float Interval = FMath::Clamp(GetDefault<UGridPlayerAttackPresentationComponent>()->MinimumStrikeStartIntervalSeconds, .25f, 2.f);
 	TestTrue(TEXT("Second starts after recovery and start interval"), B.Timing.AttackAtSeconds >= A.Timing.CompleteAtSeconds &&
 		B.Timing.AttackAtSeconds >= A.Timing.AttackAtSeconds + Interval);
-	TestTrue(TEXT("Each impact uses its own authored delay"),
-		FMath::IsNearlyEqual(A.Timing.ImpactAtSeconds - A.Timing.AttackAtSeconds, A.Strike.Profile.ImpactDelaySeconds) &&
-		FMath::IsNearlyEqual(B.Timing.ImpactAtSeconds - B.Timing.AttackAtSeconds, B.Strike.Profile.ImpactDelaySeconds));
+	// Compare absolute timestamps without cancellation from subtracting two floats.
+	TestEqual(TEXT("Main impact uses its own authored delay"), A.Timing.ImpactAtSeconds,
+		A.Timing.AttackAtSeconds + A.Strike.Profile.ImpactDelaySeconds);
+	TestEqual(TEXT("Off impact uses its own authored delay"), B.Timing.ImpactAtSeconds,
+		B.Timing.AttackAtSeconds + B.Strike.Profile.ImpactDelaySeconds);
+	TestEqual(TEXT("Main recovery uses its own profile"), A.Timing.CompleteAtSeconds,
+		FMath::Max(A.Timing.ImpactAtSeconds + A.Strike.Profile.RecoveryDelaySeconds,
+			A.Timing.AttackAtSeconds + (A.Strike.Profile.bAnimateHeldItem ? A.Strike.Profile.MotionDurationSeconds : 0.f)));
+	TestEqual(TEXT("Off recovery uses its own profile"), B.Timing.CompleteAtSeconds,
+		FMath::Max(B.Timing.ImpactAtSeconds + B.Strike.Profile.RecoveryDelaySeconds,
+			B.Timing.AttackAtSeconds + (B.Strike.Profile.bAnimateHeldItem ? B.Strike.Profile.MotionDurationSeconds : 0.f)));
+	// A fixed independent example guards the shared scheduler, not the production data.
+	FGridPlayerAttackPresentationProfile Example;
+	Example.bAnimateHeldItem = false;
+	Example.ImpactDelaySeconds = .16f;
+	Example.RecoveryDelaySeconds = .18f;
+	const FGridStrikePresentationTiming ExampleSecond = FGridStrikePresentationTiming::Schedule(
+		Example, 0.f, .34f, .52f, TOptional<float>(0.f));
+	TestTrue(TEXT("Example second start"), FMath::IsNearlyEqual(ExampleSecond.AttackAtSeconds, .52f, .00001f));
+	TestTrue(TEXT("Example second impact"), FMath::IsNearlyEqual(ExampleSecond.ImpactAtSeconds, .68f, .00001f));
+	TestTrue(TEXT("Example second completion"), FMath::IsNearlyEqual(ExampleSecond.CompleteAtSeconds, .86f, .00001f));
 	TestTrue(TEXT("Fatal first hit omits second presentation"), Resolve(MainGauche, 4, true) && Plan.Strikes.Num() == 1 && Plan.bFirstDefeatsTarget);
 	Main.bHit = false;
 	TestFalse(TEXT("A miss cannot defeat target in this scenario"), Resolve(MainGauche, 4, true));
