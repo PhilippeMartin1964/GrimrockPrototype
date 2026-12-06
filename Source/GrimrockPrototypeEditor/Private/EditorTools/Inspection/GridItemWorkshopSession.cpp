@@ -306,9 +306,7 @@ bool ResolveWorkshopStrike(const UGridItemSubsystem* Registry, const FGridItemIn
 	Plan.ImpactVFX = bHit ? Bound.Presentation.ImpactHitVFX : Bound.Presentation.ImpactMissVFX;
 	// Single resolved attacks emit impact immediately in the current runtime.
 	// Delayed audition uses the first scheduled strike's authored cadence.
-	Plan.ImpactSeconds = bDelayed ? Plan.Profile.ImpactDelaySeconds : 0.f;
-	Plan.EndSeconds = FMath::Max(Plan.ImpactSeconds + Plan.Profile.RecoveryDelaySeconds,
-		Plan.Profile.bAnimateHeldItem ? Plan.Profile.MotionDurationSeconds : 0.f);
+	Plan.RecomputeTiming(bDelayed);
 	Out = MoveTemp(Plan);
 	return true;
 }
@@ -340,12 +338,10 @@ bool FGridItemWorkshopSession::ResolveDual(FName OffId, int32 OffLevel, const FG
 		return false;
 	}
 	const float Interval = GetDefault<UGridPlayerAttackPresentationComponent>()->MinimumStrikeStartIntervalSeconds;
-	Main.Timing = FGridStrikePresentationTiming::Schedule(Main.Strike.Profile, 0.f, 0.f, Interval);
-	Off.Timing = FGridStrikePresentationTiming::Schedule(Off.Strike.Profile, 0.f, Main.Timing.CompleteAtSeconds,
-		Interval, TOptional<float>(Main.Timing.AttackAtSeconds));
 	Out.bFirstDefeatsTarget = bFirstDefeatsTarget;
 	Out.Strikes.Add(MoveTemp(Main));
 	if (!bFirstDefeatsTarget) Out.Strikes.Add(MoveTemp(Off));
+	Out.Reschedule(Interval);
 	return true;
 }
 

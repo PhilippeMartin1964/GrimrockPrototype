@@ -1,6 +1,7 @@
 #include "SGridItemWorkshop.h"
 #include "Widgets/Notifications/SProgressBar.h"
 #include "Runtime/Items/GridItemLevel.h"
+#include "Runtime/Combat/GridPlayerAttackPresentationComponent.h"
 
 #include "SGridItemWorkshopViewport.h"
 #include "Components/StaticMeshComponent.h"
@@ -1062,6 +1063,107 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 		];
 }
 
+void SGridItemWorkshop::ResetMotionTrial()
+{
+	MotionTrial = FGridWorkshopMotionTrial();
+	FGridWorkshopStrikePlan Plan;
+	if (SelectedMedia && Session.ResolveStrike(SelectedMedia->ActionId, true, false, EGridAttackImpactSurface::Unknown, true, Plan))
+		MotionTrial.Begin(SelectedMedia->ActionId, Plan);
+	SourceStrikeInterval = GetDefault<UGridPlayerAttackPresentationComponent>()->MinimumStrikeStartIntervalSeconds;
+	ProposedStrikeInterval = SourceStrikeInterval;
+}
+
+bool SGridItemWorkshop::CanTryMotion(bool bNeedsAnimation) const
+{
+	return SelectedMedia && !MotionTrial.ActionId.IsNone() && SelectedMedia->ActionId == MotionTrial.ActionId &&
+		(!bNeedsAnimation || MotionTrial.Source.bAnimateHeldItem) && GEditor && !GEditor->PlayWorld &&
+		PreviewResult == EGridItemPreviewResult::Ready;
+}
+
+FText SGridItemWorkshop::MotionTrialDetails() const
+{
+	if (MotionTrial.ActionId.IsNone()) return LOCTEXT("MotionTrialUnavailable", "Aucun profil de frappe rapprochée résolu.");
+	const auto& S = MotionTrial.Source;
+	const auto& P = MotionTrial.Proposed;
+	const float Impact = bDelayedStrike ? P.ImpactDelaySeconds : 0.f;
+	return FText::FromString(FString::Printf(TEXT("Action : %s | %s\nSource durée / impact / récupération : %.3f / %.3f / %.3f s\nSource position : %s cm | rotation : %s °\nProposition : impact %.3f / fin %.3f s (frappe simple)"),
+		*MotionTrial.ActionId.ToString(), MotionTrial.IsActive() ? TEXT("ESSAI LOCAL") : TEXT("Référence canonique"),
+		S.MotionDurationSeconds, S.ImpactDelaySeconds, S.RecoveryDelaySeconds, *S.PeakLocationOffset.ToCompactString(),
+		*S.PeakRotationOffset.ToCompactString(), Impact,
+		FMath::Max(Impact + P.RecoveryDelaySeconds, P.bAnimateHeldItem ? P.MotionDurationSeconds : 0.f)));
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeMotionTrialControls()
+{
+	const auto Field = [this](const FText& Label, float Min, float Max, bool bAnimation,
+		TFunction<float(const FGridPlayerAttackPresentationProfile&)> Read,
+		TFunction<void(FGridPlayerAttackPresentationProfile&, float)> Write) -> TSharedRef<SWidget>
+	{
+		return SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(Label)]
+			+ SHorizontalBox::Slot().FillWidth(1)
+			[
+				SNew(SSpinBox<float>).MinValue(Min).MaxValue(Max).Delta(.01f)
+				.IsEnabled_Lambda([this, bAnimation]() { return CanTryMotion(bAnimation); })
+				.Value_Lambda([this, Read]() { return Read(MotionTrial.Proposed); })
+				.OnValueChanged_Lambda([this, Write, bAnimation](float V)
+				{
+					if (CanTryMotion(bAnimation)) { StopMedia(); Write(MotionTrial.Proposed, V); }
+				})
+			]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SButton).Text(LOCTEXT("ResetMotionField", "Reset"))
+				.IsEnabled_Lambda([this, Read, bAnimation]() { return CanTryMotion(bAnimation) && Read(MotionTrial.Source) != Read(MotionTrial.Proposed); })
+				.OnClicked_Lambda([this, Read, Write]() { StopMedia(); Write(MotionTrial.Proposed, Read(MotionTrial.Source)); return FReply::Handled(); })
+			];
+	};
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("MotionTrialTitle", "Essai de mouvement — action sélectionnée, main principale. La main secondaire reste canonique."))
+		]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionDuration", "Durée mouvement (s)"), .01f, 2.f, true, [](const auto& P) { return P.MotionDurationSeconds; }, [](auto& P, float V) { P.MotionDurationSeconds = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialImpactDelay", "Délai impact (s)"), .01f, 2.f, false, [](const auto& P) { return P.ImpactDelaySeconds; }, [](auto& P, float V) { P.ImpactDelaySeconds = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialRecoveryDelay", "Récupération (s)"), 0.f, 2.f, false, [](const auto& P) { return P.RecoveryDelaySeconds; }, [](auto& P, float V) { P.RecoveryDelaySeconds = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionX", "Amplitude X (cm)"), -2000.f, 2000.f, true, [](const auto& P) { return float(P.PeakLocationOffset.X); }, [](auto& P, float V) { P.PeakLocationOffset.X = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionY", "Amplitude Y (cm)"), -2000.f, 2000.f, true, [](const auto& P) { return float(P.PeakLocationOffset.Y); }, [](auto& P, float V) { P.PeakLocationOffset.Y = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionZ", "Amplitude Z (cm)"), -2000.f, 2000.f, true, [](const auto& P) { return float(P.PeakLocationOffset.Z); }, [](auto& P, float V) { P.PeakLocationOffset.Z = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionPitch", "Amplitude Pitch (°)"), -180.f, 180.f, true, [](const auto& P) { return float(P.PeakRotationOffset.Pitch); }, [](auto& P, float V) { P.PeakRotationOffset.Pitch = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionYaw", "Amplitude Yaw (°)"), -180.f, 180.f, true, [](const auto& P) { return float(P.PeakRotationOffset.Yaw); }, [](auto& P, float V) { P.PeakRotationOffset.Yaw = V; })]
+		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionRoll", "Amplitude Roll (°)"), -180.f, 180.f, true, [](const auto& P) { return float(P.PeakRotationOffset.Roll); }, [](auto& P, float V) { P.PeakRotationOffset.Roll = V; })]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(this, &SGridItemWorkshop::MotionTrialDetails)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).Text_Lambda([this]()
+			{
+				return FText::FromString(FString::Printf(TEXT("Intervalle min. double frappe (s) — source %.3f"), SourceStrikeInterval));
+			})
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SSpinBox<float>).MinValue(.25f).MaxValue(2.f).Delta(.01f)
+			.IsEnabled_Lambda([this]() { return !OffId.IsNone() && GEditor && !GEditor->PlayWorld; })
+			.Value_Lambda([this]() { return ProposedStrikeInterval; })
+			.OnValueChanged_Lambda([this](float V) { StopMedia(); ProposedStrikeInterval = V; })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("ResetStrikeInterval", "Restaurer intervalle"))
+			.IsEnabled_Lambda([this]() { return ProposedStrikeInterval != SourceStrikeInterval && GEditor && !GEditor->PlayWorld; })
+			.OnClicked_Lambda([this]() { StopMedia(); ProposedStrikeInterval = SourceStrikeInterval; return FReply::Handled(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("ResetMotionTrial", "Restaurer mouvement et cadence"))
+			.IsEnabled_Lambda([this]() { return GEditor && !GEditor->PlayWorld && (MotionTrial.IsActive() || ProposedStrikeInterval != SourceStrikeInterval); })
+			.OnClicked_Lambda([this]() { StopMedia(); MotionTrial.Reset(); ProposedStrikeInterval = SourceStrikeInterval; return FReply::Handled(); })
+		];
+}
+
 TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 {
 	return SNew(SVerticalBox)
@@ -1256,6 +1358,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		[
 			MakeStrikeVFXControls(false)
 		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			MakeMotionTrialControls()
+		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
 			SNew(SButton).Text(LOCTEXT("PlayStrike", "Simuler / rejouer la frappe"))
@@ -1408,6 +1514,7 @@ void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channe
 	StrikeImpactVariant = StrikeAttackVFX = StrikeImpactVFX = 1;
 	ProjectileVariants = FGridWorkshopProjectileVariants();
 	ResetMediaTrial();
+	ResetMotionTrial();
 }
 
 void SGridItemWorkshop::StopMedia()
@@ -1517,6 +1624,11 @@ FReply SGridItemWorkshop::PlayStrike()
 		MediaStatus = LOCTEXT("StrikeUnavailable", "Frappe rapprochée non résolue ; écouter les médias séparément.");
 		return FReply::Handled();
 	}
+	if (!MotionTrial.Apply(SelectedMedia->ActionId, bDelayedStrike, StrikePlan))
+	{
+		MediaStatus = LOCTEXT("InvalidMotionTrial", "Proposition de mouvement invalide.");
+		return FReply::Handled();
+	}
 	if (!PrepareStrikeMedia(StrikePlan, StrikeAttackVariant, StrikeImpactVariant)) return FReply::Handled();
 	StrikeContactPose = PreviewViewport->PrepareStrikeContact(ContactSettings);
 	TimedPlayback = ETimedPlayback::Strike;
@@ -1571,6 +1683,13 @@ FReply SGridItemWorkshop::PlayDual()
 		MediaStatus = LOCTEXT("DualUnavailable", "Paire ou scénario de double frappe non résolu.");
 		return FReply::Handled();
 	}
+	if (!DualPlan.Strikes.IsEmpty() && !MotionTrial.Apply(DualPlan.Strikes[0].ActionId, true, DualPlan.Strikes[0].Strike))
+	{
+		StopMedia();
+		MediaStatus = LOCTEXT("InvalidDualMotionTrial", "Proposition de mouvement de la main principale invalide.");
+		return FReply::Handled();
+	}
+	DualPlan.Reschedule(ProposedStrikeInterval);
 	for (const auto& Source : DualPlan.Strikes)
 	{
 		const bool bOff = Source.Hand == EGridEquipmentSlot::OffHand;
@@ -1849,6 +1968,7 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 void SGridItemWorkshop::OnBeginPIE(bool)
 {
 	ResetMediaTrial();
+	ResetMotionTrial();
 	if (FinishTrial.IsActive())
 	{
 		FinishTrial.ResetAll();

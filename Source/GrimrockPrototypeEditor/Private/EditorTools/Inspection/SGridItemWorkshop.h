@@ -41,6 +41,10 @@ private:
 	TSharedRef<SWidget> MakeMediaControls();
 	TSharedRef<SWidget> MakeFinishTrialControls();
 	TSharedRef<SWidget> MakeMediaTrialControls();
+	TSharedRef<SWidget> MakeMotionTrialControls();
+	void ResetMotionTrial();
+	bool CanTryMotion(bool bNeedsAnimation) const;
+	FText MotionTrialDetails() const;
 	void ResetMediaTrial();
 	bool CanTryMediaVFX() const;
 	FText MediaTrialDetails() const;
@@ -152,6 +156,9 @@ private:
 	float MediaVolume = 1.f;
 	float MediaPitch = 1.f;
 	FGridWorkshopVFXTrial MediaVFXTrial;
+	FGridWorkshopMotionTrial MotionTrial;
+	float SourceStrikeInterval = .52f;
+	float ProposedStrikeInterval = .52f;
 	FText MediaStatus;
 	FDelegateHandle BeginPIEHandle;
 	TArray<TSharedPtr<FGridWorkshopEntry>> Filtered;

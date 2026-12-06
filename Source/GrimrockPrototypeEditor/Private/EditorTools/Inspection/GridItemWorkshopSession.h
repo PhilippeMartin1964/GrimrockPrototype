@@ -161,6 +161,53 @@ struct FGridWorkshopStrikePlan
 	float EndSeconds = 0.f;
 
 	const FGridPlayerAttackAudioDefinition& ImpactAudio() const { return Profile.SelectImpactAudio(Result, Surface); }
+	void RecomputeTiming(bool bDelayed)
+	{
+		ImpactSeconds = bDelayed ? Profile.ImpactDelaySeconds : 0.f;
+		EndSeconds = FMath::Max(ImpactSeconds + Profile.RecoveryDelaySeconds,
+			Profile.bAnimateHeldItem ? Profile.MotionDurationSeconds : 0.f);
+	}
+};
+
+/** Only the presentation fields of the selected melee action may be proposed.
+ * Never changes media, motion style, activation, attack results or gameplay. */
+struct FGridWorkshopMotionTrial
+{
+	FName ActionId = NAME_None;
+	FGridPlayerAttackPresentationProfile Source;
+	FGridPlayerAttackPresentationProfile Proposed;
+
+	void Begin(FName Id, const FGridWorkshopStrikePlan& Plan)
+	{
+		ActionId = Id;
+		Source = Proposed = Plan.Profile;
+	}
+	void Reset() { Proposed = Source; }
+	bool IsActive() const
+	{
+		return Source.MotionDurationSeconds != Proposed.MotionDurationSeconds ||
+			Source.ImpactDelaySeconds != Proposed.ImpactDelaySeconds ||
+			Source.RecoveryDelaySeconds != Proposed.RecoveryDelaySeconds ||
+			Source.PeakLocationOffset != Proposed.PeakLocationOffset ||
+			Source.PeakRotationOffset != Proposed.PeakRotationOffset;
+	}
+	bool Apply(FName Id, bool bDelayed, FGridWorkshopStrikePlan& Plan) const
+	{
+		if (ActionId.IsNone() || ActionId != Id || !IsActive()) return true;
+		auto Profile = Plan.Profile;
+		Profile.ImpactDelaySeconds = Proposed.ImpactDelaySeconds;
+		Profile.RecoveryDelaySeconds = Proposed.RecoveryDelaySeconds;
+		if (Profile.bAnimateHeldItem)
+		{
+			Profile.MotionDurationSeconds = Proposed.MotionDurationSeconds;
+			Profile.PeakLocationOffset = Proposed.PeakLocationOffset;
+			Profile.PeakRotationOffset = Proposed.PeakRotationOffset;
+		}
+		if (!Profile.IsValid()) return false;
+		Plan.Profile = MoveTemp(Profile);
+		Plan.RecomputeTiming(bDelayed);
+		return true;
+	}
 };
 
 /** Definition-only sequence; distinct slots, never a fabricated physical GUID. */
@@ -177,6 +224,18 @@ struct FGridWorkshopDualPlan
 {
 	TArray<FGridWorkshopDualStrike> Strikes;
 	bool bFirstDefeatsTarget = false;
+
+	void Reschedule(float Interval)
+	{
+		float Tail = 0.f;
+		TOptional<float> Previous;
+		for (auto& Source : Strikes)
+		{
+			Source.Timing = FGridStrikePresentationTiming::Schedule(Source.Strike.Profile, 0.f, Tail, Interval, Previous);
+			Tail = Source.Timing.CompleteAtSeconds;
+			Previous = Source.Timing.AttackAtSeconds;
+		}
+	}
 };
 
 struct FGridWorkshopDualEvent

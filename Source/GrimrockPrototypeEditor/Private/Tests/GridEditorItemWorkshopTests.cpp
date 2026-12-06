@@ -66,6 +66,63 @@ bool FGridEditorItemWorkshopSelectionTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopMotionTrialTest,
+	"Grimrock.Editor.Items.Inspection.Trial.LocalMotion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopMotionTrialTest::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	const FName Action(TEXT("Attack_StraightSword_01"));
+	FGridWorkshopStrikePlan Base;
+	if (!TestTrue(TEXT("Canonical pilot"), Session.Rebuild() && Session.Select(TEXT("Weapon_StraightSword_01")) &&
+		Session.ResolveStrike(Action, true, false, EGridAttackImpactSurface::Flesh, true, Base))) return false;
+	FGridWorkshopMotionTrial Trial;
+	Trial.Begin(Action, Base);
+	TestFalse(TEXT("Neutral initially"), Trial.IsActive());
+	Trial.Proposed.MotionDurationSeconds = .8f;
+	Trial.Proposed.ImpactDelaySeconds = .6f;
+	Trial.Proposed.RecoveryDelaySeconds = .5f;
+	Trial.Proposed.PeakLocationOffset = FVector(20., 30., 40.);
+	Trial.Proposed.PeakRotationOffset = FRotator(10., 20., 30.);
+	FGridWorkshopStrikePlan Plan = Base;
+	TestTrue(TEXT("Local proposal"), Trial.Apply(Action, true, Plan));
+	TestEqual(TEXT("Impact recomputed"), Plan.ImpactSeconds, .6f);
+	TestTrue(TEXT("Recovery recomputed"), FMath::IsNearlyEqual(Plan.EndSeconds, 1.1f, .00001f));
+	TestTrue(TEXT("Audio and VFX references unchanged"), Plan.Profile.AttackAudio.Sounds == Base.Profile.AttackAudio.Sounds &&
+		Plan.AttackVFX.Systems == Base.AttackVFX.Systems);
+	TestTrue(TEXT("Source not changed"), Base.Profile.ImpactDelaySeconds == Trial.Source.ImpactDelaySeconds &&
+		Base.Profile.PeakLocationOffset == Trial.Source.PeakLocationOffset);
+	if (Base.Profile.bAnimateHeldItem)
+		TestTrue(TEXT("Authored motion receives proposal"), Plan.Profile.PeakLocationOffset.Equals(Trial.Proposed.PeakLocationOffset));
+	TestTrue(TEXT("Immediate mode still immediate"), Trial.Apply(Action, false, Plan) && Plan.ImpactSeconds == 0.f);
+	Plan = Base;
+	TestTrue(TEXT("Other action unaffected"), Trial.Apply(FName(TEXT("OtherAction")), true, Plan) && Plan.ImpactSeconds == Base.ImpactSeconds);
+	Trial.Proposed.ImpactDelaySeconds = 3.f;
+	TestFalse(TEXT("Invalid duration refused"), Trial.Apply(Action, true, Plan));
+	TestEqual(TEXT("Refusal leaves plan unchanged"), Plan.ImpactSeconds, Base.ImpactSeconds);
+	Trial.Proposed.ImpactDelaySeconds = .6f;
+	FGridWorkshopDualPlan Dual;
+	FGridWorkshopDualStrike Main, Off;
+	Main.ActionId = Action;
+	Main.Strike = Base;
+	Off.Strike = Base;
+	TestTrue(TEXT("First hand trial"), Trial.Apply(Action, true, Main.Strike));
+	Dual.Strikes.Add(Main);
+	Dual.Strikes.Add(Off);
+	Dual.Reschedule(1.5f);
+	TestEqual(TEXT("Minimum spacing respected"), Dual.Strikes[1].Timing.AttackAtSeconds, 1.5f);
+	TestTrue(TEXT("Second hand timing unchanged relative to its own start"),
+		FMath::IsNearlyEqual(Dual.Strikes[1].Timing.ImpactAtSeconds, 1.5f + Base.Profile.ImpactDelaySeconds, .00001f));
+	Dual.Strikes.SetNum(1);
+	Dual.bFirstDefeatsTarget = true;
+	Dual.Reschedule(1.5f);
+	TestEqual(TEXT("Fatal first strike never grows second"), Dual.Strikes.Num(), 1);
+	Trial.Reset();
+	TestFalse(TEXT("Reset restores original"), Trial.IsActive());
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopMediaTrialTest,
 	"Grimrock.Editor.Items.Inspection.Trial.LocalMedia",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
