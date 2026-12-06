@@ -127,3 +127,7 @@ Base `3bd43c08` : SilentTask, LocalAuto, InspectionGPU et InspectionPIE SUCCESS.
 Action `Attack_StraightSword_01`, présentation `PRES_ARM014`, événement `Attack` : les quatre variantes Sword_Swing sont écoutées et retenues (4/4 « Conserver »). Réserve artistique du propriétaire : « C'est pas mal. Dans UE5, ces sons sont sous Sword_Swing... pas sûr qu'il ne faille pas encore améliorer. » Acceptation pour le prototype, pas clôture définitive de la qualité audio. Revoir en contexte avec mouvement et impacts ; aucune génération ni substitution de sons décidée.
 
 Prochaine micro-étape : audition isolée des multiplicateurs de pitch sur une seule variante, volume inchangé, retour aux valeurs sources. Les essais locaux ne sont pas des modifications du catalogue. Aucun asset ni code modifié par cette recette documentaire.
+
+### ARM014.04.2 — Pitch d'attaque
+
+Le propriétaire retient 1,00 après comparaison de la variante 1 en écoute isolée (0,90 / 1,00 / 1,10), sans observation supplémentaire. Conserver la plage de pitch native et le volume source ; pas de modification du catalogue ni de fichier audio. Les quatre Sword_Swing restent acceptés pour le prototype, avec réévaluation artistique possible en séquence. Prochaine étape : écoute isolée du canal ImpactHit, sans modifier pitch ni volume, avant les impacts spécifiques par surface. La matrice FX01 constitue une intention artistique et non une preuve des médias actuellement raccordés.
