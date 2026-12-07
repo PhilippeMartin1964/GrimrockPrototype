@@ -32,6 +32,8 @@
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SExpandableArea.h"
+#include "Styling/AppStyle.h"
 #include "Widgets/SNullWidget.h"
 #include "Widgets/Input/SSearchBox.h"
 #include "Widgets/Input/SSlider.h"
@@ -59,6 +61,25 @@ namespace
 	{
 		return FText::Format(LOCTEXT("NamedVariant", "{0} — {1}"), FText::AsNumber(OneBasedIndex),
 			Path.IsNull() ? LOCTEXT("NullVariant", "Référence absente") : FText::FromString(Path.GetAssetName()));
+	}
+
+	// Editor-only sections: keep the original controls alive when collapsed.
+	const FLinearColor IdentityColor(.58f, .76f, .95f);
+	const FLinearColor FinishColor(.95f, .76f, .43f);
+	const FLinearColor AudioColor(.52f, .84f, .72f);
+	const FLinearColor VFXColor(.79f, .66f, .96f);
+	const FLinearColor MotionColor(.95f, .66f, .48f);
+
+	TSharedRef<SWidget> WorkshopSection(const FText& Title, const FLinearColor& Color,
+		const TSharedRef<SWidget>& Content, bool bCollapsed = true)
+	{
+		return SNew(SExpandableArea)
+			.InitiallyCollapsed(bCollapsed)
+			.HeaderContent()
+			[
+				SNew(STextBlock).Text(Title).Font(FAppStyle::GetFontStyle("BoldFont")).ColorAndOpacity(FSlateColor(Color))
+			]
+			.BodyContent()[Content];
 	}
 
 	bool IsProjectAsset(const UObject* Object)
@@ -215,39 +236,59 @@ void SGridItemWorkshop::Construct(const FArguments&)
 			+ SSplitter::Slot().Value(0.25f)
 			[
 				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(6)
+				[
+					SNew(STextBlock).AutoWrapText(true)
+					.Font(FAppStyle::GetFontStyle("BoldFont")).ColorAndOpacity(FSlateColor(IdentityColor))
+					.Text_Lambda([this]()
+					{
+						const auto& View = Session.GetView();
+						if (!View.IsValid()) return LOCTEXT("NoWorkshopIdentity", "Aucun objet résolu");
+						return View.HasLevel()
+							? FText::Format(LOCTEXT("WorkshopARMIdentity", "{0} — {1} N{2}"),
+								View.Item.DisplayName, FText::FromName(View.Item.ArchetypeId), FText::AsNumber(View.Item.ItemLevel))
+							: View.Item.DisplayName;
+					})
+				]
 				+ SVerticalBox::Slot().FillHeight(0.65f).Padding(6)
 				[
 					SNew(SScrollBox)
 					+ SScrollBox::Slot()
 					[
 						SNew(SVerticalBox)
-						+ SVerticalBox::Slot().AutoHeight()
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 						[
-							SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return DetailsText; })
+							WorkshopSection(LOCTEXT("DetailsSection", "Identité, propriétés et matériaux"), IdentityColor,
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight()
+								[
+									SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return DetailsText; })
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+								[
+									SNew(STextBlock).AutoWrapText(true)
+									.Visibility_Lambda([this]() { return bShowComparison ? EVisibility::Visible : EVisibility::Collapsed; })
+									.Text_Lambda([this]() { return ComparisonDetails; })
+								])
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 						[
-							SNew(STextBlock).AutoWrapText(true)
-							.Visibility_Lambda([this]() { return bShowComparison ? EVisibility::Visible : EVisibility::Collapsed; })
-							.Text_Lambda([this]() { return ComparisonDetails; })
+							WorkshopSection(LOCTEXT("FinishSection", "Finitions — essais locaux"), FinishColor, MakeFinishTrialControls())
 						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
-						[
-							MakeReportControls()
-						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
-						[
-							MakeFinishTrialControls()
-						]
-						+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 						[
 							MakeMediaControls()
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+						[
+							WorkshopSection(LOCTEXT("ReportSection", "Observations et export"), IdentityColor, MakeReportControls())
 						]
 					]
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(6)
 				[
-					SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("Sources", "Sources — localiser, inspecter les références ou ouvrir en édition native réelle"))
+					SNew(STextBlock).AutoWrapText(true).Font(FAppStyle::GetFontStyle("BoldFont")).ColorAndOpacity(FSlateColor(IdentityColor))
+					.Text(LOCTEXT("Sources", "Sources — localiser, inspecter les références ou ouvrir en édition native réelle"))
 				]
 				+ SVerticalBox::Slot().FillHeight(0.35f)
 				[
@@ -1287,11 +1328,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(LOCTEXT("MediaTitle", "Laboratoire audiovisuel — vue A"))
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
-		[
-			MakePlaybackControls()
+			SNew(STextBlock).Font(FAppStyle::GetFontStyle("BoldFont")).ColorAndOpacity(FSlateColor(AudioColor)).Text(LOCTEXT("MediaTitle", "Laboratoire audiovisuel — vue A"))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -1299,7 +1336,9 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 			.OptionsSource(&MediaChannels)
 			.OnGenerateWidget_Lambda([this](TSharedPtr<FGridWorkshopMediaChannel> Channel)
 			{
-				return SNew(STextBlock).Text(MediaLabel(Channel));
+				return SNew(STextBlock).Text(MediaLabel(Channel))
+					.ColorAndOpacity(FSlateColor(Channel && (!Channel->Audio.Sounds.IsEmpty() || !Channel->VFX.Systems.IsEmpty())
+						? AudioColor : FLinearColor(.65f, .65f, .65f)));
 			})
 			.OnSelectionChanged_Lambda([this](TSharedPtr<FGridWorkshopMediaChannel> Channel, ESelectInfo::Type)
 			{
@@ -1311,226 +1350,276 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return MediaDetails(); })
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).Text(LOCTEXT("MediaVariant", "Variante sonore"))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			MakeVariantSelector(MediaVariant, [this]()
-			{
-				return SelectedMedia ? VariantPaths(SelectedMedia->Audio.Sounds) : TArray<FSoftObjectPath>();
-			}, true)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).Text(LOCTEXT("MediaVolume", "Volume proposé — écoute isolée (multiplicateur)"))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SSpinBox<float>).MinValue(0.f).MaxValue(10.f).MinSliderValue(0.f).MaxSliderValue(2.f)
-			.Value_Lambda([this]() { return MediaVolume; })
-			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld; })
-			.OnValueChanged_Lambda([this](float Value) { StopMedia(); MediaVolume = Value; })
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).Text(LOCTEXT("MediaPitch", "Pitch proposé — écoute isolée (multiplicateur)"))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SSpinBox<float>).MinValue(.01f).MaxValue(10.f).MinSliderValue(.5f).MaxSliderValue(2.f)
-			.Value_Lambda([this]() { return MediaPitch; })
-			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld; })
-			.OnValueChanged_Lambda([this](float Value) { StopMedia(); MediaPitch = Value; })
+			WorkshopSection(LOCTEXT("MediaSourceSection", "Détails du canal — valeurs sources"), IdentityColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+				[
+					SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return MediaDetails(); })
+				], true)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("MediaPlay", "Écouter / rejouer"))
-				.IsEnabled_Lambda([this]() { return SelectedMedia && SelectedMedia->Audio.Sounds.IsValidIndex(MediaVariant - 1) && GEditor && !GEditor->PlayWorld; })
-				.OnClicked(this, &SGridItemWorkshop::PlayMedia)
-			]
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				SNew(SButton).Text(LOCTEXT("MediaStop", "Arrêter"))
-				.OnClicked_Lambda([this]() { StopMedia(); return FReply::Handled(); })
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
-		[
-			SNew(STextBlock).Text(LOCTEXT("VFXVariant", "Variante Niagara"))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			MakeVariantSelector(VFXVariant, [this]()
-			{
-				return SelectedMedia ? VariantPaths(SelectedMedia->VFX.Systems) : TArray<FSoftObjectPath>();
-			}, true)
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
-		[
-			MakeMediaTrialControls()
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
-		[
-			SNew(SButton).Text(LOCTEXT("VFXPlay", "Visualiser / rejouer Niagara"))
-			.IsEnabled_Lambda([this]()
-			{
-				return SelectedMedia && SelectedMedia->VFX.Systems.IsValidIndex(VFXVariant - 1) &&
-					PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
-			})
-			.OnClicked(this, &SGridItemWorkshop::PlayVFX)
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
-		[
-			MakeContactControls()
-		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
-		[
-			SNew(STextBlock).Text(LOCTEXT("StrikeTitle", "Simulation d'une frappe rapprochée"))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("StrikeHit", "Touché"))
-				.OnClicked_Lambda([this]() { StopMedia(); bStrikeHit = true; bStrikeCritical = false; return FReply::Handled(); })
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("StrikeMiss", "Raté"))
-				.OnClicked_Lambda([this]() { StopMedia(); bStrikeHit = false; bStrikeCritical = false; bFirstDefeatsTarget = false; return FReply::Handled(); })
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("StrikeCrit", "Critique"))
-				.OnClicked_Lambda([this]() { StopMedia(); bStrikeHit = true; bStrikeCritical = true; return FReply::Handled(); })
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("StrikeFlesh", "Chair"))
-				.OnClicked_Lambda([this]() { StopMedia(); StrikeSurface = EGridAttackImpactSurface::Flesh; return FReply::Handled(); })
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("StrikeMetal", "Métal"))
-				.OnClicked_Lambda([this]() { StopMedia(); StrikeSurface = EGridAttackImpactSurface::Metal; return FReply::Handled(); })
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("StrikeWood", "Bois"))
-				.OnClicked_Lambda([this]() { StopMedia(); StrikeSurface = EGridAttackImpactSurface::Wood; return FReply::Handled(); })
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("StrikeUnknown", "Autre"))
-				.OnClicked_Lambda([this]() { StopMedia(); StrikeSurface = EGridAttackImpactSurface::Unknown; return FReply::Handled(); })
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SCheckBox)
-			.IsChecked_Lambda([this]() { return bDelayedStrike ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
-			.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); bDelayedStrike = State == ECheckBoxState::Checked; })
-			[
-				SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("StrikeDelay", "Cadence séquencée (sinon impact immédiat)"))
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).Text(LOCTEXT("StrikeVariant", "Variantes audio : attaque / impact"))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				MakeVariantSelector(StrikeAttackVariant, [this]() { return GetStrikeVariantPaths(false, false, false); })
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				MakeVariantSelector(StrikeImpactVariant, [this]() { return GetStrikeVariantPaths(false, true, false); })
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return StrikeDetails(); })
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			MakeStrikeVFXControls(false)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			MakeMotionTrialControls()
+			WorkshopSection(LOCTEXT("AudioSection", "Audio — écoute isolée"), AudioColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(LOCTEXT("MediaVariant", "Variante sonore"))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					MakeVariantSelector(MediaVariant, [this]()
+					{
+						return SelectedMedia ? VariantPaths(SelectedMedia->Audio.Sounds) : TArray<FSoftObjectPath>();
+					}, true)
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(LOCTEXT("MediaVolume", "Volume proposé — écoute isolée (multiplicateur)"))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SSpinBox<float>).MinValue(0.f).MaxValue(10.f).MinSliderValue(0.f).MaxSliderValue(2.f)
+					.Value_Lambda([this]() { return MediaVolume; })
+					.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld; })
+					.OnValueChanged_Lambda([this](float Value) { StopMedia(); MediaVolume = Value; })
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(LOCTEXT("MediaPitch", "Pitch proposé — écoute isolée (multiplicateur)"))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SSpinBox<float>).MinValue(.01f).MaxValue(10.f).MinSliderValue(.5f).MaxSliderValue(2.f)
+					.Value_Lambda([this]() { return MediaPitch; })
+					.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld; })
+					.OnValueChanged_Lambda([this](float Value) { StopMedia(); MediaPitch = Value; })
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						SNew(SButton).Text(LOCTEXT("MediaPlay", "Écouter / rejouer"))
+						.IsEnabled_Lambda([this]() { return SelectedMedia && SelectedMedia->Audio.Sounds.IsValidIndex(MediaVariant - 1) && GEditor && !GEditor->PlayWorld; })
+						.OnClicked(this, &SGridItemWorkshop::PlayMedia)
+					]
+					+ SHorizontalBox::Slot().AutoWidth()
+					[
+						SNew(SButton).Text(LOCTEXT("MediaStop", "Arrêter"))
+						.OnClicked_Lambda([this]() { StopMedia(); return FReply::Handled(); })
+					]
+				], false)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			SNew(SButton).Text(LOCTEXT("PlayStrike", "Simuler / rejouer la frappe"))
-			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->ActionId.IsNone() &&
-				PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld; })
-			.OnClicked(this, &SGridItemWorkshop::PlayStrike)
+			WorkshopSection(LOCTEXT("VFXSection", "Niagara — aperçu et essais"), VFXColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+				[
+					SNew(STextBlock).Text(LOCTEXT("VFXVariant", "Variante Niagara"))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					MakeVariantSelector(VFXVariant, [this]()
+					{
+						return SelectedMedia ? VariantPaths(SelectedMedia->VFX.Systems) : TArray<FSoftObjectPath>();
+					}, true)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+				[
+					MakeMediaTrialControls()
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+				[
+					SNew(SButton).Text(LOCTEXT("VFXPlay", "Visualiser / rejouer Niagara"))
+					.IsEnabled_Lambda([this]()
+					{
+						return SelectedMedia && SelectedMedia->VFX.Systems.IsValidIndex(VFXVariant - 1) &&
+							PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
+					})
+					.OnClicked(this, &SGridItemWorkshop::PlayVFX)
+				], true)
 		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			MakeDualControls()
+			WorkshopSection(LOCTEXT("PlaybackSection", "Lecture — canaux, vitesse et répétition"), MotionColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+				[
+					MakePlaybackControls()
+				], true)
 		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			SNew(SButton).Text(LOCTEXT("PlayDefense", "Simuler la défense sélectionnée (médias seuls)"))
-			.IsEnabled_Lambda([this]()
-			{
-				return SelectedMedia && SelectedMedia->ActionId.IsNone() &&
-					PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
-			})
-			.OnClicked(this, &SGridItemWorkshop::PlayDefense)
+			WorkshopSection(LOCTEXT("ContactSection", "Cible — position et normale"), MotionColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+				[
+					MakeContactControls()
+				], true)
 		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ProjectileTitle", "Projectile — vol visuel et médias (sans balistique)"))
+			WorkshopSection(LOCTEXT("StrikeSection", "Frappe simple — résultat et surface"), MotionColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						SNew(SButton).Text(LOCTEXT("StrikeHit", "Touché"))
+						.OnClicked_Lambda([this]() { StopMedia(); bStrikeHit = true; bStrikeCritical = false; return FReply::Handled(); })
+					]
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						SNew(SButton).Text(LOCTEXT("StrikeMiss", "Raté"))
+						.OnClicked_Lambda([this]() { StopMedia(); bStrikeHit = false; bStrikeCritical = false; bFirstDefeatsTarget = false; return FReply::Handled(); })
+					]
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						SNew(SButton).Text(LOCTEXT("StrikeCrit", "Critique"))
+						.OnClicked_Lambda([this]() { StopMedia(); bStrikeHit = true; bStrikeCritical = true; return FReply::Handled(); })
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						SNew(SButton).Text(LOCTEXT("StrikeFlesh", "Chair"))
+						.OnClicked_Lambda([this]() { StopMedia(); StrikeSurface = EGridAttackImpactSurface::Flesh; return FReply::Handled(); })
+					]
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						SNew(SButton).Text(LOCTEXT("StrikeMetal", "Métal"))
+						.OnClicked_Lambda([this]() { StopMedia(); StrikeSurface = EGridAttackImpactSurface::Metal; return FReply::Handled(); })
+					]
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						SNew(SButton).Text(LOCTEXT("StrikeWood", "Bois"))
+						.OnClicked_Lambda([this]() { StopMedia(); StrikeSurface = EGridAttackImpactSurface::Wood; return FReply::Handled(); })
+					]
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						SNew(SButton).Text(LOCTEXT("StrikeUnknown", "Autre"))
+						.OnClicked_Lambda([this]() { StopMedia(); StrikeSurface = EGridAttackImpactSurface::Unknown; return FReply::Handled(); })
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SCheckBox)
+					.IsChecked_Lambda([this]() { return bDelayedStrike ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+					.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); bDelayedStrike = State == ECheckBoxState::Checked; })
+					[
+						SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("StrikeDelay", "Cadence séquencée (sinon impact immédiat)"))
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(LOCTEXT("StrikeVariant", "Variantes audio : attaque / impact"))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						MakeVariantSelector(StrikeAttackVariant, [this]() { return GetStrikeVariantPaths(false, false, false); })
+					]
+					+ SHorizontalBox::Slot().FillWidth(1)
+					[
+						MakeVariantSelector(StrikeImpactVariant, [this]() { return GetStrikeVariantPaths(false, true, false); })
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return StrikeDetails(); })
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					MakeStrikeVFXControls(false)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+				[
+					SNew(SButton).Text(LOCTEXT("PlayStrike", "Simuler / rejouer la frappe"))
+					.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->ActionId.IsNone() &&
+						PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld; })
+					.OnClicked(this, &SGridItemWorkshop::PlayStrike)
+				], true)
 		]
-		+ SVerticalBox::Slot().AutoHeight()
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			SNew(STextBlock).Text(LOCTEXT("ProjectileTime", "Délai de contact simulé (s)"))
+			WorkshopSection(LOCTEXT("MotionSection", "Mouvement — durée et cadence"), MotionColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					MakeMotionTrialControls()
+				], true)
 		]
-		+ SVerticalBox::Slot().AutoHeight()
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			SNew(SSpinBox<float>).MinValue(.01f).MaxValue(10.f).MinSliderValue(.1f).MaxSliderValue(2.f)
-			.Value_Lambda([this]() { return ProjectileContactSeconds; })
-			.OnValueChanged_Lambda([this](float V) { StopMedia(); ProjectileContactSeconds = V; })
+			WorkshopSection(LOCTEXT("DualSection", "Double frappe"), MotionColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
+				[
+					MakeDualControls()
+				], true)
 		]
-		+ SVerticalBox::Slot().AutoHeight()
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			SNew(SCheckBox)
-			.IsChecked_Lambda([this]() { return bProjectileCollision ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
-			.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); bProjectileCollision = State == ECheckBoxState::Checked; })
-			[
-				SNew(STextBlock).Text(LOCTEXT("ProjectileContact", "Avec collision avant arrêt"))
-			]
+			WorkshopSection(LOCTEXT("DefenseSection", "Défense"), AudioColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+				[
+					SNew(SButton).Text(LOCTEXT("PlayDefense", "Simuler la défense sélectionnée (médias seuls)"))
+					.IsEnabled_Lambda([this]()
+					{
+						return SelectedMedia && SelectedMedia->ActionId.IsNone() &&
+							PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
+					})
+					.OnClicked(this, &SGridItemWorkshop::PlayDefense)
+				], true)
 		]
-		+ SVerticalBox::Slot().AutoHeight()
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			MakeProjectileVariantControls()
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SButton).Text(LOCTEXT("PlayProjectile", "Rejouer le vol du projectile"))
-			.IsEnabled_Lambda([this]()
-			{
-				return SelectedMedia && SelectedMedia->Event == FName(TEXT("ProjectileRelease")) &&
-					PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
-			})
-			.OnClicked(this, &SGridItemWorkshop::PlayProjectile)
+			WorkshopSection(LOCTEXT("ProjectileSection", "Projectile — vol et collision"), VFXColor,
+				SNew(SVerticalBox)
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+				[
+					SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ProjectileTitle", "Projectile — vol visuel et médias (sans balistique)"))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(STextBlock).Text(LOCTEXT("ProjectileTime", "Délai de contact simulé (s)"))
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SSpinBox<float>).MinValue(.01f).MaxValue(10.f).MinSliderValue(.1f).MaxSliderValue(2.f)
+					.Value_Lambda([this]() { return ProjectileContactSeconds; })
+					.OnValueChanged_Lambda([this](float V) { StopMedia(); ProjectileContactSeconds = V; })
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SCheckBox)
+					.IsChecked_Lambda([this]() { return bProjectileCollision ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+					.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); bProjectileCollision = State == ECheckBoxState::Checked; })
+					[
+						SNew(STextBlock).Text(LOCTEXT("ProjectileContact", "Avec collision avant arrêt"))
+					]
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					MakeProjectileVariantControls()
+				]
+				+ SVerticalBox::Slot().AutoHeight()
+				[
+					SNew(SButton).Text(LOCTEXT("PlayProjectile", "Rejouer le vol du projectile"))
+					.IsEnabled_Lambda([this]()
+					{
+						return SelectedMedia && SelectedMedia->Event == FName(TEXT("ProjectileRelease")) &&
+							PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
+					})
+					.OnClicked(this, &SGridItemWorkshop::PlayProjectile)
+				], true)
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -1548,9 +1637,14 @@ FText SGridItemWorkshop::MediaLabel(const TSharedPtr<FGridWorkshopMediaChannel>&
 	{
 		return LOCTEXT("NoMedia", "Aucun canal résolu");
 	}
-	return FText::Format(LOCTEXT("MediaLabel", "{0} / {1} (A:{2}, V:{3})"),
+	const FText Label = FText::Format(LOCTEXT("MediaLabel", "{0} / {1} (A:{2}, V:{3})"),
 		FText::FromName(Channel->PresentationId), FText::FromName(Channel->Event),
 		FText::AsNumber(Channel->Audio.Sounds.Num()), FText::AsNumber(Channel->VFX.Systems.Num()));
+	if (Channel->Event == FName(TEXT("Heavy")))
+		return FText::Format(LOCTEXT("HeavyUnwiredLabel", "{0} — non raccordé en jeu"), Label);
+	if (Channel->Audio.Sounds.IsEmpty() && Channel->VFX.Systems.IsEmpty())
+		return FText::Format(LOCTEXT("EmptyMediaLabel", "{0} — aucun média"), Label);
+	return Label;
 }
 
 FText SGridItemWorkshop::MediaDetails() const
