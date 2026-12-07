@@ -50,6 +50,9 @@ private:
 	FReply OpenNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry);
 	FReply LocateNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry);
 	TSharedRef<SWidget> MakeMediaControls();
+	TSharedRef<SWidget> MakeVariantSelector(int32& Index, TFunction<TArray<FSoftObjectPath>()> ReadPaths, bool bShowAssetName = false);
+	TArray<FSoftObjectPath> GetStrikeVariantPaths(bool bOffHand, bool bImpact, bool bVFX) const;
+	TArray<FSoftObjectPath> GetProjectileVariantPaths(int32 FGridWorkshopProjectileVariants::* Member) const;
 	TSharedRef<SWidget> MakeFinishTrialControls();
 	TSharedRef<SWidget> MakeMediaTrialControls();
 	TSharedRef<SWidget> MakeMotionTrialControls();

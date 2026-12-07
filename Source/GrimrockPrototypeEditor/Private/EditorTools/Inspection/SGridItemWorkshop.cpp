@@ -27,6 +27,8 @@
 #include "UObject/UObjectGlobals.h"
 #include "UObject/Package.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SComboButton.h"
+#include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
@@ -44,6 +46,21 @@
 
 namespace
 {
+	template<typename T>
+	TArray<FSoftObjectPath> VariantPaths(const TArray<TSoftObjectPtr<T>>& References)
+	{
+		TArray<FSoftObjectPath> Paths;
+		Paths.Reserve(References.Num());
+		for (const auto& Reference : References) Paths.Add(Reference.ToSoftObjectPath());
+		return Paths;
+	}
+
+	FText VariantLabel(int32 OneBasedIndex, const FSoftObjectPath& Path)
+	{
+		return FText::Format(LOCTEXT("NamedVariant", "{0} — {1}"), FText::AsNumber(OneBasedIndex),
+			Path.IsNull() ? LOCTEXT("NullVariant", "Référence absente") : FText::FromString(Path.GetAssetName()));
+	}
+
 	bool IsProjectAsset(const UObject* Object)
 	{
 		return IsValid(Object) && Object->GetOutermost()->GetName().StartsWith(TEXT("/Game/"));
@@ -748,15 +765,11 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeDualControls()
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
-				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
-				.Value_Lambda([this]() { return OffAttackVariant; })
-				.OnValueChanged_Lambda([this](int32 V) { StopMedia(); OffAttackVariant = V; })
+				MakeVariantSelector(OffAttackVariant, [this]() { return GetStrikeVariantPaths(true, false, false); })
 			]
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
-				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
-				.Value_Lambda([this]() { return OffImpactVariant; })
-				.OnValueChanged_Lambda([this](int32 V) { StopMedia(); OffImpactVariant = V; })
+				MakeVariantSelector(OffImpactVariant, [this]() { return GetStrikeVariantPaths(true, true, false); })
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight()
@@ -801,6 +814,96 @@ void SGridItemWorkshop::RefreshDualCandidates()
 	}
 }
 
+TSharedRef<SWidget> SGridItemWorkshop::MakeVariantSelector(int32& Index,
+	TFunction<TArray<FSoftObjectPath>()> ReadPaths, bool bShowAssetName)
+{
+	int32* Selection = &Index;
+	return SNew(SComboButton)
+		.IsEnabled_Lambda([this]() { return Session.GetView().IsValid() && GEditor && !GEditor->PlayWorld; })
+		.OnGetMenuContent_Lambda([this, Selection, ReadPaths]() -> TSharedRef<SWidget>
+		{
+			const TArray<FSoftObjectPath> Paths = ReadPaths();
+			if (Paths.IsEmpty())
+			{
+				return SNew(STextBlock).Text(LOCTEXT("NoVariantOptions", "Aucune variante configurée pour ce scénario."));
+			}
+			FMenuBuilder Menu(true, nullptr);
+			for (int32 I = 0; I < Paths.Num(); ++I)
+			{
+				const FSoftObjectPath Path = Paths[I];
+				Menu.AddMenuEntry(VariantLabel(I + 1, Path), FText::FromString(Path.ToString()), FSlateIcon(),
+					FUIAction(FExecuteAction::CreateLambda([this, Selection, ReadPaths, I, Path]()
+					{
+						const auto Current = ReadPaths();
+						if (GEditor && !GEditor->PlayWorld && Current.IsValidIndex(I) && Current[I] == Path && !Path.IsNull())
+						{
+							StopMedia();
+							*Selection = I + 1;
+						}
+					}), FCanExecuteAction::CreateLambda([Path]() { return !Path.IsNull(); }),
+						FIsActionChecked::CreateLambda([Selection, I]() { return *Selection == I + 1; })),
+					NAME_None, EUserInterfaceActionType::RadioButton);
+			}
+			return Menu.MakeWidget();
+		})
+		.ButtonContent()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text_Lambda([Selection, ReadPaths, bShowAssetName]()
+			{
+				// Only the isolated selector reads its inexpensive current channel on paint.
+				// Sequence options resolve the canonical scenario on opening the menu, not every frame.
+				if (bShowAssetName)
+				{
+					const auto Paths = ReadPaths();
+					if (Paths.IsEmpty()) return LOCTEXT("NoSelectedVariants", "Non configuré");
+					if (Paths.IsValidIndex(*Selection - 1)) return VariantLabel(*Selection, Paths[*Selection - 1]);
+					return LOCTEXT("InvalidSelectedVariant", "Choisir une variante");
+				}
+				return FText::Format(LOCTEXT("ChooseVariantIndex", "Variante {0}"), FText::AsNumber(*Selection));
+			})
+		];
+}
+
+TArray<FSoftObjectPath> SGridItemWorkshop::GetStrikeVariantPaths(bool bOffHand, bool bImpact, bool bVFX) const
+{
+	FGridWorkshopStrikePlan Plan;
+	if (bOffHand)
+	{
+		FGridAttackResult MainResult;
+		MainResult.bHit = bStrikeHit;
+		MainResult.bCriticalHit = bStrikeCritical;
+		FGridAttackResult OffResult;
+		OffResult.bHit = bOffHit;
+		OffResult.bCriticalHit = bOffCritical;
+		FGridWorkshopDualPlan Dual;
+		if (!Session.ResolveDual(OffId, OffLevel, MainResult, OffResult, StrikeSurface, bFirstDefeatsTarget, Dual)) return {};
+		const auto* Off = Dual.Strikes.FindByPredicate([](const FGridWorkshopDualStrike& Strike) { return Strike.Hand == EGridEquipmentSlot::OffHand; });
+		if (!Off) return {};
+		Plan = Off->Strike;
+	}
+	else if (!SelectedMedia || !Session.ResolveStrike(SelectedMedia->ActionId, bStrikeHit, bStrikeCritical, StrikeSurface, bDelayedStrike, Plan))
+	{
+		return {};
+	}
+	return bVFX ? VariantPaths(bImpact ? Plan.ImpactVFX.Systems : Plan.AttackVFX.Systems)
+		: VariantPaths(bImpact ? Plan.ImpactAudio().Sounds : Plan.Profile.AttackAudio.Sounds);
+}
+
+TArray<FSoftObjectPath> SGridItemWorkshop::GetProjectileVariantPaths(int32 FGridWorkshopProjectileVariants::* Member) const
+{
+	FGridWorkshopProjectilePlan Plan;
+	if (!SelectedMedia || !Session.ResolveProjectile(SelectedMedia->ActionId, ProjectileContactSeconds, bProjectileCollision, Plan)) return {};
+	const auto& Cues = Plan.Cues;
+	if (Member == &FGridWorkshopProjectileVariants::ReleaseAudio) return VariantPaths(Cues.ReleaseAudio.Sounds);
+	if (Member == &FGridWorkshopProjectileVariants::ReleaseVFX) return VariantPaths(Cues.ReleaseVFX.Systems);
+	if (Member == &FGridWorkshopProjectileVariants::FlightVFX) return VariantPaths(Plan.FlightVFX.Systems);
+	if (Member == &FGridWorkshopProjectileVariants::StopVFX) return VariantPaths(Cues.StopVFX.Systems);
+	if (!Plan.bCollision) return {};
+	if (Member == &FGridWorkshopProjectileVariants::CollisionAudio) return VariantPaths(Cues.CollisionAudio.Sounds);
+	if (Member == &FGridWorkshopProjectileVariants::CollisionVFX) return VariantPaths(Cues.CollisionVFX.Systems);
+	return {};
+}
+
 TSharedRef<SWidget> SGridItemWorkshop::MakeStrikeVFXControls(bool bOffHand)
 {
 	return SNew(SVerticalBox)
@@ -814,15 +917,13 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeStrikeVFXControls(bool bOffHand)
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
-				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
-				.Value_Lambda([this, bOffHand]() { return bOffHand ? OffAttackVFX : StrikeAttackVFX; })
-				.OnValueChanged_Lambda([this, bOffHand](int32 V) { StopMedia(); (bOffHand ? OffAttackVFX : StrikeAttackVFX) = V; })
+				MakeVariantSelector(bOffHand ? OffAttackVFX : StrikeAttackVFX,
+					[this, bOffHand]() { return GetStrikeVariantPaths(bOffHand, false, true); })
 			]
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
-				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
-				.Value_Lambda([this, bOffHand]() { return bOffHand ? OffImpactVFX : StrikeImpactVFX; })
-				.OnValueChanged_Lambda([this, bOffHand](int32 V) { StopMedia(); (bOffHand ? OffImpactVFX : StrikeImpactVFX) = V; })
+				MakeVariantSelector(bOffHand ? OffImpactVFX : StrikeImpactVFX,
+					[this, bOffHand]() { return GetStrikeVariantPaths(bOffHand, true, true); })
 			]
 		];
 }
@@ -969,9 +1070,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeProjectileVariantControls()
 			+ SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(Label)]
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
-				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
-				.Value_Lambda([this, Member]() { return ProjectileVariants.*Member; })
-				.OnValueChanged_Lambda([this, Member](int32 V) { StopMedia(); ProjectileVariants.*Member = V; })
+				MakeVariantSelector(ProjectileVariants.*Member, [this, Member]() { return GetProjectileVariantPaths(Member); })
 			];
 	};
 	return SNew(SVerticalBox)
@@ -1216,15 +1315,14 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(LOCTEXT("MediaVariant", "Variante sonore (index)"))
+			SNew(STextBlock).Text(LOCTEXT("MediaVariant", "Variante sonore"))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SSpinBox<int32>).MinValue(1)
-			.MaxValue_Lambda([this]() { return SelectedMedia ? FMath::Max(1, SelectedMedia->Audio.Sounds.Num()) : 1; })
-			.Value_Lambda([this]() { return MediaVariant; })
-			.OnValueChanged_Lambda([this](int32 Value) { StopMedia(); MediaVariant = Value; })
-			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty(); })
+			MakeVariantSelector(MediaVariant, [this]()
+			{
+				return SelectedMedia ? VariantPaths(SelectedMedia->Audio.Sounds) : TArray<FSoftObjectPath>();
+			}, true)
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -1265,15 +1363,14 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
 		[
-			SNew(STextBlock).Text(LOCTEXT("VFXVariant", "Variante Niagara (index)"))
+			SNew(STextBlock).Text(LOCTEXT("VFXVariant", "Variante Niagara"))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(SSpinBox<int32>).MinValue(1)
-			.MaxValue_Lambda([this]() { return SelectedMedia ? FMath::Max(1, SelectedMedia->VFX.Systems.Num()) : 1; })
-			.Value_Lambda([this]() { return VFXVariant; })
-			.OnValueChanged_Lambda([this](int32 Value) { StopMedia(); VFXVariant = Value; })
-			.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->VFX.Systems.IsEmpty(); })
+			MakeVariantSelector(VFXVariant, [this]()
+			{
+				return SelectedMedia ? VariantPaths(SelectedMedia->VFX.Systems) : TArray<FSoftObjectPath>();
+			}, true)
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
@@ -1351,22 +1448,18 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(LOCTEXT("StrikeVariant", "Variantes audio : attaque / impact (index)"))
+			SNew(STextBlock).Text(LOCTEXT("StrikeVariant", "Variantes audio : attaque / impact"))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
-				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
-				.Value_Lambda([this]() { return StrikeAttackVariant; })
-				.OnValueChanged_Lambda([this](int32 V) { StopMedia(); StrikeAttackVariant = V; })
+				MakeVariantSelector(StrikeAttackVariant, [this]() { return GetStrikeVariantPaths(false, false, false); })
 			]
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
-				SNew(SSpinBox<int32>).MinValue(1).MaxValue(100)
-				.Value_Lambda([this]() { return StrikeImpactVariant; })
-				.OnValueChanged_Lambda([this](int32 V) { StopMedia(); StrikeImpactVariant = V; })
+				MakeVariantSelector(StrikeImpactVariant, [this]() { return GetStrikeVariantPaths(false, true, false); })
 			]
 		]
 		+ SVerticalBox::Slot().AutoHeight()
