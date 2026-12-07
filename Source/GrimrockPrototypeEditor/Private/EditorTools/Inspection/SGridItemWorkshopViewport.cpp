@@ -543,7 +543,8 @@ void SGridItemWorkshopViewport::UpdateEventMotion(const FGridPlayerAttackPresent
 		Initial = Actor->GetRootComponent()->GetRelativeTransform();
 	}
 	Actor->SetActorRelativeTransform(GridAttackPresentationMotion::Evaluate(Initial.GetValue(),
-		Profile.PeakLocationOffset, Profile.PeakRotationOffset, Elapsed / Profile.MotionDurationSeconds));
+		Profile.PeakLocationOffset, Profile.PeakRotationOffset, Elapsed / Profile.MotionDurationSeconds,
+		GridAttackPresentationMotion::ResolveLocalPivot(Actor->GetPreviewMesh())));
 }
 
 void SGridItemWorkshopViewport::StopEventMotion()

@@ -190,7 +190,13 @@ struct FGridStrikePresentationTiming
 /** Shared authored held-item pose, independent of the combat scheduler. */
 namespace GridAttackPresentationMotion
 {
-	inline FTransform Evaluate(const FTransform& Initial, const FVector& PeakLocation, const FRotator& PeakRotation, float Alpha)
+	GRIMROCKPROTOTYPE_API FName GripSocketName();
+
+	// Optional mesh socket. The resulting pivot is in the animated actor's space.
+	GRIMROCKPROTOTYPE_API FVector ResolveLocalPivot(const USceneComponent* Mesh);
+
+	inline FTransform Evaluate(const FTransform& Initial, const FVector& PeakLocation, const FRotator& PeakRotation, float Alpha,
+		const FVector& LocalPivot = FVector::ZeroVector)
 	{
 		if (Alpha <= 0.f || Alpha >= 1.f)
 		{
@@ -198,8 +204,9 @@ namespace GridAttackPresentationMotion
 		}
 		const float MotionAlpha = FMath::Sin(PI * Alpha);
 		FTransform Pose = Initial;
-		Pose.SetLocation(Initial.GetLocation() + PeakLocation * MotionAlpha);
 		Pose.SetRotation(FQuat((Initial.Rotator() + PeakRotation * MotionAlpha).GetNormalized()));
+		const FVector PivotCompensation = Initial.TransformVector(LocalPivot) - Pose.TransformVector(LocalPivot);
+		Pose.SetLocation(Initial.GetLocation() + PeakLocation * MotionAlpha + PivotCompensation);
 		return Pose;
 	}
 }

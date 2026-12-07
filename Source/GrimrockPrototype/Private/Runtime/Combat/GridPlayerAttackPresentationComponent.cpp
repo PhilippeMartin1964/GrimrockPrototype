@@ -4,6 +4,7 @@
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
@@ -31,6 +32,12 @@ namespace
 {
 	constexpr uint32 MON114PresentationSeedSalt = 0x4D313134u;
 	constexpr uint32 MON114PitchSeedSalt = 0x50495443u;
+
+	bool UsesSocketedAttackMotion(const FGridPlayerAttackPresentationProfile& Profile)
+	{
+		const FGridPlayerAttackVFXDefinition& Trail = Profile.AttackVFX;
+		return Profile.bAnimateHeldItem && Trail.bAttachToHeldItem && !Trail.SocketName.IsNone() && !Trail.Systems.IsEmpty() && Trail.IsValid();
+	}
 
 	int32 GetEventIndex(EGridPlayerAttackPresentationEvent Event)
 	{
@@ -110,7 +117,15 @@ void UGridPlayerAttackPresentationComponent::TickComponent(float DeltaTime, ELev
 	if (bMotionActive)
 	{
 		AGridItemActor* HeldItem = AnimatedHeldItemActor.Get();
-		if (!IsValid(HeldItem) || !PartyPawn || PartyPawn->HeldItemActor.Get() != HeldItem)
+		bool bStillHeld = PartyPawn && PartyPawn->HeldItemActor.Get() == HeldItem;
+		if (PartyPawn && PartyPawn->PartyInventoryComponent && TransientMotionItemId.IsValid())
+		{
+			const UGridPartyInventoryComponent* Inventory = PartyPawn->PartyInventoryComponent;
+			FGridItemInstance Equipped;
+			bStillHeld = Inventory->GetEquippedItem(Inventory->GetSelectedCharacterIndex(), TransientMotionSlot, Equipped) &&
+				Equipped.RuntimeObjectId == TransientMotionItemId;
+		}
+		if (!IsValid(HeldItem) || !bStillHeld)
 		{
 			RestoreHeldItemMotion();
 		}
@@ -119,7 +134,7 @@ void UGridPlayerAttackPresentationComponent::TickComponent(float DeltaTime, ELev
 			MotionElapsedSeconds += FMath::Max(0.0f, DeltaTime);
 			const float Alpha = FMath::Clamp(MotionElapsedSeconds / FMath::Max(0.01f, MotionDurationSeconds), 0.0f, 1.0f);
 			HeldItem->SetActorRelativeTransform(GridAttackPresentationMotion::Evaluate(
-				MotionInitialRelativeTransform, MotionPeakLocationOffset, MotionPeakRotationOffset, Alpha));
+				MotionInitialRelativeTransform, MotionPeakLocationOffset, MotionPeakRotationOffset, Alpha, MotionLocalPivot));
 			if (Alpha >= 1.0f)
 			{
 				RestoreHeldItemMotion();
@@ -224,13 +239,19 @@ void UGridPlayerAttackPresentationComponent::ResetScheduledPresentation(bool bPu
 void UGridPlayerAttackPresentationComponent::StartStrikePresentation(FScheduledStrike& Strike)
 {
 	Strike.bAttackStarted = true;
+	const bool bLaunch = Strike.Profile.MotionStyle == EGridPlayerAttackMotionStyle::Throw ||
+		IsValid(Strike.Request.PreparedThrownItemActor.Get());
+	const bool bStartMotionBeforeCue = !bLaunch && UsesSocketedAttackMotion(Strike.Profile);
+	if (bStartMotionBeforeCue)
+	{
+		StartHeldItemMotion(Strike.Request, Strike.Profile);
+	}
 	EmitPresentation(EGridPlayerAttackPresentationEvent::Attack, Strike.Request, nullptr, Strike.TargetMonster.Get(), Strike.Profile);
-	if (Strike.Profile.MotionStyle == EGridPlayerAttackMotionStyle::Throw ||
-		IsValid(Strike.Request.PreparedThrownItemActor.Get()))
+	if (bLaunch)
 	{
 		Strike.ThrownItemActor = StartThrownItemLaunch(Strike.Request, Strike.TargetMonster.Get(), Strike.Profile);
 	}
-	else
+	else if (!bStartMotionBeforeCue)
 	{
 		StartHeldItemMotion(Strike.Request, Strike.Profile);
 	}
@@ -336,15 +357,21 @@ void UGridPlayerAttackPresentationComponent::HandlePlayerAttackRequested(FGridPl
 	Pending.Profile = Profile;
 	Pending.TargetMonster = TargetMonster;
 	PendingPresentations.Add(Request.RequestId, Pending);
+	const bool bLaunch = Profile.MotionStyle == EGridPlayerAttackMotionStyle::Throw || IsValid(Request.PreparedThrownItemActor.Get());
+	const bool bStartMotionBeforeCue = !bLaunch && UsesSocketedAttackMotion(Profile);
+	if (bStartMotionBeforeCue)
+	{
+		StartHeldItemMotion(Request, Profile);
+	}
 	EmitPresentation(EGridPlayerAttackPresentationEvent::Attack, Request, nullptr, TargetMonster, Profile);
-	if (Profile.MotionStyle == EGridPlayerAttackMotionStyle::Throw || IsValid(Request.PreparedThrownItemActor.Get()))
+	if (bLaunch)
 	{
 		if (FPendingPresentation* StoredPending = PendingPresentations.Find(Request.RequestId))
 		{
 			StoredPending->ThrownItemActor = StartThrownItemLaunch(Request, TargetMonster, Profile);
 		}
 	}
-	else
+	else if (!bStartMotionBeforeCue)
 	{
 		StartHeldItemMotion(Request, Profile);
 	}
@@ -674,10 +701,21 @@ void UGridPlayerAttackPresentationComponent::EmitPresentation(EGridPlayerAttackP
 	USceneComponent* AttachComponent = nullptr;
 	if (Event == EGridPlayerAttackPresentationEvent::Attack)
 	{
-		if (VFX && VFX->bAttachToHeldItem && PartyPawn && PartyPawn->HeldItemActor && PartyPawn->GetHeldItemDefinitionId() == Request.OffensiveItemDefinitionId)
+		if (VFX && VFX->bAttachToHeldItem && PartyPawn)
 		{
-			AttachComponent = PartyPawn->HeldItemActor->GetRootComponent();
-			Presentation.bAttachVFXToHeldItem = AttachComponent != nullptr;
+			AGridItemActor* HeldItem = PartyPawn->IsHoldingItem(Request.OffensiveItemDefinitionId) ? PartyPawn->HeldItemActor.Get() : nullptr;
+			if (TransientMotionItemId.IsValid() && TransientMotionItemId == Request.PresentationSource.RuntimeObjectId)
+			{
+				HeldItem = AnimatedHeldItemActor.Get();
+			}
+			if (HeldItem)
+			{
+				UStaticMeshComponent* HeldMesh = HeldItem->MeshComponent;
+				AttachComponent = HeldMesh && !VFX->SocketName.IsNone() && HeldMesh->DoesSocketExist(VFX->SocketName) &&
+					HeldMesh->DoesSocketExist(GridAttackPresentationMotion::GripSocketName())
+					? static_cast<USceneComponent*>(HeldMesh) : HeldItem->GetRootComponent();
+				Presentation.bAttachVFXToHeldItem = AttachComponent != nullptr;
+			}
 		}
 		if (!AttachComponent && PartyPawn)
 		{
@@ -758,18 +796,40 @@ void UGridPlayerAttackPresentationComponent::StartHeldItemMotion(const FGridPlay
 {
 	RestoreHeldItemMotion();
 	if (Profile.MotionStyle == EGridPlayerAttackMotionStyle::Throw || !Profile.bAnimateHeldItem || Request.OffensiveItemDefinitionId.IsNone() || !PartyPawn ||
-		!PartyPawn->HeldItemActor || PartyPawn->GetHeldItemDefinitionId() != Request.OffensiveItemDefinitionId || !PartyPawn->PartyInventoryComponent ||
+		!PartyPawn->PartyInventoryComponent ||
 		PartyPawn->PartyInventoryComponent->GetSelectedCharacterIndex() != Request.AttackerCharacterIndex)
 	{
 		return;
 	}
 
-	AnimatedHeldItemActor = PartyPawn->HeldItemActor;
-	MotionInitialRelativeTransform =
-		PartyPawn->HeldItemActor->GetRootComponent() ? PartyPawn->HeldItemActor->GetRootComponent()->GetRelativeTransform() : FTransform::Identity;
+	AGridItemActor* HeldItem = PartyPawn->IsHoldingItem(Request.OffensiveItemDefinitionId) ? PartyPawn->HeldItemActor.Get() : nullptr;
+	const FGridPlayerAttackVFXDefinition& Trail = Profile.AttackVFX;
+	if (!HeldItem && UsesSocketedAttackMotion(Profile))
+	{
+		FGridItemInstance Equipped;
+		if (PartyPawn->PartyInventoryComponent->GetEquippedItem(Request.AttackerCharacterIndex, Request.OffensiveEquipmentSlot, Equipped) &&
+			Equipped.RuntimeObjectId == Request.PresentationSource.RuntimeObjectId && Equipped.ItemDefinitionId == Request.OffensiveItemDefinitionId)
+		{
+			HeldItem = PartyPawn->SpawnHeldItemAttackVisual(Equipped, Trail.SocketName);
+			if (HeldItem)
+			{
+				TransientMotionItemId = Equipped.RuntimeObjectId;
+				TransientMotionSlot = Request.OffensiveEquipmentSlot;
+			}
+		}
+	}
+	if (!HeldItem)
+	{
+		return;
+	}
+
+	AnimatedHeldItemActor = HeldItem;
+	const USceneComponent* Root = HeldItem->GetRootComponent();
+	MotionInitialRelativeTransform = Root ? Root->GetRelativeTransform() : FTransform::Identity;
 	MotionDurationSeconds = Profile.MotionDurationSeconds;
 	MotionPeakLocationOffset = Profile.PeakLocationOffset;
 	MotionPeakRotationOffset = Profile.PeakRotationOffset;
+	MotionLocalPivot = GridAttackPresentationMotion::ResolveLocalPivot(HeldItem->MeshComponent);
 	MotionElapsedSeconds = 0.0f;
 	bMotionActive = true;
 	bHeldItemMotionStarted = true;
@@ -882,8 +942,18 @@ void UGridPlayerAttackPresentationComponent::RestoreHeldItemMotion()
 {
 	if (AGridItemActor* Item = AnimatedHeldItemActor.Get())
 	{
-		Item->SetActorRelativeTransform(MotionInitialRelativeTransform);
+		if (TransientMotionItemId.IsValid())
+		{
+			Item->OnRemovedFromWorld();
+			Item->Destroy();
+		}
+		else
+		{
+			Item->SetActorRelativeTransform(MotionInitialRelativeTransform);
+		}
 	}
+	TransientMotionItemId.Invalidate();
+	TransientMotionSlot = EGridEquipmentSlot::None;
 	AnimatedHeldItemActor.Reset();
 	bMotionActive = false;
 	MotionElapsedSeconds = 0.0f;

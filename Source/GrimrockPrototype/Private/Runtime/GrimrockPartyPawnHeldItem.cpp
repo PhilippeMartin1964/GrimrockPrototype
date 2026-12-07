@@ -2,11 +2,13 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
 #include "Runtime/Items/GridItemSubsystem.h"
 #include "GridItemMeshResolver.h"
 #include "Engine/World.h"
 #include "GridEquipmentSlotUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Runtime/Combat/GridPlayerAttackPresentationTypes.h"
 #include "Runtime/GridItemActor.h"
 #include "Runtime/GridLevelRuntimeActor.h"
 #include "Runtime/GridLightEmitterComponent.h"
@@ -42,23 +44,59 @@ bool AGrimrockPartyPawn::EquipHeldItem(FName ItemDefinitionId)
 // loading or inheriting a historical DA_Weapon.
 bool AGrimrockPartyPawn::EquipHeldItemFromInstance(const FGridItemInstance& Item)
 {
-	if (!Item.IsValid())
+	AGridItemActor* Visual = SpawnHeldItemVisual(Item, true, NAME_None);
+	if (!Visual)
 	{
 		return false;
+	}
+	HeldItemActor = Visual;
+	HeldItemDefinitionId = Item.ItemDefinitionId;
+	return true;
+}
+
+AGridItemActor* AGrimrockPartyPawn::SpawnHeldItemAttackVisual(const FGridItemInstance& Item, FName TrailSocket)
+{
+	AGridItemActor* Actor = TrailSocket.IsNone() ? nullptr : SpawnHeldItemVisual(Item, false, TrailSocket);
+	if (Actor)
+	{
+		const FVector Pivot = GridAttackPresentationMotion::ResolveLocalPivot(Actor->MeshComponent);
+		const FTransform Pose = Actor->GetRootComponent()->GetRelativeTransform();
+		const FVector GripOffset = Pose.TransformVector(Pivot);
+		FVector GripAnchor = Pose.GetLocation();
+		// Frame the swing in front of the camera while retaining the held anchor's hand offsets.
+		constexpr double GripDepthPerGripOffset = 1.5;
+		GripAnchor.X = FMath::Max(GripAnchor.X, GripDepthPerGripOffset * GripOffset.Size());
+		Actor->SetActorRelativeLocation(GripAnchor - GripOffset);
+	}
+	return Actor;
+}
+
+AGridItemActor* AGrimrockPartyPawn::SpawnHeldItemVisual(const FGridItemInstance& Item, bool bReplaceHeldItem, FName RequiredSocket)
+{
+	if (!Item.IsValid())
+	{
+		return nullptr;
 	}
 	const UWorld* OwningWorld = GetWorld();
 	UGameInstance* GI = OwningWorld ? OwningWorld->GetGameInstance() : nullptr;
 	const UGridItemSubsystem* Registry = GI ? GI->GetSubsystem<UGridItemSubsystem>() : nullptr;
 	if (!Registry || !Registry->ContainsItem(Item.ItemDefinitionId))
 	{
-		return false;
+		return nullptr;
 	}
 
 	FGridResolvedItem Canonical;
 	if (!Registry->ResolveItem(Item.ItemDefinitionId, Item.ItemLevel, Canonical) ||
 		!Canonical.IsValid() || (!Canonical.bIsArmament && Item.ItemLevel != 0))
 	{
-		return false; // No canonical ARM N0, non-ARM N1 or implicit promotion.
+		return nullptr; // No canonical ARM N0, non-ARM N1 or implicit promotion.
+	}
+	UStaticMesh* EquippedMesh = Canonical.EquippedMesh.LoadSynchronous();
+	if (!RequiredSocket.IsNone() &&
+		(!EquippedMesh || !EquippedMesh->FindSocket(RequiredSocket) ||
+			!EquippedMesh->FindSocket(GridAttackPresentationMotion::GripSocketName())))
+	{
+		return nullptr;
 	}
 	if (!LevelRuntimeActor)
 	{
@@ -67,14 +105,18 @@ bool AGrimrockPartyPawn::EquipHeldItemFromInstance(const FGridItemInstance& Item
 	}
 	if (!GetWorld())
 	{
-		return false;
+		return nullptr;
 	}
 
-	ClearHeldItem();
+	if (bReplaceHeldItem)
+	{
+		ClearHeldItem();
+	}
 	USceneComponent* AttachParent = HeldItemRoot ? HeldItemRoot.Get() : GetRootComponent();
+	AGridItemActor* Actor = nullptr;
 	if (LevelRuntimeActor)
 	{
-		HeldItemActor = LevelRuntimeActor->SpawnItemActorForDefinitionId(
+		Actor = LevelRuntimeActor->SpawnItemActorForDefinitionId(
 			Item.ItemDefinitionId, this, AttachParent);
 	}
 	else
@@ -83,42 +125,40 @@ bool AGrimrockPartyPawn::EquipHeldItemFromInstance(const FGridItemInstance& Item
 		SpawnParams.Owner = this;
 		SpawnParams.Instigator = GetInstigator();
 		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		HeldItemActor = GetWorld()->SpawnActor<AGridItemActor>(
+		Actor = GetWorld()->SpawnActor<AGridItemActor>(
 			AGridItemActor::StaticClass(), FTransform::Identity, SpawnParams);
 	}
-	if (!HeldItemActor)
+	if (!Actor)
 	{
-		return false;
+		return nullptr;
 	}
 
 	// The held mesh has its own ephemeral presentation GUID; the source
 	// equipped instance retains its actual GUID for inventory/save logic.
 	FGridItemInstance Visual = Item;
 	Visual.RuntimeObjectId = FGuid::NewGuid();
-	if (!HeldItemActor->InitializeFromItemInstance(Visual, Registry))
+	if (!Actor->InitializeFromItemInstance(Visual, Registry))
 	{
-		HeldItemActor->Destroy();
-		HeldItemActor = nullptr;
-		return false;
+		Actor->Destroy();
+		return nullptr;
 	}
-	if (HeldItemActor->MeshComponent)
+	if (Actor->MeshComponent)
 	{
-		HeldItemActor->SetPresentationMesh(Canonical.EquippedMesh.LoadSynchronous());
+		Actor->SetPresentationMesh(EquippedMesh);
 	}
-	if (HeldItemActor->LightEmitterComponent)
+	if (Actor->LightEmitterComponent)
 	{
 		// The party proxy emits the actual PointLight; attached Niagara stays.
-		HeldItemActor->LightEmitterComponent->SetPointLightPresentationEnabled(false);
+		Actor->LightEmitterComponent->SetPointLightPresentationEnabled(false);
 	}
-	HeldItemActor->ConfigureAsAttachedItem();
-	HeldItemActor->AttachToComponent(AttachParent, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-	HeldItemActor->SetActorRelativeLocation(HeldItemRelativeLocation);
-	HeldItemActor->SetActorRelativeRotation(HeldItemRelativeRotation);
-	HeldItemActor->SetActorRelativeScale3D(HeldItemRelativeScale);
-	HeldItemActor->OnPlacedInWorld();
-	HeldItemActor->SetItemLightsEnabled(Item.bLightsEnabled && Canonical.LightEmitter.HasEmitter());
-	HeldItemDefinitionId = Item.ItemDefinitionId;
-	return true;
+	Actor->ConfigureAsAttachedItem();
+	Actor->AttachToComponent(AttachParent, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	Actor->SetActorRelativeLocation(HeldItemRelativeLocation);
+	Actor->SetActorRelativeRotation(HeldItemRelativeRotation);
+	Actor->SetActorRelativeScale3D(HeldItemRelativeScale);
+	Actor->OnPlacedInWorld();
+	Actor->SetItemLightsEnabled(bReplaceHeldItem && Item.bLightsEnabled && Canonical.LightEmitter.HasEmitter());
+	return Actor;
 }
 
 void AGrimrockPartyPawn::ClearHeldItem()

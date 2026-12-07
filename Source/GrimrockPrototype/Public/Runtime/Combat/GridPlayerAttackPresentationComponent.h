@@ -195,9 +195,12 @@ private:
 	float MotionElapsedSeconds = 0.0f;
 	float MotionDurationSeconds = 0.0f;
 	FVector MotionPeakLocationOffset = FVector::ZeroVector;
+	FVector MotionLocalPivot = FVector::ZeroVector;
 	FRotator MotionPeakRotationOffset = FRotator::ZeroRotator;
 	FTransform MotionInitialRelativeTransform = FTransform::Identity;
 	TWeakObjectPtr<AGridItemActor> AnimatedHeldItemActor;
+	FGuid TransientMotionItemId;
+	EGridEquipmentSlot TransientMotionSlot = EGridEquipmentSlot::None;
 
 	UFUNCTION()
 	void HandlePlayerAttackRequested(FGridPlayerAttackRequest Request);

@@ -398,6 +398,11 @@ bool FGridEditorItemWorkshopStrikeTest::RunTest(const FString&)
 	TestTrue(TEXT("Motion starts at original pose"), GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, 0.f).Equals(Initial));
 	TestTrue(TEXT("Motion reaches authored peak"), GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, .5f).GetLocation().Equals(Initial.GetLocation() + Peak));
 	TestTrue(TEXT("Motion restores original pose"), GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, 1.f).Equals(Initial));
+	const FVector Grip(0, 0, 77);
+	const FTransform Pivoted = GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, .5f, Grip);
+	TestTrue(TEXT("The grip follows only the authored translation"), Pivoted.TransformPosition(Grip).Equals(Initial.TransformPosition(Grip) + Peak));
+	TestTrue(TEXT("The tip travels relative to the grip"), !Pivoted.GetLocation().Equals(Initial.GetLocation() + Peak));
+	TestTrue(TEXT("Pivoted motion restores original pose"), GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, 1.f, Grip).Equals(Initial));
 	TestFalse(TEXT("Unknown binding rejected"), Session.ResolveStrike(TEXT("Invalid"), true, false, EGridAttackImpactSurface::Flesh, true, Plan));
 	return !HasAnyErrors();
 }

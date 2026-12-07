@@ -599,6 +599,8 @@ public:
 	 * canonical ARM held visual. Never invent N1 from a mere ItemId. */
 	bool EquipHeldItemFromInstance(const FGridItemInstance& Item);
 
+	AGridItemActor* SpawnHeldItemAttackVisual(const FGridItemInstance& Item, FName TrailSocket);
+
 	UFUNCTION(BlueprintCallable, Category = "Held Item")
 	void ClearHeldItem();
 
@@ -610,6 +612,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Held Item")
 	void SyncHeldVisualFromSelectedCharacterEquipment();
+
+private:
+	AGridItemActor* SpawnHeldItemVisual(const FGridItemInstance& Item, bool bReplaceHeldItem, FName RequiredSocket);
 
 public:
 	UFUNCTION(BlueprintCallable, Category = "Grid")

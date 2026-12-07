@@ -1,5 +1,21 @@
 #include "Runtime/Combat/GridPlayerAttackPresentationTypes.h"
 
+#include "Components/SceneComponent.h"
+
+FName GridAttackPresentationMotion::GripSocketName()
+{
+	static const FName GripSocket(TEXT("Motion_Grip"));
+	return GripSocket;
+}
+
+FVector GridAttackPresentationMotion::ResolveLocalPivot(const USceneComponent* Mesh)
+{
+	const FName GripSocket = GripSocketName();
+	return Mesh && Mesh->DoesSocketExist(GripSocket)
+		? Mesh->GetSocketTransform(GripSocket, RTS_Actor).GetLocation()
+		: FVector::ZeroVector;
+}
+
 #define LOCTEXT_NAMESPACE "GridPlayerAttackPresentation"
 
 namespace
