@@ -231,6 +231,7 @@ bool FGridArmamentFXCombatEndCleanupTest::RunTest(const FString&)
 	const TWeakObjectPtr<UNiagaraComponent> SecondRef(Second);
 	const TWeakObjectPtr<UNiagaraComponent> FinishedRef(Finished);
 	Presentation->ActiveNiagaraComponents = { FinishedRef, FirstRef, SecondRef, FirstRef };
+	Presentation->LethalImpactVFX = SecondRef;
 	Finished->DestroyComponent();
 	if (FApp::CanEverRender())
 	{
@@ -240,11 +241,12 @@ bool FGridArmamentFXCombatEndCleanupTest::RunTest(const FString&)
 
 	// The same delegate as FinishCombat uses after a lethal player attack.
 	TurnManager->OnCombatEnded.Broadcast(EGridCombatPhase::Victory);
-	TestTrue(TEXT("Victory releases all tracked Niagara references"), Presentation->ActiveNiagaraComponents.IsEmpty());
+	TestEqual(TEXT("Victory retains only the final detached impact"), Presentation->ActiveNiagaraComponents.Num(), 1);
 	TestTrue(TEXT("First effect is destroyed or unregistered"), !FirstRef.IsValid() || !FirstRef->IsRegistered());
-	TestTrue(TEXT("Second effect is destroyed or unregistered"), !SecondRef.IsValid() || !SecondRef->IsRegistered());
+	TestTrue(TEXT("The final impact can reach its native completion"), SecondRef.IsValid() && SecondRef->IsRegistered());
 	TurnManager->OnCombatEnded.Broadcast(EGridCombatPhase::Victory);
 	Presentation->ResetTransientPresentationState();
+	TestTrue(TEXT("Reset still destroys the final impact"), !SecondRef.IsValid() || !SecondRef->IsRegistered());
 	TestTrue(TEXT("Repeated cleanup is harmless"), Presentation->ActiveNiagaraComponents.IsEmpty());
 	return !HasAnyErrors();
 }

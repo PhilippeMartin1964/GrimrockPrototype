@@ -53,6 +53,19 @@ function ConvertTo-PoQuoted {
 # Keep this script ASCII-only for Windows PowerShell 5.1 compatibility.
 # French source text is read from UI.csv as UTF-8 using stable keys.
 $TranslationsByKey = [ordered]@{
+    "Workshop.Authoring.Source" = "Source"
+    "Workshop.Authoring.Proposed" = "Proposed"
+    "Workshop.Authoring.Copy" = "Copy"
+    "Workshop.Authoring.Restore" = "Restore native values"
+    "Workshop.Authoring.LinkScale" = "Link Scale axes"
+    "Workshop.Authoring.Technical" = "Measurements"
+    "Workshop.Authoring.ExperimentalTarget" = "Virtual target - scene trials"
+    "Workshop.Authoring.AssetValues" = "Absolute Data Asset values. Simulated strikes use the proposals for the channels they play."
+    "Workshop.Authoring.Origin" = "Mesh origin"
+    "Workshop.Authoring.Pivot" = "Motion pivot"
+    "Workshop.Authoring.Target" = "Target origin"
+    "Workshop.Authoring.Niagara" = "Niagara origin"
+    "Workshop.Authoring.Dimensions" = "Mesh dimensions"
     "CharacterCreation.Attribute.Dexterity" = "Dexterity"
     "CharacterCreation.Gender.Female" = "Female"
     "CharacterCreation.Gender.Male" = "Male"

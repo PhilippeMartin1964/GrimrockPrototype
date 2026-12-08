@@ -218,6 +218,67 @@ void FGridItemWorkshopSession::Filter(const FString& Search, EGridWorkshopFilter
 	}
 }
 
+FString FGridWorkshopMediaChannel::PropertyPath(bool bVFX) const
+{
+	const FString Name = Event.ToString();
+	if (Name == TEXT("ProjectileStop") && !bVFX)
+		return {};
+	if (bVFX &&
+		(Event == TEXT("ImpactFlesh") || Event == TEXT("ImpactMetal") || Event == TEXT("ImpactWood") || Event == TEXT("Critical") || Event == TEXT("Heavy")))
+		return {};
+	const FString Owner = Name.StartsWith(TEXT("Projectile")) ? TEXT("Projectile.") + Name.Mid(10) : Name;
+	return Owner + (bVFX ? TEXT("VFX") : TEXT("Audio"));
+}
+
+bool FGridWorkshopMediaChannel::Matches(const FGridWorkshopMediaChannel& Other) const
+{
+	return ActionId == Other.ActionId && PresentationId == Other.PresentationId && Event == Other.Event;
+}
+
+void FGridWorkshopMediaChannel::KeepProposals(const FGridWorkshopMediaChannel& Previous)
+{
+	if (FGridAudioVariants::StaticStruct()->CompareScriptStruct(&Audio, &Previous.Audio, 0))
+	{
+		ProposedAudio = Previous.ProposedAudio;
+	}
+	if (FGridVFXVariants::StaticStruct()->CompareScriptStruct(&VFX, &Previous.VFX, 0))
+	{
+		ProposedVFX = Previous.ProposedVFX;
+	}
+}
+
+void FGridWorkshopStrikePlan::ApplyMediaProposals(const TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Channels)
+{
+	static const TPair<FName, FGridPlayerAttackAudioDefinition FGridPlayerAttackPresentationProfile::*> AudioFields[] = {
+		{ TEXT("Attack"), &FGridPlayerAttackPresentationProfile::AttackAudio },
+		{ TEXT("ImpactHit"), &FGridPlayerAttackPresentationProfile::ImpactHitAudio },
+		{ TEXT("ImpactMiss"), &FGridPlayerAttackPresentationProfile::ImpactMissAudio },
+		{ TEXT("ImpactFlesh"), &FGridPlayerAttackPresentationProfile::ImpactFleshAudio },
+		{ TEXT("ImpactMetal"), &FGridPlayerAttackPresentationProfile::ImpactMetalAudio },
+		{ TEXT("ImpactWood"), &FGridPlayerAttackPresentationProfile::ImpactWoodAudio },
+		{ TEXT("Critical"), &FGridPlayerAttackPresentationProfile::CriticalAudio },
+	};
+	for (const auto& Channel : Channels)
+	{
+		if (Channel->PresentationId != PresentationId)
+			continue;
+		if (Channel->Event == TEXT("Attack"))
+			AttackVFX = Channel->ProposedVFX;
+		if (Channel->Event == (Result.bHit ? FName(TEXT("ImpactHit")) : FName(TEXT("ImpactMiss"))))
+			ImpactVFX = Channel->ProposedVFX;
+		for (const auto& Field : AudioFields)
+		{
+			if (Channel->Event != Field.Key)
+				continue;
+			auto& Audio = Profile.*Field.Value;
+			const auto& Proposed = Channel->ProposedAudio;
+			Audio.VolumeMultiplier = Proposed.VolumeMultiplier;
+			Audio.PitchMin = Proposed.PitchMin;
+			Audio.PitchMax = Proposed.PitchMax;
+		}
+	}
+}
+
 void FGridItemWorkshopSession::GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const
 {
 	GatherMediaChannels(View, Out, UnresolvedBindings);
@@ -241,6 +302,7 @@ void FGridItemWorkshopSession::GatherMediaChannels(const FGridItemInspectionView
 		Row->Event = Event;
 		Row->Audio = Audio;
 		Row->VFX = VFX;
+		Row->Restore();
 		Out.Add(MoveTemp(Row));
 	};
 	for (const FGridItemActionBinding& Binding : InView.Item.AvailableActions)
@@ -364,6 +426,7 @@ bool ResolveWorkshopStrike(const UGridItemSubsystem* Registry, const FGridItemIn
 		return false;
 	}
 	FGridWorkshopStrikePlan Plan;
+	Plan.PresentationId = Bound.Presentation.PresentationId;
 	if (!FGridAttackPresentationReadModel::ProjectProfile(Bound.Presentation, Plan.Profile))
 	{
 		return false;

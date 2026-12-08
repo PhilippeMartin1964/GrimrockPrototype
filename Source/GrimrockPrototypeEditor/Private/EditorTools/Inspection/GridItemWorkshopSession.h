@@ -97,6 +97,16 @@ struct FGridWorkshopMediaChannel
 	FName Event;
 	FGridAudioVariants Audio;
 	FGridVFXVariants VFX;
+	FGridAudioVariants ProposedAudio;
+	FGridVFXVariants ProposedVFX;
+	void Restore()
+	{
+		ProposedAudio = Audio;
+		ProposedVFX = VFX;
+	}
+	FString PropertyPath(bool bVFX) const;
+	bool Matches(const FGridWorkshopMediaChannel& Other) const;
+	void KeepProposals(const FGridWorkshopMediaChannel& Previous);
 	// A passive magical cue can be auditioned even when production has no reserve.
 	bool bPreviewOnlyWithoutReserve = false;
 
@@ -123,35 +133,10 @@ struct FGridWorkshopMediaChannel
 	}
 };
 
-/** Relative changes to a selected native VFX channel; the source and its asset references stay intact. */
-struct FGridWorkshopVFXTrial
-{
-	FVector Offset = FVector::ZeroVector;
-	FRotator Rotation = FRotator::ZeroRotator;
-	float Scale = 1.f;
-	TOptional<FName> Socket;
-
-	bool IsActive() const
-	{
-		return Offset != FVector::ZeroVector || Rotation != FRotator::ZeroRotator || Scale != 1.f || Socket.IsSet();
-	}
-	FGridVFXVariants Project(const FGridVFXVariants& Source) const
-	{
-		FGridVFXVariants Result = Source;
-		if (!Source.Systems.IsEmpty())
-		{
-			Result.LocationOffset += Offset;
-			Result.RotationOffset += Rotation;
-			Result.Scale *= Scale;
-			if (Socket.IsSet()) Result.SocketName = Socket.GetValue();
-		}
-		return Result;
-	}
-};
-
 /** One scripted strike: no combat transaction, damage or invented media. */
 struct FGridWorkshopStrikePlan
 {
+	FName PresentationId;
 	FGridPlayerAttackPresentationProfile Profile;
 	FGridVFXVariants AttackVFX;
 	FGridVFXVariants ImpactVFX;
@@ -161,6 +146,7 @@ struct FGridWorkshopStrikePlan
 	float EndSeconds = 0.f;
 
 	const FGridPlayerAttackAudioDefinition& ImpactAudio() const { return Profile.SelectImpactAudio(Result, Surface); }
+	void ApplyMediaProposals(const TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Channels);
 	void RecomputeTiming(bool bDelayed)
 	{
 		ImpactSeconds = bDelayed ? Profile.ImpactDelaySeconds : 0.f;

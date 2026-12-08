@@ -176,6 +176,7 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TWeakObjectPtr<UNiagaraComponent>> ActiveNiagaraComponents;
+	TWeakObjectPtr<UNiagaraComponent> LethalImpactVFX;
 
 	/** Dedicated 2D audio concurrency policy for short player multi-hit
 	 * gestures. Do not let a shared one-voice asset silence the OffHand. */
@@ -186,7 +187,7 @@ private:
 	TArray<FScheduledStrike> ScheduledStrikes;
 	float SequenceClockSeconds = 0.0f;
 	float SequenceTailSeconds = 0.0f;
-	bool bSequenceFinishingCombat = false;
+	TOptional<EGridCombatPhase> SequenceCombatEnd;
 	int32 NextPresentationSequenceNumber = 1;
 	int32 NextFeedbackSequenceNumber = 1;
 	int32 EventOccurrenceCounts[3] = { 0, 0, 0 };
@@ -230,7 +231,7 @@ private:
 		const FGridPlayerAttackRequest& Request, AGridMonsterActor* TargetMonster, const FGridPlayerAttackPresentationProfile& Profile);
 	void ConfigureThrownItemOutcome(AGridThrownItemActor* ThrownItem, AGridMonsterActor* TargetMonster, const FGridAttackResult& Result);
 	void RestoreHeldItemMotion();
-	void StopActiveVFX();
+	void StopActiveVFX(bool bFinishLethalImpact = false);
 	friend class FGridArmamentFXCombatEndCleanupTest;
 	FText ResolveCharacterDisplayName(int32 CharacterIndex) const;
 	FText ResolveMonsterDisplayName(const AGridMonsterActor* Monster) const;

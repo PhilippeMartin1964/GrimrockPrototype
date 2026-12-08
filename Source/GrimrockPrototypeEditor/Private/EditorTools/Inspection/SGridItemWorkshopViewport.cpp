@@ -5,6 +5,9 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
+#include "CanvasItem.h"
+#include "CanvasTypes.h"
 #include "EditorViewportClient.h"
 #include "SceneManagement.h"
 #include "Engine/Engine.h"
@@ -18,6 +21,7 @@
 #include "InputCoreTypes.h"
 #include "Widgets/SNullWidget.h"
 #include "Runtime/Inspection/GridItemPreviewActor.h"
+#include "UI/UILocalizationText.h"
 #include "UObject/UObjectIterator.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -212,23 +216,44 @@ public:
 		FEditorViewportClient::Draw(InViewport, Canvas);
 	}
 
-	void SetContactMarker(const FTransform& Pose, double Size)
+	void SetContactMarker(const FTransform& Pose, double Size, bool bShow = true)
 	{
 		ContactMarker = Pose;
 		MarkerSize = Size;
+		bShowContact = bShow;
 		Invalidate();
 	}
 
 	void ClearContactMarker()
 	{
 		ContactMarker.Reset();
+		LastNiagara.Reset();
+		LastNiagaraOrigin.Reset();
+		NiagaraTarget.Reset();
 		Invalidate();
+	}
+
+	void SetTechnicalView(bool bEnabled, UStaticMeshComponent* Mesh)
+	{
+		bTechnical = bEnabled;
+		TechnicalMesh = Mesh;
+		Invalidate();
+	}
+
+	void RecordNiagara(UNiagaraComponent* Component, const FTransform* Target)
+	{
+		LastNiagara = Component;
+		LastNiagaraOrigin = Component->GetComponentLocation();
+		NiagaraTarget = Target ? TOptional<FVector>(Target->GetLocation()) : TOptional<FVector>();
 	}
 
 	virtual void Draw(const FSceneView* View, FPrimitiveDrawInterface* PDI) override
 	{
 		FEditorViewportClient::Draw(View, PDI);
-		if (!ContactMarker.IsSet() || !PDI) return;
+		if (bTechnical && View && PDI)
+			DrawTechnical(*View, PDI, nullptr);
+		if (!bShowContact || !ContactMarker.IsSet() || !PDI)
+			return;
 		const FTransform& Pose = ContactMarker.GetValue();
 		const FVector Point = Pose.GetLocation();
 		const FVector Y = Pose.GetRotation().RotateVector(FVector::RightVector) * MarkerSize;
@@ -248,6 +273,13 @@ public:
 		PDI->DrawLine(Point + Normal, Point + Normal * .7 - Y * .15, NormalColor, SDPG_Foreground);
 	}
 
+	virtual void DrawCanvas(FViewport& InViewport, FSceneView& View, FCanvas& Canvas) override
+	{
+		FEditorViewportClient::DrawCanvas(InViewport, View, Canvas);
+		if (bTechnical)
+			DrawTechnical(View, nullptr, &Canvas);
+	}
+
 	virtual void Tick(float DeltaSeconds) override
 	{
 		FEditorViewportClient::Tick(DeltaSeconds);
@@ -261,9 +293,127 @@ public:
 	}
 
 private:
+	void DrawTechnical(const FSceneView& View, FPrimitiveDrawInterface* PDI, FCanvas* Canvas) const;
 	TOptional<FTransform> ContactMarker;
+	TOptional<FVector> NiagaraTarget;
+	TOptional<FVector> LastNiagaraOrigin;
+	TWeakObjectPtr<UStaticMeshComponent> TechnicalMesh;
+	TWeakObjectPtr<UNiagaraComponent> LastNiagara;
+	bool bTechnical = false;
+	bool bShowContact = false;
 	double MarkerSize = 10.;
 };
+
+void FGridItemWorkshopViewportClient::DrawTechnical(const FSceneView& View, FPrimitiveDrawInterface* PDI, FCanvas* Canvas) const
+{
+	const UStaticMeshComponent* Mesh = TechnicalMesh.Get();
+	const UStaticMesh* Asset = Mesh ? Mesh->GetStaticMesh() : nullptr;
+	if (!Asset)
+		return;
+
+	const auto Line = [PDI](const FVector& A, const FVector& B, const FLinearColor& Color, uint8 Depth = SDPG_Foreground)
+	{
+		if (PDI)
+			PDI->DrawLine(A, B, Color, Depth);
+	};
+	TArray<FVector2D, TInlineAllocator<32>> Labels;
+	const auto Label = [&View, Canvas, &Labels](const FVector& Location, const FString& Text, const FLinearColor& Color)
+	{
+		FVector2D Pixel;
+		if (Canvas && GEngine && View.WorldToPixel(Location, Pixel) && View.UnscaledViewRect.Contains(FIntPoint(Pixel.X, Pixel.Y)))
+		{
+			Pixel += FVector2D(6., -14.);
+			while (Labels.ContainsByPredicate(
+				[Pixel](const FVector2D& Other)
+				{
+					return FMath::Abs(Pixel.X - Other.X) < 130. && FMath::Abs(Pixel.Y - Other.Y) < 13.;
+				}))
+			{
+				Pixel.Y += 14.;
+			}
+			Labels.Add(Pixel);
+			FCanvasTextItem Item(Pixel, FText::FromString(Text), GEngine->GetSmallFont(), Color);
+			Item.EnableShadow(FLinearColor::Black);
+			Canvas->DrawItem(Item);
+		}
+	};
+	const auto Coordinates = [](const FVector& V)
+	{
+		return FString::Printf(TEXT("X %.2f   Y %.2f   Z %.2f cm"), V.X, V.Y, V.Z);
+	};
+	const auto Mark = [&Line, &Label, &Coordinates](const FVector& Location, const FString& Name, const FLinearColor& Color)
+	{
+		for (int32 Axis = 0; Axis < 3; ++Axis)
+		{
+			FVector Cross = FVector::ZeroVector;
+			Cross[Axis] = 2.;
+			Line(Location - Cross, Location + Cross, Color);
+		}
+		Label(Location, Name + TEXT("  ") + Coordinates(Location), Color);
+	};
+
+	const FVector Origin = Mesh->GetComponentLocation();
+	const FVector Dimensions = Asset->GetBoundingBox().GetSize() * Mesh->GetComponentTransform().GetScale3D().GetAbs();
+	const double Step = Dimensions.GetMax() > 240. ? 50. : Dimensions.GetMax() > 24. ? 10. : 1.;
+	const double Edge = Step * 6.;
+	const FVector Grid(FMath::GridSnap(Origin.X, Step), FMath::GridSnap(Origin.Y, Step), Mesh->Bounds.GetBox().Min.Z);
+	const FLinearColor GridColor(.12f, .17f, .21f);
+	for (int32 I = -6; I <= 6; ++I)
+	{
+		const double Offset = I * Step;
+		Line(Grid + FVector(Offset, -Edge, 0.), Grid + FVector(Offset, Edge, 0.), GridColor, SDPG_World);
+		Line(Grid + FVector(-Edge, Offset, 0.), Grid + FVector(Edge, Offset, 0.), GridColor, SDPG_World);
+	}
+	const FVector Axes[] = { FVector::ForwardVector, FVector::RightVector, FVector::UpVector };
+	const FLinearColor Colors[] = { FLinearColor::Red, FLinearColor::Green, FLinearColor(.35f, .65f, 1.f) };
+	const TCHAR* Names[] = { TEXT("X"), TEXT("Y"), TEXT("Z") };
+	for (int32 I = 0; I < 3; ++I)
+	{
+		Line(Grid, Grid + Axes[I] * Edge, Colors[I]);
+		for (int32 Tick = 1; Tick <= 6; ++Tick)
+		{
+			const FVector Point = Grid + Axes[I] * Step * Tick;
+			const FVector Cross = Axes[(I + 1) % 3] * Step * .1;
+			Line(Point - Cross, Point + Cross, Colors[I]);
+			if (Tick % 2 == 0)
+				Label(Point, FString::Printf(TEXT("%s %.0f cm"), Names[I], Point[I]), Colors[I]);
+		}
+	}
+	const auto Text = [](const TCHAR* Key)
+	{
+		return FUILocalizationText::Get(Key).ToString();
+	};
+	Label(Mesh->Bounds.Origin + FVector(0., 0., Mesh->Bounds.BoxExtent.Z + Step),
+		Text(TEXT("Workshop.Authoring.Dimensions")) + TEXT("  ") + Coordinates(Dimensions), FLinearColor::White);
+	Mark(Origin, Text(TEXT("Workshop.Authoring.Origin")), FLinearColor::White);
+	for (const UStaticMeshSocket* Socket : Asset->Sockets)
+	{
+		if (Socket)
+			Mark(Mesh->GetSocketLocation(Socket->SocketName), Socket->SocketName.ToString(), FLinearColor(.95f, .8f, .4f));
+	}
+	if (const AActor* Owner = Mesh->GetOwner())
+	{
+		const FVector Pivot = Owner->GetActorTransform().TransformPosition(GridAttackPresentationMotion::ResolveLocalPivot(Mesh));
+		Mark(Pivot, Text(TEXT("Workshop.Authoring.Pivot")), FLinearColor(.7f, .5f, 1.f));
+	}
+	const FLinearColor TargetColor(.3f, .85f, 1.f);
+	if (ContactMarker)
+		Mark(ContactMarker->GetLocation(), Text(TEXT("Workshop.Authoring.Target")), TargetColor);
+	if (LastNiagaraOrigin)
+	{
+		const UNiagaraComponent* Niagara = LastNiagara.Get();
+		const FVector Location = Niagara ? Niagara->GetComponentLocation() : LastNiagaraOrigin.GetValue();
+		Mark(Location, Text(TEXT("Workshop.Authoring.Niagara")), FLinearColor(.4f, 1.f, .55f));
+		if (NiagaraTarget)
+		{
+			const FVector Target = NiagaraTarget.GetValue();
+			if (!ContactMarker || !ContactMarker->GetLocation().Equals(Target))
+				Mark(Target, Text(TEXT("Workshop.Authoring.Target")), TargetColor);
+			Line(Target, Location, TargetColor);
+			Label((Target + Location) * .5, TEXT("Δ ") + Coordinates(Location - Target), TargetColor);
+		}
+	}
+}
 
 void SGridItemWorkshopViewport::Construct(const FArguments&)
 {
@@ -334,8 +484,8 @@ EGridItemPreviewResult SGridItemWorkshopViewport::Display(const FGridItemInspect
 	return Result;
 }
 
-bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace,
-	const FTransform* CuePose, bool bOffHand)
+bool SGridItemWorkshopViewport::PlayEventVFX(
+	const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace, const FTransform* CuePose, bool bOffHand, bool bWorldOffset)
 {
 	if (bReplace) StopEventVFX();
 	EventVFX.RemoveAll([](const TWeakObjectPtr<UNiagaraComponent>& Entry) { return !Entry.IsValid(); });
@@ -367,7 +517,8 @@ bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 
 	else
 	{
 		const FTransform Transform = CuePose
-			? FTransform(CuePose->Rotator() + VFX.RotationOffset, CuePose->TransformPositionNoScale(VFX.LocationOffset), VFX.Scale)
+			? FTransform(CuePose->Rotator() + VFX.RotationOffset,
+				  bWorldOffset ? CuePose->GetLocation() + VFX.LocationOffset : CuePose->TransformPositionNoScale(VFX.LocationOffset), VFX.Scale)
 			: WorkshopEventTransform(VFX, Actor->GetPresentationBounds().Origin);
 		if (!FNiagaraWorldManager::Get(World)->ShouldPreCull(System, Transform.GetLocation()))
 		{
@@ -389,6 +540,8 @@ bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 
 	if (IsValid(Spawned))
 	{
 		EventVFX.Add(Spawned);
+		if (WorkshopClient.IsValid())
+			WorkshopClient->RecordNiagara(Spawned, CuePose);
 		return true;
 	}
 	return false;
@@ -436,10 +589,7 @@ FTransform SGridItemWorkshopViewport::PrepareStrikeContact(const FGridWorkshopCo
 	const FBoxSphereBounds Bounds = Actor->GetPresentationBounds();
 	// Zero settings keep the previous neutral centre and world orientation.
 	const FTransform Pose = Settings.Pose(Bounds.Origin, FVector::ForwardVector);
-	if (Settings.bShowTarget)
-	{
-		WorkshopClient->SetContactMarker(Pose, FMath::Clamp(Bounds.SphereRadius * .15, 5., 25.));
-	}
+	WorkshopClient->SetContactMarker(Pose, FMath::Clamp(Bounds.SphereRadius * .15, 5., 25.), Settings.bShowTarget);
 	return Pose;
 }
 
@@ -636,6 +786,12 @@ UStaticMeshComponent* SGridItemWorkshopViewport::GetMesh() const
 {
 	const AGridItemPreviewActor* Actor = Preview.Get();
 	return Actor ? Actor->GetPreviewMesh() : nullptr;
+}
+
+void SGridItemWorkshopViewport::SetTechnicalView(bool bEnabled)
+{
+	if (WorkshopClient.IsValid())
+		WorkshopClient->SetTechnicalView(bEnabled, GetMesh());
 }
 
 void SGridItemWorkshopViewport::SetLinkedViewport(const TSharedPtr<SGridItemWorkshopViewport>& Other)

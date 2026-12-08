@@ -55,13 +55,15 @@ private:
 	TArray<FSoftObjectPath> GetProjectileVariantPaths(int32 FGridWorkshopProjectileVariants::* Member) const;
 	TSharedRef<SWidget> MakeFinishTrialControls();
 	TSharedRef<SWidget> MakeMediaTrialControls();
+	TSharedRef<SWidget> MakeAudioTrialControls();
+	TSharedRef<SWidget> MakeNativeValue(const TCHAR* Property, TFunction<double()> Source, TFunction<double()> Proposed, TFunction<void(double)> Write,
+		TFunction<bool()> Enabled, TOptional<double> Min = {}, TOptional<double> Max = {});
+	FText NativePropertyPath(bool bVFX, bool bMotion = false) const;
+	void UpdateContactPreview();
 	TSharedRef<SWidget> MakeMotionTrialControls();
 	void ResetMotionTrial();
 	bool CanTryMotion(bool bNeedsAnimation) const;
-	FText MotionTrialDetails() const;
-	void ResetMediaTrial();
 	bool CanTryMediaVFX() const;
-	FText MediaTrialDetails() const;
 	bool CanTryFinish(EGridWorkshopFinishField Field) const;
 	FText FinishTrialDetails(EGridWorkshopFinishField Field) const;
 	void SetFinishTrial(EGridWorkshopFinishField Field, float Value);
@@ -119,6 +121,7 @@ private:
 	FGridItemWorkshopSession Session;
 	FGridWorkshopFinishTrial FinishTrial;
 	TArray<TSharedPtr<FGridWorkshopMediaChannel>> MediaChannels;
+	FName MediaItemId;
 	TArray<FName> UnresolvedMediaBindings;
 	TSharedPtr<FGridWorkshopMediaChannel> SelectedMedia;
 	TSharedPtr<SComboBox<TSharedPtr<FGridWorkshopMediaChannel>>> MediaCombo;
@@ -167,9 +170,8 @@ private:
 	ETimedPlayback TimedPlayback = ETimedPlayback::None;
 	int32 MediaVariant = 1;
 	int32 VFXVariant = 1;
-	float MediaVolume = 1.f;
-	float MediaPitch = 1.f;
-	FGridWorkshopVFXTrial MediaVFXTrial;
+	bool bLinkScale = false;
+	bool bTechnicalView = false;
 	FGridWorkshopMotionTrial MotionTrial;
 	float SourceStrikeInterval = .52f;
 	float ProposedStrikeInterval = .52f;

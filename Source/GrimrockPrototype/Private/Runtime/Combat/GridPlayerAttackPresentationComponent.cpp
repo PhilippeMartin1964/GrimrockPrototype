@@ -229,7 +229,7 @@ void UGridPlayerAttackPresentationComponent::ResetScheduledPresentation(bool bPu
 	ScheduledStrikes.Reset();
 	SequenceClockSeconds = 0.0f;
 	SequenceTailSeconds = 0.0f;
-	bSequenceFinishingCombat = false;
+	SequenceCombatEnd.Reset();
 	if (TurnManager && TurnManager->IsSequencedAttackFeedPending())
 	{
 		TurnManager->FinishSequencedAttackFeed(bPublishRemainingFeed);
@@ -303,12 +303,12 @@ void UGridPlayerAttackPresentationComponent::AdvanceSequencedPresentation(float 
 	}
 	if (ScheduledStrikes.IsEmpty())
 	{
-		const bool bEndedCombat = bSequenceFinishingCombat;
+		const TOptional<EGridCombatPhase> CombatEnd = SequenceCombatEnd;
 		ResetScheduledPresentation(true);
-		if (bEndedCombat)
+		if (CombatEnd)
 		{
 			RestoreHeldItemMotion();
-			StopActiveVFX();
+			StopActiveVFX(CombatEnd.GetValue() == EGridCombatPhase::Victory);
 			PendingPresentations.Reset();
 		}
 	}
@@ -507,11 +507,11 @@ void UGridPlayerAttackPresentationComponent::HandleCombatEnded(EGridCombatPhase 
 	{
 		// Victory from a first-strike kill must not swallow its impact, nor
 		// the related combat-feed line and audio. EndPlay/abort cancels instead.
-		bSequenceFinishingCombat = true;
+		SequenceCombatEnd = ResultPhase;
 		return;
 	}
 	RestoreHeldItemMotion();
-	StopActiveVFX();
+	StopActiveVFX(ResultPhase == EGridCombatPhase::Victory);
 	PendingPresentations.Reset();
 }
 
@@ -759,7 +759,16 @@ void UGridPlayerAttackPresentationComponent::EmitPresentation(EGridPlayerAttackP
 				}
 				if (Spawned)
 				{
+					ActiveNiagaraComponents.RemoveAll(
+						[](const auto& Component)
+						{
+							return !Component.IsValid();
+						});
 					ActiveNiagaraComponents.Add(Spawned);
+					if (Event == EGridPlayerAttackPresentationEvent::ImpactHit && Result && Result->TargetHealthBefore > 0 && Result->TargetHealthAfter <= 0)
+					{
+						LethalImpactVFX = Spawned;
+					}
 				}
 			}
 		}
@@ -962,7 +971,7 @@ void UGridPlayerAttackPresentationComponent::RestoreHeldItemMotion()
 	SetComponentTickEnabled(!ScheduledStrikes.IsEmpty());
 }
 
-void UGridPlayerAttackPresentationComponent::StopActiveVFX()
+void UGridPlayerAttackPresentationComponent::StopActiveVFX(bool bFinishLethalImpact)
 {
 	// Completion can synchronously auto-destroy Niagara and invoke callbacks.
 	// Detach the list before calling into the component lifecycle.
@@ -971,6 +980,13 @@ void UGridPlayerAttackPresentationComponent::StopActiveVFX()
 
 	for (const TWeakObjectPtr<UNiagaraComponent>& Component : Components)
 	{
+		// A final hit is spawned before Victory is broadcast, often within
+		// the same frame. Let that detached one-shot play and auto-destroy.
+		if (bFinishLethalImpact && Component.IsValid() && Component == LethalImpactVFX)
+		{
+			ActiveNiagaraComponents.AddUnique(Component);
+			continue;
+		}
 		if (UNiagaraComponent* Niagara = Component.Get())
 		{
 			Niagara->DeactivateImmediate();
@@ -981,6 +997,8 @@ void UGridPlayerAttackPresentationComponent::StopActiveVFX()
 			Niagara->DestroyComponent();
 		}
 	}
+	if (!bFinishLethalImpact)
+		LethalImpactVFX.Reset();
 }
 
 FText UGridPlayerAttackPresentationComponent::ResolveCharacterDisplayName(int32 CharacterIndex) const

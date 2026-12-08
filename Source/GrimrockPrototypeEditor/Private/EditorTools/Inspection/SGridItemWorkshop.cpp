@@ -1,6 +1,8 @@
 #include "SGridItemWorkshop.h"
 #include "GridItemWorkshopReport.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformApplicationMisc.h"
+#include "UI/UILocalizationText.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
@@ -460,9 +462,33 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeContextControls()
 			.OnClicked_Lambda([this, Value]() { SetLighting(Value); return FReply::Handled(); })
 		];
 	}
-	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()[ContextRow]
-		+ SVerticalBox::Slot().AutoHeight().Padding(0, 3)[LightingRow];
+	return SNew(SVerticalBox) + SVerticalBox::Slot().AutoHeight()[ContextRow] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 3)[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[LightingRow] +
+			SHorizontalBox::Slot().AutoWidth().Padding(8, 0)[SNew(SCheckBox)
+					.IsChecked_Lambda(
+						[this]()
+						{
+							return bTechnicalView ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+						})
+					.OnCheckStateChanged_Lambda(
+						[this](ECheckBoxState State)
+						{
+							bTechnicalView = State == ECheckBoxState::Checked;
+							UpdateContactPreview();
+						})[SNew(STextBlock).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Technical")))]]];
+}
+
+void SGridItemWorkshop::UpdateContactPreview()
+{
+	if (!PreviewViewport.IsValid())
+		return;
+	PreviewViewport->SetTechnicalView(bTechnicalView);
+	if (bTechnicalView && PreviewResult == EGridItemPreviewResult::Ready && TimedPlayback == ETimedPlayback::None)
+	{
+		auto Settings = ContactSettings;
+		Settings.bShowTarget = false;
+		PreviewViewport->PrepareStrikeContact(Settings);
+	}
 }
 
 void SGridItemWorkshop::SetContext(EGridWorkshopContext NewContext)
@@ -670,67 +696,59 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeFinishTrialControls()
 
 TSharedRef<SWidget> SGridItemWorkshop::MakeContactControls()
 {
-	const auto Field = [this](const FText& Label, float FGridWorkshopContactSettings::*Member, float Min, float Max) -> TSharedRef<SWidget>
+	const auto Field = [this](const FText& Label, float FGridWorkshopContactSettings::* Member, float Min, float Max) -> TSharedRef<SWidget>
 	{
-		return SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(STextBlock).Text(Label)
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SSpinBox<float>).MinValue(Min).MaxValue(Max)
-				.Value_Lambda([this, Member]() { return ContactSettings.*Member; })
-				.OnValueChanged_Lambda([this, Member](float V) { StopMedia(); ContactSettings.*Member = V; })
-			];
+		return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(Label)] +
+			SHorizontalBox::Slot().FillWidth(1)[SNew(SSpinBox<float>)
+					.MinValue(Min)
+					.MaxValue(Max)
+					.Value_Lambda(
+						[this, Member]()
+						{
+							return ContactSettings.*Member;
+						})
+					.OnValueChanged_Lambda(
+						[this, Member](float V)
+						{
+							StopMedia();
+							ContactSettings.*Member = V;
+							UpdateContactPreview();
+						})];
 	};
-	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ContactSettings", "Cible neutre — point (axes monde, cm), normale relative (°)"))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			Field(LOCTEXT("ContactX", "Décalage X"), &FGridWorkshopContactSettings::OffsetX, -2000.f, 2000.f)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			Field(LOCTEXT("ContactY", "Décalage Y"), &FGridWorkshopContactSettings::OffsetY, -2000.f, 2000.f)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			Field(LOCTEXT("ContactZ", "Décalage Z"), &FGridWorkshopContactSettings::OffsetZ, -2000.f, 2000.f)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			Field(LOCTEXT("ContactYaw", "Normale lacet"), &FGridWorkshopContactSettings::NormalYaw, -180.f, 180.f)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			Field(LOCTEXT("ContactPitch", "Normale tangage"), &FGridWorkshopContactSettings::NormalPitch, -90.f, 90.f)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			Field(LOCTEXT("FlightDistance", "Vol cm (0 = auto)"), &FGridWorkshopContactSettings::FlightDistanceCm, 0.f, 2000.f)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SCheckBox)
-			.IsChecked_Lambda([this]() { return ContactSettings.bShowTarget ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
-			.OnCheckStateChanged_Lambda([this](ECheckBoxState State) { StopMedia(); ContactSettings.bShowTarget = State == ECheckBoxState::Checked; })
-			[
-				SNew(STextBlock).Text(LOCTEXT("ShowContactTarget", "Afficher la cible et sa normale"))
-			]
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SButton).Text(LOCTEXT("ResetContact", "Réinitialiser la cible"))
-			.OnClicked_Lambda([this]() { StopMedia(); ContactSettings = FGridWorkshopContactSettings(); return FReply::Handled(); })
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ContactHint", "Surface : audio de frappe uniquement ; collision projectile générique. Dézoomer pour les grandes distances."))
-		];
+	return SNew(SVerticalBox) +
+		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).AutoWrapText(true).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.ExperimentalTarget")))] +
+		SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("ContactX", "Décalage X"), &FGridWorkshopContactSettings::OffsetX, -2000.f, 2000.f)] +
+		SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("ContactY", "Décalage Y"), &FGridWorkshopContactSettings::OffsetY, -2000.f, 2000.f)] +
+		SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("ContactZ", "Décalage Z"), &FGridWorkshopContactSettings::OffsetZ, -2000.f, 2000.f)] +
+		SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("ContactYaw", "Normale lacet"), &FGridWorkshopContactSettings::NormalYaw, -180.f, 180.f)] +
+		SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("ContactPitch", "Normale tangage"), &FGridWorkshopContactSettings::NormalPitch, -90.f, 90.f)] +
+		SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("FlightDistance", "Vol cm (0 = auto)"), &FGridWorkshopContactSettings::FlightDistanceCm, 0.f, 2000.f)] +
+		SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox)
+				.IsChecked_Lambda(
+					[this]()
+					{
+						return ContactSettings.bShowTarget ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+					})
+				.OnCheckStateChanged_Lambda(
+					[this](ECheckBoxState State)
+					{
+						StopMedia();
+						ContactSettings.bShowTarget = State == ECheckBoxState::Checked;
+						UpdateContactPreview();
+					})[SNew(STextBlock).Text(LOCTEXT("ShowContactTarget", "Afficher la cible et sa normale"))]] +
+		SVerticalBox::Slot().AutoHeight()[SNew(SButton)
+				.Text(LOCTEXT("ResetContact", "Réinitialiser la cible"))
+				.OnClicked_Lambda(
+					[this]()
+					{
+						StopMedia();
+						ContactSettings = FGridWorkshopContactSettings();
+						UpdateContactPreview();
+						return FReply::Handled();
+					})] +
+		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
+				.AutoWrapText(true)
+				.Text(LOCTEXT("ContactHint", "Surface : audio de frappe uniquement ; collision projectile générique. Dézoomer pour les grandes distances."))];
 }
 
 TSharedRef<SWidget> SGridItemWorkshop::MakeDualControls()
@@ -1123,12 +1141,11 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeProjectileVariantControls()
 		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("StopVFXVariant", "Arrêt : Niagara"), &FGridWorkshopProjectileVariants::StopVFX)];
 }
 
-void SGridItemWorkshop::ResetMediaTrial()
+static TSharedRef<SWidget> WorkshopNativeHeadings()
 {
-	StopMedia();
-	MediaVFXTrial = FGridWorkshopVFXTrial();
-	MediaVolume = SelectedMedia ? SelectedMedia->Audio.VolumeMultiplier : 1.f;
-	MediaPitch = SelectedMedia ? FMath::Lerp(SelectedMedia->Audio.PitchMin, SelectedMedia->Audio.PitchMax, .5f) : 1.f;
+	return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(2)[SNullWidget::NullWidget] +
+		SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Source")))] +
+		SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Proposed")))];
 }
 
 bool SGridItemWorkshop::CanTryMediaVFX() const
@@ -1137,89 +1154,302 @@ bool SGridItemWorkshop::CanTryMediaVFX() const
 		PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
 }
 
-FText SGridItemWorkshop::MediaTrialDetails() const
+FText SGridItemWorkshop::NativePropertyPath(bool bVFX, bool bMotion) const
 {
 	if (!SelectedMedia) return FText::GetEmpty();
-	const auto& Source = SelectedMedia->VFX;
-	const auto Proposed = MediaVFXTrial.Project(Source);
-	return FText::FromString(FString::Printf(TEXT("Écoute isolée : volume %.3f / pitch %.3f\nNiagara proposé : position %s cm | rotation %s ° | échelle %s | socket %s"),
-		MediaVolume, MediaPitch, *Proposed.LocationOffset.ToCompactString(), *Proposed.RotationOffset.ToCompactString(),
-		*Proposed.Scale.ToCompactString(), *Proposed.SocketName.ToString()));
+	const UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
+	const UGridActionPresentationCatalogueAsset* Asset = Root ? Root->ActionPresentationCatalogue.Get() : nullptr;
+	if (!Asset)
+		return FText::GetEmpty();
+	const int32 Index = Asset->Presentations.IndexOfByPredicate(
+		[this](const FGridActionPresentation& P)
+		{
+			return P.PresentationId == SelectedMedia->PresentationId;
+		});
+	const FString Channel = bMotion ? FString() : SelectedMedia->PropertyPath(bVFX);
+	if (Index == INDEX_NONE || (!bMotion && Channel.IsEmpty()))
+		return FText::GetEmpty();
+	return FText::FromString(FString::Printf(TEXT("%s\nPresentationId = %s\nPresentations[%d]%s%s"), *Asset->GetPathName(),
+		*SelectedMedia->PresentationId.ToString(), Index, Channel.IsEmpty() ? TEXT("") : TEXT("."), *Channel));
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeNativeValue(const TCHAR* Property, TFunction<double()> Source, TFunction<double()> Proposed,
+	TFunction<void(double)> Write, TFunction<bool()> Enabled, TOptional<double> Min, TOptional<double> Max)
+{
+	return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(2)[SNew(STextBlock).Text(FText::FromString(Property))] +
+		SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock)
+				.Text_Lambda(
+					[Source]()
+					{
+						return FText::FromString(FString::Printf(TEXT("%.12g"), Source()));
+					})] +
+		SHorizontalBox::Slot().FillWidth(1)[SNew(SSpinBox<double>)
+				.MinValue(Min)
+				.MaxValue(Max)
+				.MaxFractionalDigits(12)
+				.Delta(.01)
+				.IsEnabled_Lambda(
+					[Enabled]()
+					{
+						return Enabled();
+					})
+				.Value_Lambda(
+					[Proposed]()
+					{
+						return Proposed();
+					})
+				.OnValueChanged_Lambda(
+					[this, Write, Enabled](double V)
+					{
+						if (Enabled() && FMath::IsFinite(V))
+						{
+							StopMedia();
+							Write(V);
+							UpdateContactPreview();
+						}
+					})] +
+		SHorizontalBox::Slot().AutoWidth()[SNew(SButton)
+				.Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Copy")))
+				.IsEnabled_Lambda(
+					[Enabled]()
+					{
+						return Enabled();
+					})
+				.OnClicked_Lambda(
+					[Proposed]()
+					{
+						FPlatformApplicationMisc::ClipboardCopy(*FString::Printf(TEXT("%.17g"), Proposed()));
+						return FReply::Handled();
+					})];
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeAudioTrialControls()
+{
+	const auto Field = [this](const TCHAR* Name, float FGridAudioVariants::* Member, double Min)
+	{
+		return MakeNativeValue(
+			Name,
+			[this, Member]()
+			{
+				return SelectedMedia ? SelectedMedia->Audio.*Member : 1.f;
+			},
+			[this, Member]()
+			{
+				return SelectedMedia ? SelectedMedia->ProposedAudio.*Member : 1.f;
+			},
+			[this, Member](double V)
+			{
+				auto& Audio = SelectedMedia->ProposedAudio;
+				Audio.*Member = static_cast<float>(V);
+				if (Member == &FGridAudioVariants::PitchMin)
+					Audio.PitchMax = FMath::Max(Audio.PitchMin, Audio.PitchMax);
+				if (Member == &FGridAudioVariants::PitchMax)
+					Audio.PitchMin = FMath::Min(Audio.PitchMin, Audio.PitchMax);
+			},
+			[this]()
+			{
+				return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld;
+			},
+			Min);
+	};
+	return SNew(SVerticalBox) +
+		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
+				.AutoWrapText(true)
+				.Text_Lambda(
+					[this]()
+					{
+						return NativePropertyPath(false);
+					})] +
+		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
+		SVerticalBox::Slot().AutoHeight()[Field(TEXT("VolumeMultiplier"), &FGridAudioVariants::VolumeMultiplier, 0.)] +
+		SVerticalBox::Slot().AutoHeight()[Field(TEXT("PitchMin"), &FGridAudioVariants::PitchMin, .01)] +
+		SVerticalBox::Slot().AutoHeight()[Field(TEXT("PitchMax"), &FGridAudioVariants::PitchMax, .01)] +
+		SVerticalBox::Slot().AutoHeight()[SNew(SButton)
+				.Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Restore")))
+				.IsEnabled_Lambda(
+					[this]()
+					{
+						return SelectedMedia && GEditor && !GEditor->PlayWorld;
+					})
+				.OnClicked_Lambda(
+					[this]()
+					{
+						StopMedia();
+						SelectedMedia->ProposedAudio = SelectedMedia->Audio;
+						return FReply::Handled();
+					})];
 }
 
 TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 {
-	const auto Field = [this](const FText& Label, float Min, float Max, TFunction<float()> Read, TFunction<void(float)> Write) -> TSharedRef<SWidget>
+	const auto Field = [this](const TCHAR* Name, auto Read, auto Write, TOptional<double> Min = {})
 	{
-		return SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(Label)]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SSpinBox<float>).MinValue(Min).MaxValue(Max).Delta(.01f)
-				.IsEnabled(this, &SGridItemWorkshop::CanTryMediaVFX)
-				.Value_Lambda([Read]() { return Read(); })
-				.OnValueChanged_Lambda([this, Write](float Value) { StopMedia(); Write(Value); })
-			]
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				SNew(SButton).Text(LOCTEXT("ResetMediaTrialField", "Reset"))
-				.IsEnabled(this, &SGridItemWorkshop::CanTryMediaVFX)
-				.OnClicked_Lambda([this, Write, Min]() { StopMedia(); Write(Min > 0.f ? 1.f : 0.f); return FReply::Handled(); })
-			];
+		return MakeNativeValue(
+			Name,
+			[this, Read]()
+			{
+				return SelectedMedia ? Read(SelectedMedia->VFX) : 0.;
+			},
+			[this, Read]()
+			{
+				return SelectedMedia ? Read(SelectedMedia->ProposedVFX) : 0.;
+			},
+			[this, Write](double V)
+			{
+				Write(SelectedMedia->ProposedVFX, V);
+			},
+			[this]()
+			{
+				return CanTryMediaVFX();
+			},
+			Min);
 	};
-	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("MediaTrialTitle", "Essai du canal sélectionné — médias isolés uniquement. Les séquences conservent leurs profils natifs."))
-		]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialX", "Delta X (cm)"), -2000.f, 2000.f, [this]() { return float(MediaVFXTrial.Offset.X); }, [this](float V) { MediaVFXTrial.Offset.X = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialY", "Delta Y (cm)"), -2000.f, 2000.f, [this]() { return float(MediaVFXTrial.Offset.Y); }, [this](float V) { MediaVFXTrial.Offset.Y = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialZ", "Delta Z (cm)"), -2000.f, 2000.f, [this]() { return float(MediaVFXTrial.Offset.Z); }, [this](float V) { MediaVFXTrial.Offset.Z = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialPitch", "Delta Pitch (°)"), -180.f, 180.f, [this]() { return float(MediaVFXTrial.Rotation.Pitch); }, [this](float V) { MediaVFXTrial.Rotation.Pitch = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialYaw", "Delta Yaw (°)"), -180.f, 180.f, [this]() { return float(MediaVFXTrial.Rotation.Yaw); }, [this](float V) { MediaVFXTrial.Rotation.Yaw = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialRoll", "Delta Roll (°)"), -180.f, 180.f, [this]() { return float(MediaVFXTrial.Rotation.Roll); }, [this](float V) { MediaVFXTrial.Rotation.Roll = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("MediaTrialScale", "Échelle relative (×)"), .01f, 10.f, [this]() { return MediaVFXTrial.Scale; }, [this](float V) { MediaVFXTrial.Scale = V; })]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("MediaTrialSocket", "Socket d'attache (attaque attachée au mesh uniquement)"))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SEditableTextBox)
-			.IsEnabled_Lambda([this]() { return CanTryMediaVFX() && SelectedMedia->VFX.bAttachToHeldItem && SelectedMedia->Event == FName(TEXT("Attack")); })
-			.Text_Lambda([this]()
+	const auto Scale = [this, &Field](const TCHAR* Name, int32 Axis)
+	{
+		return Field(
+			Name,
+			[Axis](const auto& P)
 			{
-				return SelectedMedia ? FText::FromName(MediaVFXTrial.Socket.IsSet() ? MediaVFXTrial.Socket.GetValue() : SelectedMedia->VFX.SocketName) : FText::GetEmpty();
-			})
-			.OnTextCommitted_Lambda([this](const FText& Value, ETextCommit::Type)
+				return P.Scale[Axis];
+			},
+			[this, Axis](auto& P, double V)
 			{
-				if (!CanTryMediaVFX() || !SelectedMedia->VFX.bAttachToHeldItem || SelectedMedia->Event != FName(TEXT("Attack"))) return;
-				StopMedia();
-				const FName Socket(*Value.ToString().TrimStartAndEnd());
-				if (Socket == SelectedMedia->VFX.SocketName) MediaVFXTrial.Socket.Reset();
-				else MediaVFXTrial.Socket = Socket;
-			})
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SButton).Text(LOCTEXT("ResetMediaSocket", "Restaurer socket"))
-			.IsEnabled_Lambda([this]() { return CanTryMediaVFX() && MediaVFXTrial.Socket.IsSet(); })
-			.OnClicked_Lambda([this]() { StopMedia(); MediaVFXTrial.Socket.Reset(); return FReply::Handled(); })
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(this, &SGridItemWorkshop::MediaTrialDetails)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SButton).Text(LOCTEXT("ResetMediaTrial", "Restaurer audio et Niagara du canal"))
-			.IsEnabled_Lambda([this]() { return SelectedMedia && GEditor && !GEditor->PlayWorld; })
-			.OnClicked_Lambda([this]() { ResetMediaTrial(); return FReply::Handled(); })
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("MediaTrialHint", "Rejouer après chaque modification. Un socket inexistant refuse le lancement. Aucun paramètre interne Niagara ni fichier source modifié."))
-		];
+				if (bLinkScale)
+					P.Scale = FVector(V);
+				else
+					P.Scale[Axis] = V;
+			},
+			0.);
+	};
+	return SNew(SVerticalBox) +
+		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
+				.AutoWrapText(true)
+				.Text_Lambda(
+					[this]()
+					{
+						return NativePropertyPath(true);
+					})] +
+		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("LocationOffset.X"),
+			[](const auto& P)
+			{
+				return P.LocationOffset.X;
+			},
+			[](auto& P, double V)
+			{
+				P.LocationOffset.X = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("LocationOffset.Y"),
+			[](const auto& P)
+			{
+				return P.LocationOffset.Y;
+			},
+			[](auto& P, double V)
+			{
+				P.LocationOffset.Y = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("LocationOffset.Z"),
+			[](const auto& P)
+			{
+				return P.LocationOffset.Z;
+			},
+			[](auto& P, double V)
+			{
+				P.LocationOffset.Z = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("RotationOffset.Pitch"),
+			[](const auto& P)
+			{
+				return P.RotationOffset.Pitch;
+			},
+			[](auto& P, double V)
+			{
+				P.RotationOffset.Pitch = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("RotationOffset.Yaw"),
+			[](const auto& P)
+			{
+				return P.RotationOffset.Yaw;
+			},
+			[](auto& P, double V)
+			{
+				P.RotationOffset.Yaw = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("RotationOffset.Roll"),
+			[](const auto& P)
+			{
+				return P.RotationOffset.Roll;
+			},
+			[](auto& P, double V)
+			{
+				P.RotationOffset.Roll = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Scale(TEXT("Scale.X"), 0)] + SVerticalBox::Slot().AutoHeight()[Scale(TEXT("Scale.Y"), 1)] +
+		SVerticalBox::Slot().AutoHeight()[Scale(TEXT("Scale.Z"), 2)] +
+		SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox)
+				.IsChecked_Lambda(
+					[this]()
+					{
+						return bLinkScale ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+					})
+				.OnCheckStateChanged_Lambda(
+					[this](ECheckBoxState S)
+					{
+						bLinkScale = S == ECheckBoxState::Checked;
+					})[SNew(STextBlock).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.LinkScale")))]] +
+		SVerticalBox::Slot()
+			.AutoHeight()[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(2)[SNew(STextBlock).Text(FText::FromString(TEXT("SocketName")))] +
+				SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock)
+						.Text_Lambda(
+							[this]()
+							{
+								return SelectedMedia ? FText::FromName(SelectedMedia->VFX.SocketName) : FText::GetEmpty();
+							})] +
+				SHorizontalBox::Slot().FillWidth(1)[SNew(SEditableTextBox)
+						.IsEnabled_Lambda(
+							[this]()
+							{
+								return CanTryMediaVFX() && SelectedMedia->ProposedVFX.bAttachToHeldItem && SelectedMedia->Event == TEXT("Attack");
+							})
+						.Text_Lambda(
+							[this]()
+							{
+								return SelectedMedia ? FText::FromName(SelectedMedia->ProposedVFX.SocketName) : FText::GetEmpty();
+							})
+						.OnTextCommitted_Lambda(
+							[this](const FText& Value, ETextCommit::Type)
+							{
+								if (!CanTryMediaVFX())
+									return;
+								StopMedia();
+								SelectedMedia->ProposedVFX.SocketName = FName(*Value.ToString().TrimStartAndEnd());
+							})] +
+				SHorizontalBox::Slot().AutoWidth()[SNew(SButton)
+						.Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Copy")))
+						.IsEnabled(this, &SGridItemWorkshop::CanTryMediaVFX)
+						.OnClicked_Lambda(
+							[this]()
+							{
+								FPlatformApplicationMisc::ClipboardCopy(*SelectedMedia->ProposedVFX.SocketName.ToString());
+								return FReply::Handled();
+							})]] +
+		SVerticalBox::Slot().AutoHeight()[SNew(SButton)
+				.Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Restore")))
+				.IsEnabled(this, &SGridItemWorkshop::CanTryMediaVFX)
+				.OnClicked_Lambda(
+					[this]()
+					{
+						StopMedia();
+						SelectedMedia->ProposedVFX = SelectedMedia->VFX;
+						UpdateContactPreview();
+						return FReply::Handled();
+					})];
 }
 
 void SGridItemWorkshop::ResetMotionTrial()
@@ -1239,88 +1469,187 @@ bool SGridItemWorkshop::CanTryMotion(bool bNeedsAnimation) const
 		PreviewResult == EGridItemPreviewResult::Ready;
 }
 
-FText SGridItemWorkshop::MotionTrialDetails() const
-{
-	if (MotionTrial.ActionId.IsNone()) return LOCTEXT("MotionTrialUnavailable", "Aucun profil de frappe rapprochée résolu.");
-	const auto& S = MotionTrial.Source;
-	const auto& P = MotionTrial.Proposed;
-	const float Impact = bDelayedStrike ? P.ImpactDelaySeconds : 0.f;
-	return FText::FromString(FString::Printf(TEXT("Action : %s | %s\nSource durée / impact / récupération : %.3f / %.3f / %.3f s\nSource position : %s cm | rotation : %s °\nProposition : impact %.3f / fin %.3f s (frappe simple)"),
-		*MotionTrial.ActionId.ToString(), MotionTrial.IsActive() ? TEXT("ESSAI LOCAL") : TEXT("Référence canonique"),
-		S.MotionDurationSeconds, S.ImpactDelaySeconds, S.RecoveryDelaySeconds, *S.PeakLocationOffset.ToCompactString(),
-		*S.PeakRotationOffset.ToCompactString(), Impact,
-		FMath::Max(Impact + P.RecoveryDelaySeconds, P.bAnimateHeldItem ? P.MotionDurationSeconds : 0.f)));
-}
-
 TSharedRef<SWidget> SGridItemWorkshop::MakeMotionTrialControls()
 {
-	const auto Field = [this](const FText& Label, float Min, float Max, bool bAnimation,
-		TFunction<float(const FGridPlayerAttackPresentationProfile&)> Read,
-		TFunction<void(FGridPlayerAttackPresentationProfile&, float)> Write) -> TSharedRef<SWidget>
+	const auto Field = [this](const TCHAR* Property, bool bAnimation, auto Read, auto Write, TOptional<double> Min = {}, TOptional<double> Max = {})
 	{
-		return SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(Label)]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SSpinBox<float>).MinValue(Min).MaxValue(Max).Delta(.01f)
-				.IsEnabled_Lambda([this, bAnimation]() { return CanTryMotion(bAnimation); })
-				.Value_Lambda([this, Read]() { return Read(MotionTrial.Proposed); })
-				.OnValueChanged_Lambda([this, Write, bAnimation](float V)
-				{
-					if (CanTryMotion(bAnimation)) { StopMedia(); Write(MotionTrial.Proposed, V); }
-				})
-			]
-			+ SHorizontalBox::Slot().AutoWidth()
-			[
-				SNew(SButton).Text(LOCTEXT("ResetMotionField", "Reset"))
-				.IsEnabled_Lambda([this, Read, bAnimation]() { return CanTryMotion(bAnimation) && Read(MotionTrial.Source) != Read(MotionTrial.Proposed); })
-				.OnClicked_Lambda([this, Read, Write]() { StopMedia(); Write(MotionTrial.Proposed, Read(MotionTrial.Source)); return FReply::Handled(); })
-			];
-	};
-	return SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("MotionTrialTitle", "Essai de mouvement — action sélectionnée, main principale. La main secondaire reste canonique."))
-		]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionDuration", "Durée mouvement (s)"), .01f, 2.f, true, [](const auto& P) { return P.MotionDurationSeconds; }, [](auto& P, float V) { P.MotionDurationSeconds = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialImpactDelay", "Délai impact (s)"), .01f, 2.f, false, [](const auto& P) { return P.ImpactDelaySeconds; }, [](auto& P, float V) { P.ImpactDelaySeconds = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialRecoveryDelay", "Récupération (s)"), 0.f, 2.f, false, [](const auto& P) { return P.RecoveryDelaySeconds; }, [](auto& P, float V) { P.RecoveryDelaySeconds = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionX", "Amplitude X (cm)"), -2000.f, 2000.f, true, [](const auto& P) { return float(P.PeakLocationOffset.X); }, [](auto& P, float V) { P.PeakLocationOffset.X = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionY", "Amplitude Y (cm)"), -2000.f, 2000.f, true, [](const auto& P) { return float(P.PeakLocationOffset.Y); }, [](auto& P, float V) { P.PeakLocationOffset.Y = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionZ", "Amplitude Z (cm)"), -2000.f, 2000.f, true, [](const auto& P) { return float(P.PeakLocationOffset.Z); }, [](auto& P, float V) { P.PeakLocationOffset.Z = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionPitch", "Amplitude Pitch (°)"), -180.f, 180.f, true, [](const auto& P) { return float(P.PeakRotationOffset.Pitch); }, [](auto& P, float V) { P.PeakRotationOffset.Pitch = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionYaw", "Amplitude Yaw (°)"), -180.f, 180.f, true, [](const auto& P) { return float(P.PeakRotationOffset.Yaw); }, [](auto& P, float V) { P.PeakRotationOffset.Yaw = V; })]
-		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("TrialMotionRoll", "Amplitude Roll (°)"), -180.f, 180.f, true, [](const auto& P) { return float(P.PeakRotationOffset.Roll); }, [](auto& P, float V) { P.PeakRotationOffset.Roll = V; })]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(this, &SGridItemWorkshop::MotionTrialDetails)
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).Text_Lambda([this]()
+		return MakeNativeValue(
+			Property,
+			[this, Read]()
 			{
-				return FText::FromString(FString::Printf(TEXT("Intervalle min. double frappe (s) — source %.3f"), SourceStrikeInterval));
-			})
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SSpinBox<float>).MinValue(.25f).MaxValue(2.f).Delta(.01f)
-			.IsEnabled_Lambda([this]() { return !OffId.IsNone() && GEditor && !GEditor->PlayWorld; })
-			.Value_Lambda([this]() { return ProposedStrikeInterval; })
-			.OnValueChanged_Lambda([this](float V) { StopMedia(); ProposedStrikeInterval = V; })
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SButton).Text(LOCTEXT("ResetStrikeInterval", "Restaurer intervalle"))
-			.IsEnabled_Lambda([this]() { return ProposedStrikeInterval != SourceStrikeInterval && GEditor && !GEditor->PlayWorld; })
-			.OnClicked_Lambda([this]() { StopMedia(); ProposedStrikeInterval = SourceStrikeInterval; return FReply::Handled(); })
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SButton).Text(LOCTEXT("ResetMotionTrial", "Restaurer mouvement et cadence"))
-			.IsEnabled_Lambda([this]() { return GEditor && !GEditor->PlayWorld && (MotionTrial.IsActive() || ProposedStrikeInterval != SourceStrikeInterval); })
-			.OnClicked_Lambda([this]() { StopMedia(); MotionTrial.Reset(); ProposedStrikeInterval = SourceStrikeInterval; return FReply::Handled(); })
-		];
+				return Read(MotionTrial.Source);
+			},
+			[this, Read]()
+			{
+				return Read(MotionTrial.Proposed);
+			},
+			[this, Write](double V)
+			{
+				Write(MotionTrial.Proposed, V);
+			},
+			[this, bAnimation]()
+			{
+				return CanTryMotion(bAnimation);
+			},
+			Min, Max);
+	};
+	return SNew(SVerticalBox) +
+		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
+				.AutoWrapText(true)
+				.Text_Lambda(
+					[this]()
+					{
+						return CanTryMotion(false) ? NativePropertyPath(false, true) : FText::GetEmpty();
+					})] +
+		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("MotionDurationSeconds"), true,
+			[](const auto& P)
+			{
+				return P.MotionDurationSeconds;
+			},
+			[](auto& P, double V)
+			{
+				P.MotionDurationSeconds = static_cast<float>(V);
+			},
+			.01, 2.)] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("ImpactDelaySeconds"), false,
+			[](const auto& P)
+			{
+				return P.ImpactDelaySeconds;
+			},
+			[](auto& P, double V)
+			{
+				P.ImpactDelaySeconds = static_cast<float>(V);
+			},
+			.01, 2.)] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("RecoveryDelaySeconds"), false,
+			[](const auto& P)
+			{
+				return P.RecoveryDelaySeconds;
+			},
+			[](auto& P, double V)
+			{
+				P.RecoveryDelaySeconds = static_cast<float>(V);
+			},
+			0., 2.)] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("PeakLocationOffset.X"), true,
+			[](const auto& P)
+			{
+				return P.PeakLocationOffset.X;
+			},
+			[](auto& P, double V)
+			{
+				P.PeakLocationOffset.X = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("PeakLocationOffset.Y"), true,
+			[](const auto& P)
+			{
+				return P.PeakLocationOffset.Y;
+			},
+			[](auto& P, double V)
+			{
+				P.PeakLocationOffset.Y = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("PeakLocationOffset.Z"), true,
+			[](const auto& P)
+			{
+				return P.PeakLocationOffset.Z;
+			},
+			[](auto& P, double V)
+			{
+				P.PeakLocationOffset.Z = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("PeakRotationOffset.Pitch"), true,
+			[](const auto& P)
+			{
+				return P.PeakRotationOffset.Pitch;
+			},
+			[](auto& P, double V)
+			{
+				P.PeakRotationOffset.Pitch = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("PeakRotationOffset.Yaw"), true,
+			[](const auto& P)
+			{
+				return P.PeakRotationOffset.Yaw;
+			},
+			[](auto& P, double V)
+			{
+				P.PeakRotationOffset.Yaw = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[Field(
+			TEXT("PeakRotationOffset.Roll"), true,
+			[](const auto& P)
+			{
+				return P.PeakRotationOffset.Roll;
+			},
+			[](auto& P, double V)
+			{
+				P.PeakRotationOffset.Roll = V;
+			})] +
+		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
+				.Text_Lambda(
+					[this]()
+					{
+						return FText::FromString(FString::Printf(TEXT("Intervalle min. double frappe (s) — source %.3f"), SourceStrikeInterval));
+					})] +
+		SVerticalBox::Slot().AutoHeight()[SNew(SSpinBox<float>)
+				.MinValue(.25f)
+				.MaxValue(2.f)
+				.Delta(.01f)
+				.IsEnabled_Lambda(
+					[this]()
+					{
+						return !OffId.IsNone() && GEditor && !GEditor->PlayWorld;
+					})
+				.Value_Lambda(
+					[this]()
+					{
+						return ProposedStrikeInterval;
+					})
+				.OnValueChanged_Lambda(
+					[this](float V)
+					{
+						StopMedia();
+						ProposedStrikeInterval = V;
+					})] +
+		SVerticalBox::Slot().AutoHeight()[SNew(SButton)
+				.Text(LOCTEXT("ResetStrikeInterval", "Restaurer intervalle"))
+				.IsEnabled_Lambda(
+					[this]()
+					{
+						return ProposedStrikeInterval != SourceStrikeInterval && GEditor && !GEditor->PlayWorld;
+					})
+				.OnClicked_Lambda(
+					[this]()
+					{
+						StopMedia();
+						ProposedStrikeInterval = SourceStrikeInterval;
+						return FReply::Handled();
+					})] +
+		SVerticalBox::Slot().AutoHeight()[SNew(SButton)
+				.Text(LOCTEXT("ResetMotionTrial", "Restaurer mouvement et cadence"))
+				.IsEnabled_Lambda(
+					[this]()
+					{
+						return GEditor && !GEditor->PlayWorld && (MotionTrial.IsActive() || ProposedStrikeInterval != SourceStrikeInterval);
+					})
+				.OnClicked_Lambda(
+					[this]()
+					{
+						StopMedia();
+						MotionTrial.Reset();
+						ProposedStrikeInterval = SourceStrikeInterval;
+						return FReply::Handled();
+					})];
 }
 
 TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
@@ -1329,6 +1658,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(STextBlock).Font(FAppStyle::GetFontStyle("BoldFont")).ColorAndOpacity(FSlateColor(AudioColor)).Text(LOCTEXT("MediaTitle", "Laboratoire audiovisuel — vue A"))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.AssetValues")))
 		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
@@ -1342,7 +1675,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 			})
 			.OnSelectionChanged_Lambda([this](TSharedPtr<FGridWorkshopMediaChannel> Channel, ESelectInfo::Type)
 			{
-				SelectMedia(Channel);
+				if (Channel != SelectedMedia) SelectMedia(Channel);
 			})
 			[
 				SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return MediaLabel(SelectedMedia); })
@@ -1372,28 +1705,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 						return SelectedMedia ? VariantPaths(SelectedMedia->Audio.Sounds) : TArray<FSoftObjectPath>();
 					}, true)
 				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(STextBlock).Text(LOCTEXT("MediaVolume", "Volume proposé — écoute isolée (multiplicateur)"))
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SSpinBox<float>).MinValue(0.f).MaxValue(10.f).MinSliderValue(0.f).MaxSliderValue(2.f)
-					.Value_Lambda([this]() { return MediaVolume; })
-					.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld; })
-					.OnValueChanged_Lambda([this](float Value) { StopMedia(); MediaVolume = Value; })
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(STextBlock).Text(LOCTEXT("MediaPitch", "Pitch proposé — écoute isolée (multiplicateur)"))
-				]
-				+ SVerticalBox::Slot().AutoHeight()
-				[
-					SNew(SSpinBox<float>).MinValue(.01f).MaxValue(10.f).MinSliderValue(.5f).MaxSliderValue(2.f)
-					.Value_Lambda([this]() { return MediaPitch; })
-					.IsEnabled_Lambda([this]() { return SelectedMedia && !SelectedMedia->Audio.Sounds.IsEmpty() && GEditor && !GEditor->PlayWorld; })
-					.OnValueChanged_Lambda([this](float Value) { StopMedia(); MediaPitch = Value; })
-				]
+				+ SVerticalBox::Slot().AutoHeight()[MakeAudioTrialControls()]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 				[
 					SNew(SHorizontalBox)
@@ -1692,21 +2004,54 @@ FText SGridItemWorkshop::MediaDetails() const
 void SGridItemWorkshop::RefreshMedia()
 {
 	StopMedia();
+	const bool bSameItem = MediaItemId == Session.GetView().Item.ItemId;
+	MediaItemId = Session.GetView().Item.ItemId;
+	const auto PreviousChannels = MoveTemp(MediaChannels);
+	const auto PreviousSelection = SelectedMedia;
+	const auto PreviousMotion = MotionTrial;
 	SelectedMedia.Reset();
-	if (MediaCombo) MediaCombo->ClearSelection();
 	Session.GetMediaChannels(MediaChannels, UnresolvedMediaBindings);
+	MotionTrial = FGridWorkshopMotionTrial();
+	TSharedPtr<FGridWorkshopMediaChannel> Selection;
+	if (bSameItem)
+	{
+		for (const auto& Row : MediaChannels)
+		{
+			if (const auto* Previous = PreviousChannels.FindByPredicate(
+					[&Row](const auto& Old)
+					{
+						return Row->Matches(*Old);
+					}))
+			{
+				Row->KeepProposals(**Previous);
+				if (*Previous == PreviousSelection)
+					Selection = Row;
+			}
+		}
+	}
 	if (MediaCombo)
 	{
 		MediaCombo->RefreshOptions();
 	}
-	const auto* FirstAudio = MediaChannels.FindByPredicate([](const TSharedPtr<FGridWorkshopMediaChannel>& Channel)
+	if (!Selection)
 	{
-		return Channel && !Channel->Audio.Sounds.IsEmpty();
-	});
-	const TSharedPtr<FGridWorkshopMediaChannel> First = FirstAudio ? *FirstAudio :
-		(MediaChannels.IsEmpty() ? TSharedPtr<FGridWorkshopMediaChannel>() : MediaChannels[0]);
-	SelectMedia(First);
-	if (MediaCombo && First) MediaCombo->SetSelectedItem(First);
+		const auto* FirstAudio = MediaChannels.FindByPredicate(
+			[](const auto& Channel)
+			{
+				return !Channel->Audio.Sounds.IsEmpty();
+			});
+		Selection = FirstAudio ? *FirstAudio : (MediaChannels.IsEmpty() ? nullptr : MediaChannels[0]);
+	}
+	SelectMedia(Selection);
+	if (bSameItem && PreviousMotion.ActionId == MotionTrial.ActionId && !MotionTrial.ActionId.IsNone())
+	{
+		auto SourceCheck = PreviousMotion;
+		SourceCheck.Proposed = MotionTrial.Source;
+		if (!SourceCheck.IsActive())
+			MotionTrial.Proposed = PreviousMotion.Proposed;
+	}
+	if (MediaCombo)
+		MediaCombo->SetSelectedItem(Selection);
 	RefreshDualCandidates();
 }
 
@@ -1719,8 +2064,9 @@ void SGridItemWorkshop::SelectMedia(TSharedPtr<FGridWorkshopMediaChannel> Channe
 	StrikeAttackVariant = 1;
 	StrikeImpactVariant = StrikeAttackVFX = StrikeImpactVFX = 1;
 	ProjectileVariants = FGridWorkshopProjectileVariants();
-	ResetMediaTrial();
-	ResetMotionTrial();
+	if (!SelectedMedia || MotionTrial.ActionId != SelectedMedia->ActionId)
+		ResetMotionTrial();
+	UpdateContactPreview();
 }
 
 void SGridItemWorkshop::StopMedia()
@@ -1768,7 +2114,8 @@ FReply SGridItemWorkshop::PlayMedia()
 		MediaStatus = LOCTEXT("MissingAudio", "Variante non configurée.");
 		return FReply::Handled();
 	}
-	if (!StartAudioVoice(Reference, MediaVolume, MediaPitch, MediaAudio))
+	const auto& Audio = SelectedMedia->ProposedAudio;
+	if (!Audio.IsValid() || !StartAudioVoice(Reference, Audio.VolumeMultiplier, FMath::Lerp(Audio.PitchMin, Audio.PitchMax, .5f), MediaAudio))
 	{
 		MediaStatus = LOCTEXT("AudioUnavailable", "Son ou périphérique indisponible (hors PIE uniquement).");
 		return FReply::Handled();
@@ -1801,14 +2148,22 @@ bool SGridItemWorkshop::StartAudioVoice(TSoftObjectPtr<USoundBase> Reference, fl
 FReply SGridItemWorkshop::PlayVFX()
 {
 	StopMedia();
-	if (!SelectedMedia || !PreviewViewport.IsValid() || PreviewResult != EGridItemPreviewResult::Ready ||
-		!GEditor || GEditor->PlayWorld ||
-		!PreviewViewport->PlayEventVFX(MediaVFXTrial.Project(SelectedMedia->VFX), VFXVariant - 1, SelectedMedia->Event == FName(TEXT("Attack"))))
+	const bool bImpact = SelectedMedia && (SelectedMedia->Event == TEXT("ImpactHit") || SelectedMedia->Event == TEXT("ImpactMiss"));
+	FTransform Target;
+	if (bImpact && PreviewViewport.IsValid())
+	{
+		auto Settings = ContactSettings;
+		Settings.bShowTarget &= bTechnicalView;
+		Target = PreviewViewport->PrepareStrikeContact(Settings);
+	}
+	if (!SelectedMedia || !PreviewViewport.IsValid() || PreviewResult != EGridItemPreviewResult::Ready || !GEditor || GEditor->PlayWorld ||
+		!PreviewViewport->PlayEventVFX(
+			SelectedMedia->ProposedVFX, VFXVariant - 1, SelectedMedia->Event == TEXT("Attack"), false, bImpact ? &Target : nullptr, false, bImpact))
 	{
 		MediaStatus = LOCTEXT("VFXUnavailable", "Effet non disponible (asset, socket, scène ou PIE).");
 		return FReply::Handled();
 	}
-	MediaStatus = MediaVFXTrial.IsActive() ? LOCTEXT("VFXTrialStarted", "Effet lancé sur la vue A — proposition locale.") : LOCTEXT("VFXStarted", "Effet lancé sur la vue A — aperçu isolé.");
+	MediaStatus = LOCTEXT("VFXStarted", "Effet lancé sur la vue A — aperçu isolé.");
 	return FReply::Handled();
 }
 
@@ -1835,6 +2190,7 @@ FReply SGridItemWorkshop::PlayStrike()
 		MediaStatus = LOCTEXT("InvalidMotionTrial", "Proposition de mouvement invalide.");
 		return FReply::Handled();
 	}
+	StrikePlan.ApplyMediaProposals(MediaChannels);
 	if (!PrepareStrikeMedia(StrikePlan, StrikeAttackVariant, StrikeImpactVariant)) return FReply::Handled();
 	StrikeContactPose = PreviewViewport->PrepareStrikeContact(ContactSettings);
 	TimedPlayback = ETimedPlayback::Strike;
@@ -1889,6 +2245,8 @@ FReply SGridItemWorkshop::PlayDual()
 		MediaStatus = LOCTEXT("DualUnavailable", "Paire ou scénario de double frappe non résolu.");
 		return FReply::Handled();
 	}
+	for (auto& Strike : DualPlan.Strikes)
+		Strike.Strike.ApplyMediaProposals(MediaChannels);
 	if (!DualPlan.Strikes.IsEmpty() && !MotionTrial.Apply(DualPlan.Strikes[0].ActionId, true, DualPlan.Strikes[0].Strike))
 	{
 		StopMedia();
@@ -1996,7 +2354,8 @@ void SGridItemWorkshop::EmitStrike(const FGridWorkshopStrikePlan& Plan, bool bIm
 	if (Playback.bVFX)
 	{
 		const bool bValid = VFX.Systems.IsValidIndex(SystemIndex);
-		const bool bStarted = bValid && PreviewViewport->PlayEventVFX(VFX, SystemIndex, !bImpact, false, bImpact ? &StrikeContactPose : nullptr, bOffHand);
+		const bool bStarted =
+			bValid && PreviewViewport->PlayEventVFX(VFX, SystemIndex, !bImpact, false, bImpact ? &StrikeContactPose : nullptr, bOffHand, bImpact);
 		RecordMedia(*Stage, TEXT("Niagara"), SystemIndex, VFX.Systems.Num(), bValid ? VFX.Systems[SystemIndex].ToSoftObjectPath() : FSoftObjectPath(), bStarted);
 		if (!bStarted) StrikeWarnings += FString::Printf(TEXT("\n%s : VFX %s"), *Stage, bValid ? TEXT("indisponible") : TEXT("non configuré"));
 	}
@@ -2074,8 +2433,8 @@ FReply SGridItemWorkshop::PlayDefense()
 		MediaStatus = LOCTEXT("DefenseVariantInvalid", "Variante de défense hors limites.");
 		return FReply::Handled();
 	}
-	PreloadCue(Channel.Audio, Channel.VFX, AudioIndex, SystemIndex);
-	EmitCue(Channel.Audio, Channel.VFX, AudioIndex, SystemIndex, MediaAudio, *Channel.Event.ToString());
+	PreloadCue(SelectedMedia->ProposedAudio, SelectedMedia->ProposedVFX, AudioIndex, SystemIndex);
+	EmitCue(SelectedMedia->ProposedAudio, SelectedMedia->ProposedVFX, AudioIndex, SystemIndex, MediaAudio, *Channel.Event.ToString());
 	const TCHAR* Scenario = Channel.bPreviewOnlyWithoutReserve
 		? TEXT(" — audition expérimentale : aucune réserve magique en production, aucun déclenchement en combat.")
 		: TEXT(" — démonstration : aucune absorption calculée.");
@@ -2097,6 +2456,23 @@ FReply SGridItemWorkshop::PlayProjectile()
 	{
 		MediaStatus = LOCTEXT("ProjectileVariantInvalid", "Index de projectile hors variantes authorées.");
 		return FReply::Handled();
+	}
+	for (const auto& Channel : MediaChannels)
+	{
+		if (Channel->ActionId != SelectedMedia->ActionId)
+			continue;
+		if (Channel->Event == TEXT("ProjectileRelease"))
+		{
+			ProjectilePlan.Cues.ReleaseAudio = Channel->ProposedAudio;
+			ProjectilePlan.Cues.ReleaseVFX = Channel->ProposedVFX;
+		}
+		else if (Channel->Event == TEXT("ProjectileCollision"))
+		{
+			ProjectilePlan.Cues.CollisionAudio = Channel->ProposedAudio;
+			ProjectilePlan.Cues.CollisionVFX = Channel->ProposedVFX;
+		}
+		else if (Channel->Event == TEXT("ProjectileStop"))
+			ProjectilePlan.Cues.StopVFX = Channel->ProposedVFX;
 	}
 	const auto& Cues = ProjectilePlan.Cues;
 	PreloadCue(Cues.ReleaseAudio, Cues.ReleaseVFX, ProjectileVariants.ReleaseAudio - 1, ProjectileVariants.ReleaseVFX - 1);
@@ -2173,8 +2549,7 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 
 void SGridItemWorkshop::OnBeginPIE(bool)
 {
-	ResetMediaTrial();
-	ResetMotionTrial();
+	StopMedia();
 	if (FinishTrial.IsActive())
 	{
 		FinishTrial.ResetAll();
@@ -2227,6 +2602,7 @@ void SGridItemWorkshop::RefreshSelection(bool bRecenter)
 		Context = EGridWorkshopContext::Examination;
 	}
 	PreviewResult = PreviewViewport->Display(Session.GetView(), bRecenter, Context);
+	UpdateContactPreview();
 	UpdateAssets();
 	DetailsText = BuildDetails(Session.GetView(), *PreviewViewport, PreviewResult);
 	if (bRecenter || bContextUnavailable || !Session.GetView().HasLevel())
@@ -2468,22 +2844,23 @@ FGridWorkshopReport SGridItemWorkshop::BuildReport() const
 	{
 		const auto& C = *SelectedMedia;
 		Report.Add(TEXT("Canal"), TEXT("Action / présentation / événement"), C.ActionId.ToString(), C.PresentationId.ToString(), C.Event.ToString());
-		Report.Add(TEXT("Audio isolé"), TEXT("Volume (×)"), N(C.Audio.VolumeMultiplier), N(MediaVolume));
-		Report.Add(TEXT("Audio isolé"), TEXT("Pitch (×)"), N(FMath::Lerp(C.Audio.PitchMin, C.Audio.PitchMax, .5f)), N(MediaPitch),
-			TEXT("Plage native : ") + N(C.Audio.PitchMin) + TEXT("–") + N(C.Audio.PitchMax));
+		Report.Add(TEXT("Canal"), TEXT("Audio"), NativePropertyPath(false).ToString());
+		Report.Add(TEXT("Canal"), TEXT("Niagara"), NativePropertyPath(true).ToString());
+		Report.Add(TEXT("Audio"), TEXT("VolumeMultiplier"), N(C.Audio.VolumeMultiplier), N(C.ProposedAudio.VolumeMultiplier));
+		Report.Add(TEXT("Audio"), TEXT("PitchMin"), N(C.Audio.PitchMin), N(C.ProposedAudio.PitchMin));
+		Report.Add(TEXT("Audio"), TEXT("PitchMax"), N(C.Audio.PitchMax), N(C.ProposedAudio.PitchMax));
 		TSoftObjectPtr<USoundBase> Sound;
 		Report.Add(TEXT("Audio isolé"), TEXT("Variante"), FString::FromInt(MediaVariant), {},
 			C.TrySelectAudio(MediaVariant - 1, Sound) ? Sound.ToSoftObjectPath().ToString() : FString(TEXT("Non configurée")));
-		const auto P = MediaVFXTrial.Project(C.VFX);
-		Report.Add(TEXT("Niagara isolé"), TEXT("Position (cm)"), C.VFX.LocationOffset.ToString(), P.LocationOffset.ToString());
-		Report.Add(TEXT("Niagara isolé"), TEXT("Rotation (°)"), C.VFX.RotationOffset.ToString(), P.RotationOffset.ToString());
-		Report.Add(TEXT("Niagara isolé"), TEXT("Échelle (×)"), C.VFX.Scale.ToString(), P.Scale.ToString());
-		Report.Add(TEXT("Niagara isolé"), TEXT("Socket"), C.VFX.SocketName.ToString(), P.SocketName.ToString(),
+		const auto& P = C.ProposedVFX;
+		Report.Add(TEXT("Niagara isolé"), TEXT("LocationOffset"), C.VFX.LocationOffset.ToString(), P.LocationOffset.ToString());
+		Report.Add(TEXT("Niagara isolé"), TEXT("RotationOffset"), C.VFX.RotationOffset.ToString(), P.RotationOffset.ToString());
+		Report.Add(TEXT("Niagara isolé"), TEXT("Scale"), C.VFX.Scale.ToString(), P.Scale.ToString());
+		Report.Add(TEXT("Niagara isolé"), TEXT("SocketName"), C.VFX.SocketName.ToString(), P.SocketName.ToString(),
 			TEXT("Attache native : ") + FString(YesNo(C.VFX.bAttachToHeldItem)));
 		TSoftObjectPtr<UNiagaraSystem> System;
 		Report.Add(TEXT("Niagara isolé"), TEXT("Variante"), FString::FromInt(VFXVariant), {},
 			C.TrySelectVFX(VFXVariant - 1, System) ? System.ToSoftObjectPath().ToString() : FString(TEXT("Non configurée")));
-		Report.Add(TEXT("Canal"), TEXT("Portée"), TEXT("Audio et Niagara isolés ; propositions non appliquées aux séquences"));
 	}
 	if (!MotionTrial.ActionId.IsNone())
 	{
@@ -2491,11 +2868,12 @@ FGridWorkshopReport SGridItemWorkshop::BuildReport() const
 		const auto& P = MotionTrial.Proposed;
 		Report.Add(TEXT("Mouvement"), TEXT("Action"), MotionTrial.ActionId.ToString(), {}, TEXT("Main principale seulement"));
 		Report.Add(TEXT("Mouvement"), TEXT("Animation native"), YesNo(S.bAnimateHeldItem));
-		Report.Add(TEXT("Mouvement"), TEXT("Durée (s)"), N(S.MotionDurationSeconds), N(P.MotionDurationSeconds));
-		Report.Add(TEXT("Mouvement"), TEXT("Impact (s)"), N(S.ImpactDelaySeconds), N(P.ImpactDelaySeconds), bDelayedStrike ? TEXT("Séquencé") : TEXT("Impact immédiat en frappe simple"));
-		Report.Add(TEXT("Mouvement"), TEXT("Récupération (s)"), N(S.RecoveryDelaySeconds), N(P.RecoveryDelaySeconds));
-		Report.Add(TEXT("Mouvement"), TEXT("Amplitude (cm)"), S.PeakLocationOffset.ToString(), P.PeakLocationOffset.ToString());
-		Report.Add(TEXT("Mouvement"), TEXT("Rotation (°)"), S.PeakRotationOffset.ToString(), P.PeakRotationOffset.ToString());
+		Report.Add(TEXT("Mouvement"), TEXT("MotionDurationSeconds"), N(S.MotionDurationSeconds), N(P.MotionDurationSeconds));
+		Report.Add(TEXT("Mouvement"), TEXT("ImpactDelaySeconds"), N(S.ImpactDelaySeconds), N(P.ImpactDelaySeconds),
+			bDelayedStrike ? TEXT("Séquencé") : TEXT("Impact immédiat en frappe simple"));
+		Report.Add(TEXT("Mouvement"), TEXT("RecoveryDelaySeconds"), N(S.RecoveryDelaySeconds), N(P.RecoveryDelaySeconds));
+		Report.Add(TEXT("Mouvement"), TEXT("PeakLocationOffset"), S.PeakLocationOffset.ToString(), P.PeakLocationOffset.ToString());
+		Report.Add(TEXT("Mouvement"), TEXT("PeakRotationOffset"), S.PeakRotationOffset.ToString(), P.PeakRotationOffset.ToString());
 	}
 	Report.Add(TEXT("Double frappe"), TEXT("Intervalle minimal (s)"), N(SourceStrikeInterval), N(ProposedStrikeInterval));
 	Report.Add(TEXT("Double frappe"), TEXT("Main secondaire"), OffId.ToString(), FString::FromInt(OffLevel));

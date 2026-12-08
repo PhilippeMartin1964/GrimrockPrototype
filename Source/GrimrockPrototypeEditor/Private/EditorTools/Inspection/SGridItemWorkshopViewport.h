@@ -36,8 +36,9 @@ public:
 	void MatchFraming(const SGridItemWorkshopViewport& Other);
 	bool HasOrbitTarget() const { return Orbit.bReady; }
 	UStaticMeshComponent* GetMesh() const;
-	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true,
-		const FTransform* CuePose = nullptr, bool bOffHand = false);
+	void SetTechnicalView(bool bEnabled);
+	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true, const FTransform* CuePose = nullptr,
+		bool bOffHand = false, bool bWorldOffset = false);
 	bool PrepareDualPreview(const FGridItemInspectionView& OffView);
 	void ClearDualPreview();
 	FTransform PrepareStrikeContact(const FGridWorkshopContactSettings& Settings);

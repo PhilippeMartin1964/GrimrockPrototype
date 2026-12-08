@@ -196,28 +196,43 @@ bool FGridEditorItemWorkshopMediaTrialTest::RunTest(const FString&)
 	const auto* Attack = Channels.FindByPredicate([](const auto& Row) { return Row->Event == FName(TEXT("ImpactHit")) && !Row->VFX.Systems.IsEmpty(); });
 	if (!TestTrue(TEXT("Real VFX channel"), Attack != nullptr)) return false;
 	const FGridVFXVariants Source = (*Attack)->VFX;
-	FGridWorkshopVFXTrial Trial;
-	TestFalse(TEXT("Neutral by default"), Trial.IsActive());
-	Trial.Offset = FVector(10., -5., 20.);
-	Trial.Rotation = FRotator(12., 24., 36.);
-	Trial.Scale = 1.5f;
-	Trial.Socket = FName(TEXT("TrialSocket"));
-	const FGridVFXVariants Proposed = Trial.Project(Source);
-	TestTrue(TEXT("Native systems retained"), Proposed.Systems == Source.Systems);
-	TestTrue(TEXT("Attachment policy retained"), Proposed.bAttachToHeldItem == Source.bAttachToHeldItem);
-	TestTrue(TEXT("Local position"), Proposed.LocationOffset.Equals(Source.LocationOffset + Trial.Offset));
-	TestTrue(TEXT("Local rotation"), Proposed.RotationOffset.Equals(Source.RotationOffset + Trial.Rotation));
-	TestTrue(TEXT("Local scale"), Proposed.Scale.Equals(Source.Scale * 1.5));
-	TestEqual(TEXT("Local socket"), Proposed.SocketName, FName(TEXT("TrialSocket")));
-	TestTrue(TEXT("Source untouched"), (*Attack)->VFX.LocationOffset.Equals(Source.LocationOffset) &&
-		(*Attack)->VFX.RotationOffset.Equals(Source.RotationOffset) && (*Attack)->VFX.Scale.Equals(Source.Scale) &&
-		(*Attack)->VFX.SocketName == Source.SocketName);
-	TestTrue(TEXT("Active trial"), Trial.IsActive());
-	Trial = FGridWorkshopVFXTrial();
-	const auto Reset = Trial.Project(Source);
-	TestFalse(TEXT("Reset inactive"), Trial.IsActive());
-	TestTrue(TEXT("Reset exact native transform"), Reset.LocationOffset.Equals(Source.LocationOffset) &&
-		Reset.RotationOffset.Equals(Source.RotationOffset) && Reset.Scale.Equals(Source.Scale) && Reset.SocketName == Source.SocketName);
+	const auto& Channel = *Attack;
+	TestEqual(TEXT("Native property path"), Channel->PropertyPath(true), FString(TEXT("ImpactHitVFX")));
+	TestTrue(TEXT("Proposed scale starts at native values"), Channel->ProposedVFX.Scale.Equals(Source.Scale));
+	Channel->ProposedVFX.LocationOffset = FVector(10., -5., 20.);
+	Channel->ProposedVFX.RotationOffset = FRotator(12., 24., 36.);
+	Channel->ProposedVFX.Scale = FVector(.2, .3, .4);
+	Channel->ProposedAudio.VolumeMultiplier = .42f;
+	Channel->ProposedAudio.PitchMin = .75f;
+	Channel->ProposedAudio.PitchMax = .9f;
+	auto Refreshed = *Channel;
+	Refreshed.Restore();
+	Refreshed.KeepProposals(*Channel);
+	TestTrue(TEXT("Refreshing the same native channel retains the proposal"), Refreshed.ProposedVFX.Scale.Equals(FVector(.2, .3, .4)));
+	Refreshed.VFX.Scale = FVector(.5);
+	Refreshed.Restore();
+	Refreshed.KeepProposals(*Channel);
+	TestTrue(TEXT("Native changes invalidate only the corresponding proposal"), Refreshed.ProposedVFX.Scale.Equals(Refreshed.VFX.Scale));
+	TestEqual(TEXT("An unchanged audio source still retains its proposal"), Refreshed.ProposedAudio.VolumeMultiplier, .42f);
+	FGridWorkshopStrikePlan Plan;
+	if (!TestTrue(TEXT("Canonical strike"), Session.ResolveStrike(Channel->ActionId, true, false, EGridAttackImpactSurface::Unknown, true, Plan)))
+		return false;
+	Plan.ApplyMediaProposals(Channels);
+	TestTrue(TEXT("Native systems retained"), Plan.ImpactVFX.Systems == Source.Systems);
+	TestTrue(TEXT("Absolute impact location"), Plan.ImpactVFX.LocationOffset.Equals(Channel->ProposedVFX.LocationOffset));
+	TestTrue(TEXT("Absolute impact rotation"), Plan.ImpactVFX.RotationOffset.Equals(Channel->ProposedVFX.RotationOffset));
+	TestTrue(TEXT("Independent scale axes reach the strike"), Plan.ImpactVFX.Scale.Equals(FVector(.2, .3, .4)));
+	TestEqual(TEXT("Proposed volume reaches the resolved impact"), Plan.ImpactAudio().VolumeMultiplier, .42f);
+	TestEqual(TEXT("Proposed pitch bounds reach the resolved impact"), Plan.ImpactAudio().PitchMax, .9f);
+	TestTrue(TEXT("Source untouched"),
+		Channel->VFX.LocationOffset.Equals(Source.LocationOffset) && Channel->VFX.RotationOffset.Equals(Source.RotationOffset) &&
+			Channel->VFX.Scale.Equals(Source.Scale));
+	Channel->Restore();
+	Plan.ApplyMediaProposals(Channels);
+	TestTrue(TEXT("Reset restores native transform"),
+		Plan.ImpactVFX.LocationOffset.Equals(Source.LocationOffset) && Plan.ImpactVFX.RotationOffset.Equals(Source.RotationOffset) &&
+			Plan.ImpactVFX.Scale.Equals(Source.Scale));
+	TestEqual(TEXT("Reset restores native audio"), Plan.ImpactAudio().VolumeMultiplier, Channel->Audio.VolumeMultiplier);
 	return !HasAnyErrors();
 }
 
