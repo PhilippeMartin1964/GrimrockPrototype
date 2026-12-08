@@ -12,6 +12,7 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "NiagaraWorldManager.h"
 #include "Input/Events.h"
 #include "Input/Reply.h"
 #include "InputCoreTypes.h"
@@ -368,8 +369,18 @@ bool SGridItemWorkshopViewport::PlayEventVFX(const FGridVFXVariants& VFX, int32 
 		const FTransform Transform = CuePose
 			? FTransform(CuePose->Rotator() + VFX.RotationOffset, CuePose->TransformPositionNoScale(VFX.LocationOffset), VFX.Scale)
 			: WorkshopEventTransform(VFX, Actor->GetPresentationBounds().Origin);
-		Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Actor, System, Transform.GetLocation(),
-			Transform.Rotator(), Transform.GetScale3D(), true, true, ENCPoolMethod::None, true);
+		if (!FNiagaraWorldManager::Get(World)->ShouldPreCull(System, Transform.GetLocation()))
+		{
+			// SpawnSystemAtLocation uses WorldSettings, which is hidden in the editor preview.
+			// Give the cue the visible preview actor as owner, then keep it fixed in world space.
+			Spawned = UNiagaraFunctionLibrary::SpawnSystemAttached(System, Mesh, NAME_None, Transform.GetLocation(), Transform.Rotator(),
+				Transform.GetScale3D(), EAttachLocation::KeepWorldPosition, true, ENCPoolMethod::None, false, false);
+			if (Spawned)
+			{
+				Spawned->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+				Spawned->Activate(true);
+			}
+		}
 	}
 	if (WorkshopClient.IsValid())
 	{

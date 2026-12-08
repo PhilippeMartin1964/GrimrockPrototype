@@ -181,3 +181,15 @@ Les preuves locales sont sous `Saved/DevTemp/ARM014_05_1/`, hors du dépôt. L'a
 | `atelier-ruban.jpg` | `eee9c157b6627c0152efa1e9d85e0f9ea2238c4530c97ac40517516472f839e2` |
 | `pie-ruban.png` | `09883ad95e817d71c455fc3eae979495bc1b30605ee6b7acca95b89df4e08ab8` |
 | `pie-controle.png` | `ba5f081d3df464a18f2b64142aaad9b9dec5170eccff5b22ef6994cf5301b4ef` |
+
+### ARM014.05.3 — visibilité du Niagara d’impact (08.12.2026)
+
+`NS_Armament_Contact` rend ses sprites et rubans dans l’éditeur Niagara natif. Les trois émetteurs CPU utilisent les matériaux Niagara par défaut. Le leader transmet ses positions au ruban par `LocationEvent`. Le Sim Cache de l’atelier à 0,133 s relève 100 sprites de burst, 10 particules du leader et 80 particules du ruban, avec des positions distinctes et des bounds dynamiques non vides. En PIE, le système termine vers 2,50 s.
+
+Dans l’atelier, `SpawnSystemAtLocation` donnait au composant le `WorldSettings` du monde de prévisualisation comme propriétaire. Cet acteur est masqué dans l’éditeur. À position et échelle identiques (offset Z de 60 cm, échelle de 0,18), donner le composant à l’acteur visible de l’atelier rétablit le rendu. Le composant est détaché avant activation et conserve sa transformation monde, le contrôle de distance au point de lancement et la destruction automatique.
+
+Le catalogue référence ce Niagara dans neuf profils d’impact, ainsi que pour des parades, des blocages et des collisions de projectiles. La correction porte sur le lancement des effets en position monde dans l’atelier. L’orientation locale ARM014 reste dans le catalogue, dont l’empreinte a été vérifiée. En PIE, `WorldSettings` est visible et le chemin d’impact de jeu rend déjà le burst.
+
+Les comparatifs D3D12 se trouvent dans `Saved/DevTemp/ARM014_05_3/`. À 0,133 s, le masquage du seul composant d’impact retire les sprites et rubans en aperçu isolé (`atelier-isole-avec.png`, `atelier-isole-sans.png`), après le retour au repos de la frappe séquencée (`atelier-sequence-avec.png`, `atelier-sequence-sans.png`), et sur une attaque N1 de la main principale contre un rat géant dans `L_Dungeon` (`pie-impact-avec.png`, `pie-impact-sans.png`). En PIE, l’attaque inflige 6 dégâts et le sillage de la lame reste visible dans les deux captures.
+
+Validation locale UE 5.5.4 Development Editor et 35 tests Automation d’atelier, de présentation et d’armement réussis, dont deux avec avertissements.
