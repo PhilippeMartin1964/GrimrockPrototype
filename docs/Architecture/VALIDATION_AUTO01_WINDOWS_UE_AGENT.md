@@ -61,6 +61,14 @@ Get-Content "$env:LOCALAPPDATA\GrimrockPrototype\UEValidationAgent\Agent.latest.
 
 Les fichiers des sessions sont dans `%LOCALAPPDATA%\GrimrockPrototype\UEValidationAgent\Runs`. Les journaux comprennent les erreurs du compilateur, de l'éditeur Unreal et des tests Automation. Le tableau de bord GitHub affiche `UE5.5.4/LocalAuto`, accompagné d'une issue `[UEValidation]` lorsqu'un commit échoue.
 
+## VALIDATION-CLEANUP01 — Rétention des sessions
+
+L'agent ne conserve que la session référencée par `state.json`. Après écriture atomique de cet état et sous le mutex existant, il supprime les anciens sous-répertoires de `Runs` dont le nom correspond exactement au format généré par l'agent. Le chemin conservé doit exister dans `Runs`. Les chemins inconnus, liens/jonctions, dépôts Git imbriqués et racines moteur, projet et worktree sont protégés. Un refus est journalisé et le nettoyage est retenté sur le chemin de commit déjà traité. Aucune archive ni copie de sécurité n'est créée.
+
+Le worktree permanent reste sur D: ; l'état et la dernière session restent dans LOCALAPPDATA. Les données de récupération préexistantes, les sauvegardes joueur et les autres données hors `Runs` ne sont pas concernées. Les versions de l'agent et les packages relèvent d'un nettoyage distinct.
+
+`Scripts/TestUEValidationRetention.ps1` vérifie la fonction de production sur des données synthétiques jetables, avant la compilation de chaque nouveau SHA. La recette locale consiste à vérifier le test, le marqueur `[VALIDATION-CLEANUP01]` dans `Agent.latest.log` et le nombre de sessions dans `Runs`.
+
 ## Diagnostics et sécurité
 
 En cas d'erreur de compilation, l'issue publique peut afficher **le nom de fichier source, le numéro de ligne et un code MSVC**. Pour Automation, seuls des noms de tests `Grimrock.*` contrôlés et des compteurs d'échecs sont autorisés. Le diagnostic de la compétence `Skill_Traps` utilise une liste blanche des identifiants de compétences et des catégories de contrôles.

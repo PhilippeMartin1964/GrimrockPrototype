@@ -31,6 +31,73 @@ function Save-JsonAtomic {
     Move-Item -LiteralPath $Temp -Destination $Path -Force
 }
 
+# VALIDATION-CLEANUP01: called only under the agent mutex, after state.json is saved.
+function Remove-ObsoleteValidationRuns {
+    param([string]$StateRoot, [string]$Keep, [string[]]$ProtectedRoots)
+    $Runs = [IO.Path]::GetFullPath((Join-Path $StateRoot 'Runs')).TrimEnd('\')
+    if ([string]::IsNullOrWhiteSpace($Keep)) { throw 'Retention: session active absente.' }
+    $Keep = [IO.Path]::GetFullPath($Keep).TrimEnd('\')
+    $Pattern = '^[0-9a-f]{12}-[0-9]{8}-[0-9]{6}$'
+    if ((Split-Path -Parent $Keep) -ine $Runs -or (Split-Path -Leaf $Keep) -cnotmatch $Pattern) {
+        throw 'Retention: session active hors du repertoire Runs.'
+    }
+    foreach ($Protected in $ProtectedRoots) {
+        $Path = [IO.Path]::GetFullPath($Protected).TrimEnd('\')
+        if ($Runs -ieq $Path -or
+            $Runs.StartsWith($Path + '\', [StringComparison]::OrdinalIgnoreCase) -or
+            $Path.StartsWith($Runs + '\', [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Retention: chevauchement avec un repertoire protege.'
+        }
+    }
+    for ($Directory = [IO.DirectoryInfo]::new($Keep); $null -ne $Directory; $Directory = $Directory.Parent) {
+        $Item = Get-Item -LiteralPath $Directory.FullName -Force -ErrorAction Stop
+        if (-not $Item.PSIsContainer -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw 'Retention: chemin non ordinaire.'
+        }
+    }
+    $Removed = 0
+    $Refused = 0
+    foreach ($Target in @(Get-ChildItem -LiteralPath $Runs -Directory -Force -ErrorAction Stop)) {
+        if ($Target.FullName -ieq $Keep -or $Target.Name -cnotmatch $Pattern) { continue }
+        try {
+            # Inspect one level at a time without following links.
+            $Pending = New-Object 'System.Collections.Generic.Stack[System.IO.DirectoryInfo]'
+            $Pending.Push($Target)
+            while ($Pending.Count -gt 0) {
+                $Directory = $Pending.Pop()
+                if (($Directory.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    throw 'Retention: lien ou jonction refuse.'
+                }
+                foreach ($Item in @(Get-ChildItem -LiteralPath $Directory.FullName -Force -ErrorAction Stop)) {
+                    if (($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $Item.Name -ieq '.git') {
+                        throw 'Retention: lien ou depot Git refuse.'
+                    }
+                    if ($Item.PSIsContainer) { $Pending.Push($Item) }
+                }
+            }
+            Remove-Item -LiteralPath $Target.FullName -Recurse -Force -ErrorAction Stop
+            $Removed++
+        }
+        catch {
+            $Refused++
+            Write-Warning ('[VALIDATION-CLEANUP01] Session non supprimee : ' + $Target.Name + ' : ' + $_.Exception.Message)
+        }
+    }
+    Write-Host "[VALIDATION-CLEANUP01] Sessions supprimees : $Removed ; refusees : $Refused."
+    if ($Refused -gt 0) { throw 'Retention: certaines sessions restent a examiner.' }
+}
+
+function Invoke-ValidationRunRetention {
+    param([string]$Keep)
+    try {
+        Remove-ObsoleteValidationRuns -StateRoot $StateRoot -Keep $Keep -ProtectedRoots @($RepositoryRoot, $WorktreePath, $EngineRoot)
+    }
+    catch {
+        # Retry on the next cached-SHA cycle; do not report a false build failure.
+        Write-Warning ('[VALIDATION-CLEANUP01] Nettoyage incomplet : ' + $_.Exception.Message)
+    }
+}
+
 function Publish-CommitStatus {
     param([string]$Sha, [string]$State, [string]$Description, [string]$Context = 'UE5.5.4/LocalAuto')
     $Description = $Description.Substring(0, [Math]::Min(135, $Description.Length))
@@ -615,6 +682,7 @@ try {
     if ($Previous -and $Previous.sha -eq $Sha -and $Previous.automation_filter -eq $AutomationFilter -and
         $Previous.result -in @('success', 'failure')) {
         Write-Host "[VALIDATION-AUTO01] Commit deja traite : $Sha ($($Previous.result))."
+        Invoke-ValidationRunRetention -Keep $Previous.run_directory
         return
     }
 
@@ -634,6 +702,7 @@ try {
     $InspectionPIECompleted = $false
     $InspectionCookStarted = $false
     $InspectionCookCompleted = $false
+    $RetentionVerified = $false
 
     try {
         Publish-CommitStatus -Sha $Sha -State 'pending' -Description "Validation Windows en cours : $PublicFilter"
@@ -700,6 +769,8 @@ try {
             throw 'SDK_SELECTION: helper has invalid PowerShell syntax.'
         }
         & $SdkSelector -WorktreePath $WorktreePath
+        & (Join-Path $WorktreePath 'Scripts\TestUEValidationRetention.ps1')
+        $RetentionVerified = $true
         $ValidatePath = Join-Path $WorktreePath 'Scripts\ValidateUE.ps1'
         if (-not (Test-Path -LiteralPath $ValidatePath -PathType Leaf)) { throw "Harness UE introuvable : $ValidatePath" }
         Write-Host "[VALIDATION-AUTO01] Validation $Sha : $AutomationFilter"
@@ -943,6 +1014,7 @@ try {
             sha = $Sha; result = $Result; phase = $Phase; exit_code = $ExitCode; automation_filter = $AutomationFilter
             timestamp = (Get-Date).ToString('o'); run_directory = $RunDir; error = $RunError
         }
+        if ($RetentionVerified) { Invoke-ValidationRunRetention -Keep $RunDir }
     }
     if ($Result -ne 'success') { throw "Validation automatique $Sha en echec. $RunError" }
 }
