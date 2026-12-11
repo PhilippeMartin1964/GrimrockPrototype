@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.62 — preuve native et projection d'alchimie
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 Parent binaire : `4cdde5e4dbe670de0bb95efa30f36167c5a56c62` (X.61B, SilentTask + LocalAuto SUCCESS, 1997 tests réussis dont 31 avec avertissements ; recette éditeur/PIE 8/8 validée). Les 107 références du périmètre X.48 sont supprimées, registre de 38 définitions.
 
 ## Périmètre réel

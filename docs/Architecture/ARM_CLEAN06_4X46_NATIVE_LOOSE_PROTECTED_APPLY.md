@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.46 — Conversion native protégée des 44 pointeurs d'objets libres
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **Parent :** `5e79797e8234ccf392642350a84d7d30aff10818`, X.45 validé par SilentTask/LocalAuto.
 **Contenu de ce lot : code et documentation seulement.** L'asset
 `DA_GridLevel_00.uasset` n'est pas modifié par le push de X.46.

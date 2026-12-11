@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.59 — nettoyage protégé des trois overrides dormants
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 Parent binaire : `d59d3cb25dd43d02c6b14c8cad340bdf23d81896` (X.58B, 1992 tests réussis dont 30 avec avertissements, SilentTask + LocalAuto SUCCESS, éditeur/PIE 8/8 validés par le propriétaire).
 
 L'audit X.19 a établi trois listes héritées inactives dans le seul DA_GridLevel_00 :

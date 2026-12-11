@@ -1,5 +1,7 @@
 # ITEM-ARCHITECTURE-OPT01 — simplification des objets inventoriables
 
+> **Note de clôture documentaire — 11.12.2026.** Les captures temporaires de migration et anciens runs ne sont plus disponibles localement. Les commandes historiques ci-dessous ne doivent pas être relancées ; voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations). Le schéma courant et les tests permanents restent les autorités.
+
 ## Décision et périmètre
 
 Reprise autorisée par le propriétaire le 02.12.2026 après analyse de InventoryItemsUML.svg. Base exacte `9ab4423c1ac078f5753df67425e42ab5c1bfef22` : SilentTask et LocalAuto success. Au démarrage, le chantier ARM014 était suspendu au profit de cette optimisation ciblée. Le [diagramme cible initial (historique Git)](https://github.com/PhilippeMartin1964/GrimrockPrototype/blob/7757e60b92da29f7302419597ae00b52ee4b8f7a/docs/Architecture/InventoryItemsUML_Target.svg) exprimait les responsabilités et chemins de lecture souhaités, pas un nombre arbitraire de types ni une nouvelle autorité de données. Le [diagramme UML actuel](InventoryItemsUML.svg) représente désormais le résultat. Les sections de réalisation ci-dessous conservent la chronologie des décisions et preuves ; les procédures temporaires ne sont plus à exécuter.
@@ -132,7 +134,7 @@ Un premier processus Unreal a réenregistré les 19 packages sur la copie isolé
 
 ## OPT01.6 — clôture
 
-Le commit `26308853f77a817512d06ae391512c562021baee` a confirmé la parité avec le témoin archivé pour les 48 définitions et 466 projections et obtenu SilentTask, LocalAuto, InspectionGPU et InspectionPIE. Les 19 packages migrés ont été relus dans un processus Unreal distinct. Les tests natifs permanents continuent de contrôler la résolution, les 15 anciens types de Primary Asset IDs, la possession, les actions équipées et la présentation. Le commandlet de comparaison et la dépendance de l’Automation envers `Before.txt` sont retirés. La preuve de migration reste archivée sur le poste Windows.
+Le commit `26308853f77a817512d06ae391512c562021baee` a confirmé la parité avec le témoin archivé pour les 48 définitions et 466 projections et obtenu SilentTask, LocalAuto, InspectionGPU et InspectionPIE. Les 19 packages migrés ont été relus dans un processus Unreal distinct. Les tests natifs permanents continuent de contrôler la résolution, les 15 anciens types de Primary Asset IDs, la possession, les actions équipées et la présentation. Le commandlet de comparaison et la dépendance de l’Automation envers `Before.txt` sont retirés. La preuve privée de migration a été utilisée lors de la clôture ; le run historique a été supprimé le 11.12.2026. Les résultats consignés ici et les statuts GitHub restent consultables.
 
 La recette de clôture utilise la suite `Grimrock` et les contrôles Windows Examiner sur RHI réel. La persistance v27 est vérifiée par les tests de sérialisation et de rechargement de copies de test, y compris les identités physiques, les réserves d’armure, les raccourcis et les deux Readables. `Grimrock.Monsters.MON13.5.RealPIEIntegration` enchaîne New Game et Continue sur un slot isolé.
 

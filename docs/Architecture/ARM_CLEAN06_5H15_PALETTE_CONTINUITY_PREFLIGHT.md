@@ -1,5 +1,7 @@
 # ARM-CLEAN06.5H.15 — Cohérence du snapshot natif et du canari historique
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **Parent :** `0e7369ac266fd24d65e7af093e4a05c1955b629d`, validé `UE5.5.4/SilentTask` et `UE5.5.4/LocalAuto` SUCCESS.
 
 ## Rapports fournis, examinés le 21 novembre 2026

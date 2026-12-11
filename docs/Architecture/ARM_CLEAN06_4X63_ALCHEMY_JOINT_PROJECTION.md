@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.63 — projection conjointe des dix objets d'alchimie
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 Parent : `2497018bbc89616ce8f551e9faf13641677265dc` (X.62, SilentTask + LocalAuto SUCCESS). Le propriétaire a transmis les deux preuves natives le 18 novembre 2026 ; audit code 0, dépôt propre. Rapport privé `D:\GrimrockNativeSnapshots\ARM_CLEAN06_4X62\AlchemyEvidence-20261118-201511678.json`, SHA256 `48b8b1878da3b50376f01b6ea1c64d5e903433d3dd6f38f85221350a81b931ca` (copie reçue). Ne pas recopier le rapport privé complet dans le dépôt.
 
 ## État constaté

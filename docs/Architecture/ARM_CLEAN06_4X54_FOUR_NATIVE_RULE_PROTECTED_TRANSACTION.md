@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.54 — Transaction native contrôlée des quatre règles partagées
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **Parent :** `724e987c1b325eab1484bd51fc7c8d26710d8690` (X.53 validé SilentTask + LocalAuto).
 **Nature du présent lot :** ajout du commandlet UE Editor et du runner Windows protégé, sans exécuter `-Apply` et **sans modifier les packages de contenu**.
 

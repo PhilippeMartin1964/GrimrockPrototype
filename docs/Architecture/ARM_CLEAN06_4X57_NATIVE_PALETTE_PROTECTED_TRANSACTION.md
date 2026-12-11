@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.57 — Transaction native protégée de la palette unique
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **Parent :** `bd02f2b0dbb5978e216c5edbe485fc31c4ad0104`. Nécessite SilentTask et LocalAuto succès sur le parent, puis sur le propre SHA X.57 avant toute opération native.
 
 ## Périmètre

@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.46B — Résultat de la première conversion native publiée
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **État au 17 novembre 2026 : conversion binaire terminée pour les 44 objets libres de DA_GridLevel_00 ; recette PIE post-migration VALIDÉE par le propriétaire lors de la reprise X.48.**
 
 ## Preuves Windows et Git

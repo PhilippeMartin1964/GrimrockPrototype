@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.19 — audit natif des dépendances avant 06.5
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **17 novembre 2026 — ARM-CLEAN06.4 NON TERMINÉ ; 06.5 BLOQUÉE.**
 Audit du contenu et des sources de `master=ae6742b1694355bc71c3a49a4b2d6f7a408fa69d`.
 Ce parent ajoute seulement le préflight documentaire au code fonctionnel `9e8331c1`.

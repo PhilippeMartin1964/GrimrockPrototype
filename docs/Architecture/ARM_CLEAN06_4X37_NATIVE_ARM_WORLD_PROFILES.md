@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.37 — Migrateur natif des 22 profils ARM (préparé, NON exécuté)
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **Date :** 17 novembre 2026. **Parent :** 1ba63f264892b20e4fc5eb72ce39998a86fb7d7b.
 **Source déjà auditée :** ARM_CLEAN06_4X19_FINAL_LEGACY_DEPENDENCY_AUDIT.md, issue #182.
 **Autorité :** ARM_CLEAN06_4X20_ARM_WORLD_PRESENTATION_PRECUTOVER.md.

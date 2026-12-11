@@ -1,5 +1,7 @@
 # ARM-CLEAN06.5H.23 — Inventaire strict des lecteurs textuels des 48 anciennes définitions
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 ## Pourquoi cette étape est nécessaire
 
 Le groupe **post-retrait de la palette** comprend 53 packages : 48 anciennes définitions, 2 catalogues sources utilisés en authoring Editor, 2 Readables effectivement référencés par SaveGame v27 et 1 redirecteur ThrowingKnife. Les 48 identités sont couvertes par la racine canonique, et sept sauvegardes ont déjà passé la validation en mémoire. **Ce ne sont pas 53 fichiers à effacer aveuglément.**

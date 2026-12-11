@@ -1,5 +1,7 @@
 # ARM-CLEAN06.5H.16 — Retrait natif isolé de la palette et contre-audit
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **Parent :** `fff35f0d2c72f5c79f8fa3326951ac0f3d83f231` — contrôles Windows `UE5.5.4/SilentTask` et `UE5.5.4/LocalAuto` SUCCESS.
 
 ## Preuve d'entrée

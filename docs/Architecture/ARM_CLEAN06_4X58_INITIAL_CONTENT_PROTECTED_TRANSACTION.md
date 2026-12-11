@@ -1,5 +1,7 @@
 # ARM-CLEAN06.4X.58 — Cutover sûr des 18 contenus initiaux des réceptacles
 
+> **Document historique — 11.12.2026.** ARM-CLEAN06 est clôturé. Les copies privées d’audit et de migration mentionnées ci-dessous ont été supprimées définitivement. Les chemins, commandes et consignes de conservation décrivent le jalon d’origine : ils ne sont plus des prérequis actuels et ne doivent pas être réexécutés. Voir [hygiène des validations et migrations](../Technical/Consolidation.md#hygiène-des-validations-et-migrations) et le [contrat normatif courant](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
+
 **Parent exact :** `8ae270b3e3f2f90ae46e7b88a80676427e7073d6`, commit binaire X.57B, 1 991 tests réussis (30 avec avertissements), SilentTask + LocalAuto SUCCESS, recette éditeur/PIE 8/8 confirmée. X.48 : 26 pointeurs résiduels.
 
 ## Problèmes et correction
