@@ -31,6 +31,85 @@ function Save-JsonAtomic {
     Move-Item -LiteralPath $Temp -Destination $Path -Force
 }
 
+# All destructive operations below are limited to generated agent artefacts.
+function Assert-ValidationOrdinaryDirectory {
+    param([string]$Path)
+    for ($Directory = [IO.DirectoryInfo]::new($Path); $null -ne $Directory; $Directory = $Directory.Parent) {
+        $Item = Get-Item -LiteralPath $Directory.FullName -Force -ErrorAction Stop
+        if (-not $Item.PSIsContainer -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw 'Retention: chemin non ordinaire.'
+        }
+    }
+}
+
+function Remove-ValidationOwnedTree {
+    param([IO.DirectoryInfo]$Target)
+    Assert-ValidationOrdinaryDirectory -Path $Target.FullName
+    $Pending = New-Object 'System.Collections.Generic.Stack[System.IO.DirectoryInfo]'
+    $Pending.Push($Target)
+    while ($Pending.Count -gt 0) {
+        $Directory = $Pending.Pop()
+        if (($Directory.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw 'Retention: lien ou jonction refuse.'
+        }
+        foreach ($Item in @(Get-ChildItem -LiteralPath $Directory.FullName -Force -ErrorAction Stop)) {
+            if (($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $Item.Name -ieq '.git') {
+                throw 'Retention: lien ou depot Git refuse.'
+            }
+            if ($Item.PSIsContainer) { $Pending.Push($Item) }
+        }
+    }
+    Remove-Item -LiteralPath $Target.FullName -Recurse -Force -ErrorAction Stop
+}
+
+function Remove-ObsoleteValidationAgentVersions {
+    param([string]$StateRoot, [string]$ActiveScript, [datetime]$StartedAtUtc)
+    $Versions = Join-Path $StateRoot 'AgentVersions'
+    if (-not (Test-Path -LiteralPath $Versions -PathType Container)) { return }
+    $Versions = [IO.Path]::GetFullPath($Versions).TrimEnd('\')
+    $ActiveScript = [IO.Path]::GetFullPath($ActiveScript)
+    $Pattern = '^UEValidationAgent-[0-9a-f]{40}[.]ps1$'
+    # A manually invoked unversioned agent must not remove bootstrap scripts.
+    if ((Split-Path -Parent $ActiveScript) -ine $Versions -or
+        (Split-Path -Leaf $ActiveScript) -cnotmatch $Pattern) { return }
+    Assert-ValidationOrdinaryDirectory -Path $Versions
+    $Active = Get-Item -LiteralPath $ActiveScript -Force -ErrorAction Stop
+    if ($Active.PSIsContainer -or ($Active.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw 'Retention: version active non ordinaire.'
+    }
+    $Removed = 0
+    foreach ($File in @(Get-ChildItem -LiteralPath $Versions -File -Force -ErrorAction Stop)) {
+        if ($File.Name -cnotmatch $Pattern -or $File.FullName -ieq $ActiveScript -or
+            $File.LastWriteTimeUtc -ge $StartedAtUtc) { continue }
+        if (($File.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            Write-Warning '[VALIDATION-CLEANUP01] Lien dans AgentVersions ignore.'
+            continue
+        }
+        Remove-Item -LiteralPath $File.FullName -Force -ErrorAction Stop
+        $Removed++
+    }
+    Write-Host "[VALIDATION-CLEANUP01] Versions obsoletes supprimees : $Removed."
+}
+
+function Remove-ValidationInspectionPackages {
+    param([string]$VerifiedWorktree)
+    $Packages = Join-Path $VerifiedWorktree 'Saved\Packaging\InspectionCook'
+    if (-not (Test-Path -LiteralPath $Packages -PathType Container)) { return }
+    Assert-ValidationOrdinaryDirectory -Path $Packages
+    $Removed = 0
+    foreach ($Target in @(Get-ChildItem -LiteralPath $Packages -Directory -Force -ErrorAction Stop)) {
+        if ($Target.Name -cnotmatch '^[0-9a-f]{40}$') { continue }
+        try {
+            Remove-ValidationOwnedTree -Target $Target
+            $Removed++
+        }
+        catch {
+            Write-Warning ('[VALIDATION-CLEANUP01] Package non supprime : ' + $Target.Name + ' : ' + $_.Exception.Message)
+        }
+    }
+    Write-Host "[VALIDATION-CLEANUP01] Packages automatiques supprimes : $Removed."
+}
+
 # VALIDATION-CLEANUP01: called only under the agent mutex, after state.json is saved.
 function Remove-ObsoleteValidationRuns {
     param([string]$StateRoot, [string]$Keep, [string[]]$ProtectedRoots)
@@ -49,33 +128,13 @@ function Remove-ObsoleteValidationRuns {
             throw 'Retention: chevauchement avec un repertoire protege.'
         }
     }
-    for ($Directory = [IO.DirectoryInfo]::new($Keep); $null -ne $Directory; $Directory = $Directory.Parent) {
-        $Item = Get-Item -LiteralPath $Directory.FullName -Force -ErrorAction Stop
-        if (-not $Item.PSIsContainer -or ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw 'Retention: chemin non ordinaire.'
-        }
-    }
+    Assert-ValidationOrdinaryDirectory -Path $Keep
     $Removed = 0
     $Refused = 0
     foreach ($Target in @(Get-ChildItem -LiteralPath $Runs -Directory -Force -ErrorAction Stop)) {
         if ($Target.FullName -ieq $Keep -or $Target.Name -cnotmatch $Pattern) { continue }
         try {
-            # Inspect one level at a time without following links.
-            $Pending = New-Object 'System.Collections.Generic.Stack[System.IO.DirectoryInfo]'
-            $Pending.Push($Target)
-            while ($Pending.Count -gt 0) {
-                $Directory = $Pending.Pop()
-                if (($Directory.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
-                    throw 'Retention: lien ou jonction refuse.'
-                }
-                foreach ($Item in @(Get-ChildItem -LiteralPath $Directory.FullName -Force -ErrorAction Stop)) {
-                    if (($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $Item.Name -ieq '.git') {
-                        throw 'Retention: lien ou depot Git refuse.'
-                    }
-                    if ($Item.PSIsContainer) { $Pending.Push($Item) }
-                }
-            }
-            Remove-Item -LiteralPath $Target.FullName -Recurse -Force -ErrorAction Stop
+            Remove-ValidationOwnedTree -Target $Target
             $Removed++
         }
         catch {
@@ -555,6 +614,7 @@ $PublicFilter = if ($AutomationFilter -cmatch '^Grimrock(?:\.[A-Za-z0-9_]+)*(?:\
 $Mutex = [System.Threading.Mutex]::new($false, 'Local\GrimrockPrototypeUEValidationAgent')
 $HasMutex = $false
 $TranscriptStarted = $false
+$AgentStartedAtUtc = [datetime]::UtcNow
 try {
     try { $HasMutex = $Mutex.WaitOne(0) }
     catch [System.Threading.AbandonedMutexException] { $HasMutex = $true }
@@ -683,6 +743,8 @@ try {
         $Previous.result -in @('success', 'failure')) {
         Write-Host "[VALIDATION-AUTO01] Commit deja traite : $Sha ($($Previous.result))."
         Invoke-ValidationRunRetention -Keep $Previous.run_directory
+        try { Remove-ObsoleteValidationAgentVersions -StateRoot $StateRoot -ActiveScript $PSCommandPath -StartedAtUtc $AgentStartedAtUtc }
+        catch { Write-Warning ('[VALIDATION-CLEANUP01] Versions : ' + $_.Exception.Message) }
         return
     }
 
@@ -1014,7 +1076,18 @@ try {
             sha = $Sha; result = $Result; phase = $Phase; exit_code = $ExitCode; automation_filter = $AutomationFilter
             timestamp = (Get-Date).ToString('o'); run_directory = $RunDir; error = $RunError
         }
-        if ($RetentionVerified) { Invoke-ValidationRunRetention -Keep $RunDir }
+        if ($RetentionVerified) {
+            Invoke-ValidationRunRetention -Keep $RunDir
+            try { Remove-ObsoleteValidationAgentVersions -StateRoot $StateRoot -ActiveScript $PSCommandPath -StartedAtUtc $AgentStartedAtUtc }
+            catch { Write-Warning ('[VALIDATION-CLEANUP01] Versions : ' + $_.Exception.Message) }
+            try {
+                # The worktree was registered, detached and checked above. Never target the user checkout.
+                $TrackedPackages = @(Invoke-Checked -Executable 'git' -Arguments @('-C', $WorktreePath, 'ls-files', '--', 'Saved/Packaging/InspectionCook'))
+                if ($TrackedPackages.Count -ne 0) { throw 'Packages: fichiers versionnes presents.' }
+                Remove-ValidationInspectionPackages -VerifiedWorktree $WorktreePath
+            }
+            catch { Write-Warning ('[VALIDATION-CLEANUP01] Packages : ' + $_.Exception.Message) }
+        }
     }
     if ($Result -ne 'success') { throw "Validation automatique $Sha en echec. $RunError" }
 }
