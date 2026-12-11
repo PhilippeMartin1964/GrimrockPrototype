@@ -193,3 +193,25 @@ Le catalogue référence ce Niagara dans neuf profils d’impact, ainsi que pour
 Les comparatifs D3D12 se trouvent dans `Saved/DevTemp/ARM014_05_3/`. À 0,133 s, le masquage du seul composant d’impact retire les sprites et rubans en aperçu isolé (`atelier-isole-avec.png`, `atelier-isole-sans.png`), après le retour au repos de la frappe séquencée (`atelier-sequence-avec.png`, `atelier-sequence-sans.png`), et sur une attaque N1 de la main principale contre un rat géant dans `L_Dungeon` (`pie-impact-avec.png`, `pie-impact-sans.png`). En PIE, l’attaque inflige 6 dégâts et le sillage de la lame reste visible dans les deux captures.
 
 Validation locale UE 5.5.4 Development Editor et 35 tests Automation d’atelier, de présentation et d’armement réussis, dont deux avec avertissements.
+
+### ARM014.07 — recette fonctionnelle
+
+Le propriétaire a accepté la recette fonctionnelle à **10/10**. Il a refusé le rendu de l’épée flottante et de la gerbe d’impact, puis approuvé une direction plus sobre inspirée de *Legend of Grimrock 2*.
+
+### ARM014.08 — révision artistique
+
+Dans `PRES_ARM014`, `bAnimateHeldItem` vaut `false` et `AttackVFX.Systems` est vide. `ImpactHitVFX` utilise uniquement `Effects/Weapons/NS_Impact_Generic_01`, à l’échelle `(1, 1, 1)`. Le placement validé `LocationOffset (0, 0, 60) cm` est conservé.
+
+L’effet utilise un émetteur CPU, un burst de cinq sprites doux et une vitesse radiale de 30 à 60 cm/s. Les sprites font 1 à 3 cm et vivent de 0,08 à 0,15 s. Leur couleur est un gris neutre (RGB linéaire à 0,65) et leur alpha décroît linéairement de 0,25 à zéro. Le seul rendu Niagara utilise `DefaultSpriteMaterial`.
+
+La comparaison native avec le catalogue local d’origine confirme la conservation des sons et des autres réglages de `PRES_ARM014`, ainsi que celle des autres entrées et de la table de défense. Le mesh, les sockets `Motion_Grip` et `FX_BladeTip`, `NS_Sword_Attack_01`, `NS_Armament_Contact` et les catalogues de mécanique et de finitions restent disponibles.
+
+**Recette visuelle locale.** Le burst a été observé dans Niagara et dans l’atelier, en aperçu isolé puis en frappe séquencée. En PIE D3D12 dans `L_Dungeon`, l’épée N1 en main principale a raté un rat géant à 8 PV, puis lui a infligé un toucher à 8 → 1 PV et un toucher mortel à 1 → 0 PV. L’impact apparaît sur les deux touchers. Les comparatifs masquent uniquement le composant d’impact, à caméra et pose fixes. Le raté n’émet aucun impact. Les trois frappes se déroulent sans épée flottante ni sillage, avec une torche allumée en main secondaire. Les journaux confirment la sélection des sons de départ, de raté et de toucher chair.
+
+| Recette | Preuves dans `Saved/DevTemp/ARM014_08/` |
+| --- | --- |
+| Niagara natif | `niagara-natif.jpg`, vue à 0,07 s |
+| Atelier | `atelier-isole.jpg`, `atelier-sequence.jpg` |
+| PIE | `pie-rate.png`, `pie-non-mortel.png`, `pie-mortel.png` et les deux comparatifs `*-sans-impact.png` |
+
+**Validation technique locale.** UE 5.5.4 Development Editor et Shipping compilés. Les 42 tests Automation sélectionnés réussissent. Le test de projectile conserve son avertissement de fixture `NoValidDropCell`. La validation artistique du propriétaire et le contrôle des deux statuts Windows sur le SHA publié restent ouverts.
