@@ -112,7 +112,7 @@ DA_ItemSystem et ses quatre catalogues restent l'autorité de résolution. Défi
 | Étape | État |
 |---|---|
 | ARM015.01 — fiche et relevé GitHub | Réalisé |
-| ARM015.01 — mesures et silhouette native | À recetter |
+| ARM015.01 — mesures et silhouette native | 4/6 ; proportions à corriger par le propriétaire |
 | ARM015.02 — PBR | À traiter |
 | ARM015.03 — cinq niveaux | À traiter |
 | ARM015.04 — placement | À traiter |
@@ -129,3 +129,9 @@ Recette immédiate sans écriture : ARM015 N1 résolu et distinct d'ARM014 ; sil
 - [LEVEL05.4](ARMEMENT_LEVEL05_SPECIFICATION.md#17-bascule-level054), [FX01](../ARMEMENT_FX01_AUDIO_VFX_PROGRESSION_N1_N20.md), [matrice](../ARMEMENT_FX01_ACTIVE22_CUE_MATRIX.csv), [SFX01](../ARMEMENT_SFX01_ELEVENLABS_IMPORT_MANIFEST.md).
 - [SPATIAL-REF01](../../Architecture/SPATIAL_REF01_COORDINATE_SYSTEMS.md), [norme objets](../../Architecture/ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
 - [Manifeste](../../../Config/Armement/WeaponProductionManifest.csv), [suivi](../../../Config/Armement/WeaponArtisticProgress.csv), GridArmamentLevel05Oracle.h, GridEditorARMEMENT01103WarriorFunctionalTests.cpp, GridItemCatalogues.cpp, SGridItemWorkshop.cpp.
+
+## 12.12.2026 — Recette ARM015.01 et convention MESH
+
+Recette propriétaire **4/6** : silhouette distincte d'ARM014, deux faces satisfaisantes, base N1 matériau/textures satisfaisante, placement Sol/Décor satisfaisant. Proportions et conservation du mesh non acceptées : l'épée longue évoque une épée à deux mains. Le propriétaire effectuera la correction de géométrie. Dimensions XYZ et poids non relevés ; aucune valeur inventée. Les domaines Geometry et PBR du suivi ne sont pas clôturés par cette recette partielle.
+
+Décision : appliquer [ARMEMENT-MESH01](../../Architecture/ARMEMENT_MESH01_MESH_AUTHORING_CONTRACT.md), X largeur, Y épaisseur, Z hauteur, pointe à l'origine et pommeau vers +Z, face dans XZ. Corriger les proportions sans changer les règles MainHand/MeleeOneHand. Préserver UV, MI, textures, identité et slots autant que possible ; vérifier collisions, sockets et transformations après réimport. Relever les dimensions natives et refaire la recette de géométrie/placement avant ARM015.02. Aucune modification binaire dans le lot documentaire.

@@ -33,6 +33,8 @@ Décision : …
 
 ## 02 — Géométrie, fabrication et import
 
+Appliquer [ARMEMENT-MESH01](../../Architecture/ARMEMENT_MESH01_MESH_AUTHORING_CONTRACT.md) aux meshes nouveaux ou révisés : X largeur, Y épaisseur, Z hauteur, origine et orientation par famille. Relever les dimensions locales XYZ, la base et les sockets réellement utilisés. Les placements, prises, collisions et axes de vol sont à recetter indépendamment. Ne pas réorienter un mesh validé sans motif et décision explicite.
+
 | Paramètre | Actuel | Cible / décision |
 |---|---|---|
 | Source Blender / FBX et droits [A] | | |

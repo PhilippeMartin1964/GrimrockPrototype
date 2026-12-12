@@ -32,6 +32,10 @@
 
 Cette liste documente les sémantiques ; elle n'est pas une énumération obligatoire de tous les choix exposés dans chaque DataAsset. Les cellules ne sont pas nécessairement des parents d'attachement. Un référentiel conceptuel ne justifie pas un nouveau type C++ s'il existe déjà une API claire.
 
+### Convention de fabrication des armements (ARMEMENT-MESH01)
+
+Le référentiel MESH des armements nouveaux ou révisés suit [ARMEMENT-MESH01](ARMEMENT_MESH01_MESH_AUTHORING_CONTRACT.md) : X largeur, Y épaisseur, Z hauteur ; origine à la base de la pose de fabrication, orientation par famille et sockets indépendants. Cette convention locale ne change ni les axes monde, ni HAND, ni CONTACT, ni PROJECTILE ; elle ne présume pas la conformité des meshes existants. Aucun réexport global.
+
 ## 3. Composition et nommage
 
 - Nommer les points et directions selon leur espace (WorldPoint, LocalOffset, ContactToWorld, SurfaceNormalWorld). Ne jamais ajouter directement un vecteur local à un point monde.
