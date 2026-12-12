@@ -269,6 +269,10 @@ void SGridItemWorkshop::Construct(const FArguments&)
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(4)
 				[
+					MakeSortControls()
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(4)
+				[
 					SNew(STextBlock).Text_Lambda([this]() {
 						return FText::Format(LOCTEXT("Count", "{0} / {1} objets"), FText::AsNumber(Filtered.Num()), FText::AsNumber(Session.GetEntries().Num()));
 					})
@@ -2981,6 +2985,8 @@ void SGridItemWorkshop::SaveWorkspace() const
 	Int(TEXT("Level"), PendingLevel == INDEX_NONE ? Session.GetSelectedLevel() : PendingLevel);
 	String(TEXT("Search"), Search);
 	Int(TEXT("Filter"), static_cast<int32>(Filter));
+	Int(TEXT("SortMode"), static_cast<int32>(SortMode));
+	Bool(TEXT("SortAscending"), bSortAscending);
 	Int(TEXT("Context"), static_cast<int32>(Context));
 	Int(TEXT("Lighting"), static_cast<int32>(Lighting));
 	Bool(TEXT("Comparison"), bShowComparison);
@@ -3023,6 +3029,9 @@ void SGridItemWorkshop::RestoreWorkspace(bool bUseSaved)
 	Playback = FGridWorkshopPlaybackSettings();
 	Search = Reader.String(TEXT("Search"));
 	Filter = static_cast<EGridWorkshopFilter>(Reader.Int(TEXT("Filter"), 0, 0, static_cast<int32>(EGridWorkshopFilter::Other)));
+	SortMode = static_cast<EGridWorkshopSort>(Reader.Int(TEXT("SortMode"), static_cast<int32>(EGridWorkshopSort::DisplayName),
+		0, static_cast<int32>(EGridWorkshopSort::ItemId)));
+	bSortAscending = Reader.Bool(TEXT("SortAscending"), true);
 	Context = static_cast<EGridWorkshopContext>(Reader.Int(TEXT("Context"), 0, 0, static_cast<int32>(EGridWorkshopContext::Flight)));
 	const EGridWorkshopContext RequestedContext = Context;
 	bTechnicalView = Reader.Bool(TEXT("TechnicalView"), false);
@@ -3056,12 +3065,15 @@ void SGridItemWorkshop::RestoreWorkspace(bool bUseSaved)
 	if (!bRestoredItem)
 	{
 		Session.Filter(Search, Filter, Filtered);
+		FGridItemWorkshopSession::SortEntries(Filtered, SortMode, bSortAscending);
 		const auto* First = Filtered.FindByPredicate([](const auto& Entry) { return Entry->bResolved; });
 		if (!First)
 		{
 			Search.Reset();
 			Filter = EGridWorkshopFilter::All;
-			First = Session.GetEntries().FindByPredicate([](const auto& Entry) { return Entry->bResolved; });
+			Session.Filter(Search, Filter, Filtered);
+			FGridItemWorkshopSession::SortEntries(Filtered, SortMode, bSortAscending);
+			First = Filtered.FindByPredicate([](const auto& Entry) { return Entry->bResolved; });
 		}
 		if (First) Session.Select((*First)->Id);
 	}
@@ -3114,9 +3126,59 @@ FReply SGridItemWorkshop::ResetWorkspace()
 	return FReply::Handled();
 }
 
+TSharedRef<SWidget> SGridItemWorkshop::MakeSortControls()
+{
+	const auto Label = [](EGridWorkshopSort Mode)
+	{
+		switch (Mode)
+		{
+		case EGridWorkshopSort::ArchetypeId: return LOCTEXT("SortARM", "Identifiant ARMXXX");
+		case EGridWorkshopSort::ItemId: return LOCTEXT("SortItemId", "Identifiant technique");
+		default: return LOCTEXT("SortName", "Nom affiché");
+		}
+	};
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 4, 0)
+		[SNew(STextBlock).Text(LOCTEXT("SortBy", "Trier par"))]
+		+ SHorizontalBox::Slot().FillWidth(1)
+		[
+			SNew(SComboButton)
+			.ToolTipText(LOCTEXT("SortHint", "Nom localisé, ARMXXX (armements d'abord), ou ItemId technique."))
+			.OnGetMenuContent_Lambda([this, Label]()
+			{
+				FMenuBuilder Menu(true, nullptr);
+				for (const auto Mode : { EGridWorkshopSort::DisplayName, EGridWorkshopSort::ArchetypeId, EGridWorkshopSort::ItemId })
+				{
+					Menu.AddMenuEntry(Label(Mode), FText::GetEmpty(), FSlateIcon(),
+						FUIAction(FExecuteAction::CreateLambda([this, Mode]()
+						{
+							SortMode = Mode;
+							RefreshList();
+						})));
+				}
+				return Menu.MakeWidget();
+			})
+			.ButtonContent()
+			[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this, Label]() { return Label(SortMode); })]
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0, 0, 0)
+		[
+			SNew(SButton)
+			.Text_Lambda([this]() { return bSortAscending ? LOCTEXT("SortAZ", "A–Z") : LOCTEXT("SortZA", "Z–A"); })
+			.ToolTipText(LOCTEXT("SortDirection", "Inverser le sens du tri"))
+			.OnClicked_Lambda([this]()
+			{
+				bSortAscending = !bSortAscending;
+				RefreshList();
+				return FReply::Handled();
+			})
+		];
+}
+
 void SGridItemWorkshop::RefreshList()
 {
 	Session.Filter(Search, Filter, Filtered);
+	FGridItemWorkshopSession::SortEntries(Filtered, SortMode, bSortAscending);
 	if (!ItemList.IsValid())
 	{
 		return;

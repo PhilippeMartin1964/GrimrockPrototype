@@ -1,6 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include <initializer_list>
+#include "Internationalization/Internationalization.h"
+#include "Internationalization/Culture.h"
 #include "../EditorTools/Inspection/GridItemWorkshopSession.h"
 #include "../EditorTools/Inspection/GridWorkshopNativeFocus.h"
 #include "../EditorTools/Inspection/GridWorkshopTransfer.h"
@@ -1101,6 +1104,75 @@ bool FGridEditorItemWorkshopArtProgressTest::RunTest(const FString&)
 		TestNotNull(TEXT("ARM014 record"), Production.Find(TEXT("ARM014")));
 		TestNotNull(TEXT("ARM015 record"), Production.Find(TEXT("ARM015")));
 		TestFalse(TEXT("Opening is read-only"), Production.IsDirty());
+	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopSortTest,
+	"Grimrock.Editor.Items.Inspection.Sort",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopSortTest::RunTest(const FString&)
+{
+	TArray<TSharedPtr<FGridWorkshopEntry>> Rows;
+	const auto Add = [&Rows](const TCHAR* Id, const TCHAR* Name, const TCHAR* ARM)
+	{
+		auto Entry = MakeShared<FGridWorkshopEntry>();
+		Entry->Id = FName(Id);
+		Entry->Name = FText::FromString(Name);
+		Entry->ArchetypeId = FName(ARM);
+		Entry->bArmament = !Entry->ArchetypeId.IsNone();
+		Rows.Add(Entry);
+	};
+	Add(TEXT("Weapon_StraightSword_01"), TEXT("Épée droite"), TEXT("ARM014"));
+	Add(TEXT("Weapon_ShortBow_01"), TEXT("Arc court"), TEXT("ARM045"));
+	Add(TEXT("Weapon_Dagger_01"), TEXT("Dague"), TEXT("ARM001"));
+	Add(TEXT("Stone"), TEXT("Pierre"), TEXT("None"));
+	Add(TEXT("AnotherStone"), TEXT("Pierre"), TEXT("None"));
+	const auto Sort = [&Rows](EGridWorkshopSort Mode, bool bAscending)
+	{
+		FGridItemWorkshopSession::SortEntries(Rows, Mode, bAscending);
+	};
+	const auto CheckOrder = [this, &Rows](const TCHAR* Label, std::initializer_list<const TCHAR*> Expected)
+	{
+		if (!TestEqual(Label, Rows.Num(), static_cast<int32>(Expected.size()))) return;
+		int32 Index = 0;
+		for (const TCHAR* Id : Expected)
+			TestEqual(FString::Printf(TEXT("%s [%d]"), Label, Index), Rows[Index++]->Id, FName(Id));
+	};
+	const FString PreviousLocale = FInternationalization::Get().GetCurrentLocale()->GetName();
+	FInternationalization::Get().SetCurrentLocale(TEXT("fr"));
+	Sort(EGridWorkshopSort::DisplayName, true);
+	CheckOrder(TEXT("Localized ascending"), { TEXT("Weapon_ShortBow_01"), TEXT("Weapon_Dagger_01"), TEXT("Weapon_StraightSword_01"), TEXT("AnotherStone"), TEXT("Stone") });
+	Sort(EGridWorkshopSort::DisplayName, false);
+	CheckOrder(TEXT("Localized descending and tie"), { TEXT("Stone"), TEXT("AnotherStone"), TEXT("Weapon_StraightSword_01"), TEXT("Weapon_Dagger_01"), TEXT("Weapon_ShortBow_01") });
+	Sort(EGridWorkshopSort::ArchetypeId, true);
+	CheckOrder(TEXT("ARM ascending, others last"), { TEXT("Weapon_Dagger_01"), TEXT("Weapon_StraightSword_01"), TEXT("Weapon_ShortBow_01"), TEXT("AnotherStone"), TEXT("Stone") });
+	Sort(EGridWorkshopSort::ArchetypeId, false);
+	CheckOrder(TEXT("ARM descending, others last"), { TEXT("Weapon_ShortBow_01"), TEXT("Weapon_StraightSword_01"), TEXT("Weapon_Dagger_01"), TEXT("Stone"), TEXT("AnotherStone") });
+	Sort(EGridWorkshopSort::ItemId, true);
+	CheckOrder(TEXT("Technical ascending"), { TEXT("AnotherStone"), TEXT("Stone"), TEXT("Weapon_Dagger_01"), TEXT("Weapon_ShortBow_01"), TEXT("Weapon_StraightSword_01") });
+	Sort(EGridWorkshopSort::ItemId, false);
+	CheckOrder(TEXT("Technical descending"), { TEXT("Weapon_StraightSword_01"), TEXT("Weapon_ShortBow_01"), TEXT("Weapon_Dagger_01"), TEXT("Stone"), TEXT("AnotherStone") });
+
+	FInternationalization::Get().SetCurrentLocale(PreviousLocale);
+	FGridItemWorkshopSession Session;
+	if (TestTrue(TEXT("Production registry"), Session.Rebuild()))
+	{
+		TestTrue(TEXT("Selection before sorting"), Session.Select(TEXT("Weapon_StraightSword_01")));
+		TestTrue(TEXT("Level before sorting"), Session.SelectLevel(3));
+		Session.Filter(TEXT(""), EGridWorkshopFilter::All, Rows);
+		Sort(EGridWorkshopSort::DisplayName, true);
+		TestEqual(TEXT("All objects retained"), Rows.Num(), 48);
+		Session.Filter(TEXT(""), EGridWorkshopFilter::Armaments, Rows);
+		Sort(EGridWorkshopSort::ArchetypeId, false);
+		TestEqual(TEXT("ARM filter retained"), Rows.Num(), 22);
+		Session.Filter(TEXT("ARM014"), EGridWorkshopFilter::Armaments, Rows);
+		Sort(EGridWorkshopSort::DisplayName, false);
+		if (TestEqual(TEXT("Search retained"), Rows.Num(), 1))
+			TestEqual(TEXT("Search result identity"), Rows[0]->Id, FName(TEXT("Weapon_StraightSword_01")));
+		TestEqual(TEXT("Selection unaffected"), Session.GetSelectedId(), FName(TEXT("Weapon_StraightSword_01")));
+		TestEqual(TEXT("Level unaffected"), Session.GetSelectedLevel(), 3);
 	}
 	return !HasAnyErrors();
 }

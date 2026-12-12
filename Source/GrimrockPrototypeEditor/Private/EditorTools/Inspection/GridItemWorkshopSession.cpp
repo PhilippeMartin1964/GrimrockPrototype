@@ -218,6 +218,30 @@ void FGridItemWorkshopSession::Filter(const FString& Search, EGridWorkshopFilter
 	}
 }
 
+void FGridItemWorkshopSession::SortEntries(TArray<TSharedPtr<FGridWorkshopEntry>>& Rows, EGridWorkshopSort Mode, bool bAscending)
+{
+	Rows.Sort([Mode, bAscending](const TSharedPtr<FGridWorkshopEntry>& A, const TSharedPtr<FGridWorkshopEntry>& B)
+	{
+		// Non-armaments have no ARM identifier: keep them after ARM rows in either direction.
+		if (Mode == EGridWorkshopSort::ArchetypeId)
+		{
+			const bool bArmA = A->bArmament && !A->ArchetypeId.IsNone();
+			const bool bArmB = B->bArmament && !B->ArchetypeId.IsNone();
+			if (bArmA != bArmB) return bArmA;
+			if (bArmA && A->ArchetypeId != B->ArchetypeId)
+				return bAscending ? A->ArchetypeId.LexicalLess(B->ArchetypeId) : B->ArchetypeId.LexicalLess(A->ArchetypeId);
+		}
+		if (Mode != EGridWorkshopSort::ItemId)
+		{
+			// FText uses the current culture's collation, including accents.
+			const int32 Order = A->Name.CompareToCaseIgnored(B->Name);
+			if (Order != 0) return bAscending ? Order < 0 : Order > 0;
+		}
+		// Unique canonical identity breaks equal-name ties deterministically.
+		return bAscending ? A->Id.LexicalLess(B->Id) : B->Id.LexicalLess(A->Id);
+	});
+}
+
 FString FGridWorkshopMediaChannel::PropertyPath(bool bVFX) const
 {
 	const FString Name = Event.ToString();

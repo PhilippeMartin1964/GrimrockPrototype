@@ -48,6 +48,7 @@ private:
 	TSharedRef<SWidget> MakeWorkshopSection(FName Id, const FText& Title, const FLinearColor& Color,
 		const TSharedRef<SWidget>& Content, bool bCollapsed = true);
 	void RefreshList();
+	TSharedRef<SWidget> MakeSortControls();
 	void RefreshSelection(bool bRecenter);
 	void UpdateAssets();
 	TSharedRef<SWidget> MakeReportControls();
@@ -222,6 +223,8 @@ private:
 	FText DetailsText;
 	FString Search;
 	EGridWorkshopFilter Filter = EGridWorkshopFilter::All;
+	EGridWorkshopSort SortMode = EGridWorkshopSort::DisplayName;
+	bool bSortAscending = true;
 	EGridItemPreviewResult PreviewResult = EGridItemPreviewResult::InvalidSelection;
 	int32 PendingLevel = INDEX_NONE;
 	bool bRefreshPending = false;

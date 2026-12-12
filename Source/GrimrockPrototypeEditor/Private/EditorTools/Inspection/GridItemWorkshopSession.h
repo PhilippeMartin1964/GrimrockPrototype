@@ -12,6 +12,14 @@ enum class EGridWorkshopFilter : uint8
 	All, Armaments, Equipment, Other
 };
 
+/** Presentation order only; the canonical registry keeps its identity order. */
+enum class EGridWorkshopSort : uint8
+{
+	DisplayName = 0,
+	ArchetypeId = 1,
+	ItemId = 2
+};
+
 struct FGridWorkshopEntry
 {
 	FName Id;
@@ -406,6 +414,7 @@ public:
 	void GetSourceLinks(TArray<FGridWorkshopSourceLink>& Out) const;
 	void GetKnownItemUsers(const FSoftObjectPath& Path, TArray<FName>& Out) const;
 	void Filter(const FString& Search, EGridWorkshopFilter Mode, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const;
+	static void SortEntries(TArray<TSharedPtr<FGridWorkshopEntry>>& Rows, EGridWorkshopSort Mode, bool bAscending);
 
 	const FGridItemInspectionView& GetView() const { return View; }
 	FName GetSelectedId() const { return SelectedId; }
