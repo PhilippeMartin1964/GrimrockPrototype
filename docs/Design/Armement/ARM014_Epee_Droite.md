@@ -215,3 +215,15 @@ La comparaison native avec le catalogue local d’origine confirme la conservati
 | PIE | `pie-rate.png`, `pie-non-mortel.png`, `pie-mortel.png` et les deux comparatifs `*-sans-impact.png` |
 
 **Validation technique locale.** UE 5.5.4 Development Editor et Shipping compilés. Les 42 tests Automation sélectionnés réussissent. Le test de projectile conserve son avertissement de fixture `NoValidDropCell`. La validation artistique du propriétaire et le contrôle des deux statuts Windows sur le SHA publié restent ouverts.
+
+### ARM014.08.1 — lisibilité de l’impact physique
+
+La recette propriétaire d’ARM014.08 obtient **3/5**. La disparition de l’épée flottante et du sillage ainsi que les sons sont acceptés. L’impact physique reste trop discret en jeu.
+
+Le système existant `NS_Impact_Generic_01` émet **8 sprites de 3 à 6 cm**. Leur durée de vie varie de **0,15 à 0,25 s** et leur alpha décroît linéairement de **0,60 à 0**. L’émetteur CPU conserve sa vitesse radiale de 30 à 60 cm/s, sa couleur gris neutre (RGB linéaire 0,65) et `DefaultSpriteMaterial`. Le placement de `PRES_ARM014` reste à +60 cm en Z et à l’échelle unitaire.
+
+- **Niagara natif.** Compilation et aperçu en lecture. Le Sim Cache relève huit sprites à l’émission, puis leur dispersion et leur extinction.
+- **Atelier.** ARM014 N1, cadence authorée. Le burst est visible à vitesse réelle sur le toucher normal et sur le scénario « Premier coup fatal », sans deuxième frappe. L’attaque manquée ne déclenche aucun impact Niagara.
+- **PIE D3D12.** Épée N1 en main principale et torche en main secondaire, dans une session isolée sur la copie de travail de `L_Dungeon`. Le raté laisse le rat géant à 8 PV, le toucher normal le fait passer de 8 à 1 PV et le toucher mortel de 1 à 0 PV. Le Sim Cache confirme huit sprites sur les deux touchers. L’enregistrement continu montre un flash bref sur le toucher mortel. Sur le toucher normal, l’effet reste difficile à distinguer lorsque la silhouette du rat recouvre le point d’impact. Les trois attaques se déroulent sans épée flottante ni sillage. Le fichier local de la carte a conservé son empreinte et est exclu du lot.
+
+**Validation technique locale.** UE 5.5.4 Development Editor et Shipping à jour après exécution de `ValidateUE.ps1`. Les 42 tests Automation sélectionnés réussissent, dont le test de projectile avec l’avertissement de fixture `NoValidDropCell`. Les enregistrements à vitesse réelle et les mesures du Sim Cache se trouvent dans `Saved/DevTemp/ARM014_08_1/`, hors Git. Recette artistique du propriétaire en attente avant commit et publication.
