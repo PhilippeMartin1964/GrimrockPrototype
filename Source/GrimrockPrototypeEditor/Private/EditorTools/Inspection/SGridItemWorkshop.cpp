@@ -1158,11 +1158,48 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeProjectileVariantControls()
 		+ SVerticalBox::Slot().AutoHeight()[Field(LOCTEXT("StopVFXVariant", "Arrêt : Niagara"), &FGridWorkshopProjectileVariants::StopVFX)];
 }
 
-static TSharedRef<SWidget> WorkshopNativeHeadings()
+namespace
 {
-	return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(2)[SNullWidget::NullWidget] +
-		SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Source")))] +
-		SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Proposed")))];
+	constexpr float WorkshopCopyWidth = 64.f;
+
+	TSharedRef<SWidget> WorkshopNativeHeadings()
+	{
+		return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(2)[SNullWidget::NullWidget] +
+			SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).AutoWrapText(true).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Source")))] +
+			SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).AutoWrapText(true).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Proposed")))] +
+			SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(WorkshopCopyWidth)];
+	}
+
+	TSharedRef<SWidget> WorkshopParameterGroup(const FText& Title)
+	{
+		return SNew(STextBlock).AutoWrapText(true).Font(FAppStyle::GetFontStyle("BoldFont")).Text(Title);
+	}
+
+	FText WorkshopParameterLabel(const FString& Property)
+	{
+		if (Property == TEXT("VolumeMultiplier")) return LOCTEXT("UI04Volume", "Volume");
+		if (Property == TEXT("PitchMin")) return LOCTEXT("UI04PitchMin", "Hauteur min.");
+		if (Property == TEXT("PitchMax")) return LOCTEXT("UI04PitchMax", "Hauteur max.");
+		if (Property == TEXT("MotionDurationSeconds")) return LOCTEXT("UI04MotionDuration", "Durée du mouvement");
+		if (Property == TEXT("ImpactDelaySeconds")) return LOCTEXT("UI04ImpactDelay", "Délai de l'impact");
+		if (Property == TEXT("RecoveryDelaySeconds")) return LOCTEXT("UI04RecoveryDelay", "Récupération");
+		if (Property.EndsWith(TEXT(".X"))) return FText::FromString(TEXT("X"));
+		if (Property.EndsWith(TEXT(".Y"))) return FText::FromString(TEXT("Y"));
+		if (Property.EndsWith(TEXT(".Z"))) return FText::FromString(TEXT("Z"));
+		if (Property.EndsWith(TEXT(".Pitch"))) return LOCTEXT("UI04Pitch", "Tangage (Pitch)");
+		if (Property.EndsWith(TEXT(".Yaw"))) return LOCTEXT("UI04Yaw", "Lacet (Yaw)");
+		if (Property.EndsWith(TEXT(".Roll"))) return LOCTEXT("UI04Roll", "Roulis (Roll)");
+		return FText::FromString(Property);
+	}
+
+	FSlateColor WorkshopParameterColor(const FString& Property)
+	{
+		// Unreal local axes: Roll around X, Pitch around Y, Yaw around Z.
+		if (Property.EndsWith(TEXT(".X")) || Property.EndsWith(TEXT(".Roll"))) return FSlateColor(FLinearColor(.95f, .44f, .44f));
+		if (Property.EndsWith(TEXT(".Y")) || Property.EndsWith(TEXT(".Pitch"))) return FSlateColor(FLinearColor(.40f, .82f, .49f));
+		if (Property.EndsWith(TEXT(".Z")) || Property.EndsWith(TEXT(".Yaw"))) return FSlateColor(FLinearColor(.44f, .68f, .98f));
+		return FSlateColor::UseForeground();
+	}
 }
 
 bool SGridItemWorkshop::CanTryMediaVFX() const
@@ -1195,14 +1232,30 @@ FText SGridItemWorkshop::NativePropertyPath(bool bVFX, bool bMotion, FSoftObject
 TSharedRef<SWidget> SGridItemWorkshop::MakeNativeValue(const TCHAR* Property, TFunction<double()> Source, TFunction<double()> Proposed,
 	TFunction<void(double)> Write, TFunction<bool()> Enabled, TOptional<double> Min, TOptional<double> Max)
 {
-	return SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(2)[SNew(STextBlock).Text(FText::FromString(Property))] +
-		SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock)
+	const FString NativeName(Property);
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(2).VAlign(VAlign_Center)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).AutoWrapText(true).Text(WorkshopParameterLabel(NativeName))
+				.ColorAndOpacity(WorkshopParameterColor(NativeName))
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).AutoWrapText(true).Font(FAppStyle::GetFontStyle("SmallFont"))
+				.Text(FText::FromString(NativeName)).ToolTipText(FText::FromString(NativeName))
+				.ColorAndOpacity(FSlateColor(FLinearColor(.65f, .65f, .65f)))
+			]
+		] +
+		SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock)
 				.Text_Lambda(
 					[Source]()
 					{
 						return FText::FromString(FString::Printf(TEXT("%.12g"), Source()));
 					})] +
-		SHorizontalBox::Slot().FillWidth(1)[SNew(SSpinBox<double>)
+		SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(SSpinBox<double>)
 				.MinValue(Min)
 				.MaxValue(Max)
 				.MaxFractionalDigits(12)
@@ -1227,7 +1280,8 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeNativeValue(const TCHAR* Property, TF
 							UpdateContactPreview();
 						}
 					})] +
-		SHorizontalBox::Slot().AutoWidth()[SNew(SButton)
+		SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBox).WidthOverride(WorkshopCopyWidth)
+			[SNew(SButton)
 				.Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Copy")))
 				.IsEnabled_Lambda(
 					[Enabled]()
@@ -1239,7 +1293,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeNativeValue(const TCHAR* Property, TF
 					{
 						FPlatformApplicationMisc::ClipboardCopy(*FString::Printf(TEXT("%.17g"), Proposed()));
 						return FReply::Handled();
-					})];
+					})]];
 }
 
 TSharedRef<SWidget> SGridItemWorkshop::MakeAudioTrialControls()
@@ -1274,7 +1328,9 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeAudioTrialControls()
 	return SNew(SVerticalBox) +
 		SVerticalBox::Slot().AutoHeight().Padding(0, 4)[MakePresentationOpenRow(false, false)] +
 		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04VolumeGroup", "Volume — multiplicateur (×)"))] +
 		SVerticalBox::Slot().AutoHeight()[Field(TEXT("VolumeMultiplier"), &FGridAudioVariants::VolumeMultiplier, 0.)] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04PitchGroup", "Hauteur sonore — multiplicateurs (×)"))] +
 		SVerticalBox::Slot().AutoHeight()[Field(TEXT("PitchMin"), &FGridAudioVariants::PitchMin, .01)] +
 		SVerticalBox::Slot().AutoHeight()[Field(TEXT("PitchMax"), &FGridAudioVariants::PitchMax, .01)] +
 		SVerticalBox::Slot().AutoHeight()[SNew(SButton)
@@ -1336,7 +1392,26 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 	};
 	return SNew(SVerticalBox) +
 		SVerticalBox::Slot().AutoHeight().Padding(0, 4)[MakePresentationOpenRow(true, false)] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04FrameGroup", "Référentiel spatial"))] +
+		SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true)
+			.Text_Lambda([this]()
+			{
+				if (!SelectedMedia || SelectedMedia->PropertyPath(true).IsEmpty())
+					return LOCTEXT("UI04FrameNone", "Aucun canal Niagara natif sélectionné.");
+				const auto& VFX = SelectedMedia->VFX;
+				if (VFX.ReferenceFrame == EGridVFXReferenceFrame::Contact)
+					return LOCTEXT("UI04FrameContact", "ReferenceFrame : Contact\nOrigine : surface de la cible. X+ : extérieur ; Y : tangente latérale ; Z : tangente supérieure.");
+				if (SelectedMedia->Event == TEXT("Attack") && VFX.bAttachToHeldItem)
+					return LOCTEXT("UI04FrameAttached", "ReferenceFrame : Native\nAttache à l'objet tenu : repère du composant ou du socket.");
+				if (SelectedMedia->Event == TEXT("ImpactHit") || SelectedMedia->Event == TEXT("ImpactMiss"))
+					return LOCTEXT("UI04FrameNativeImpact", "ReferenceFrame : Native\nPour un impact de mêlée natif, le décalage de position utilise les axes monde.");
+				return LOCTEXT("UI04FrameNative", "ReferenceFrame : Native\nOrigine et axes déterminés par le canal de présentation.");
+			})
+		] +
 		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04PositionGroup", "Position — centimètres (cm)"))] +
 		SVerticalBox::Slot().AutoHeight()[Field(
 			TEXT("LocationOffset.X"),
 			[](const auto& P)
@@ -1367,6 +1442,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 			{
 				P.LocationOffset.Z = V;
 			})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04RotationGroup", "Rotation — degrés (°)"))] +
 		SVerticalBox::Slot().AutoHeight()[Field(
 			TEXT("RotationOffset.Pitch"),
 			[](const auto& P)
@@ -1397,6 +1473,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 			{
 				P.RotationOffset.Roll = V;
 			})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04ScaleGroup", "Échelle — facteurs (×)"))] +
 		SVerticalBox::Slot().AutoHeight()[Scale(TEXT("Scale.X"), 0)] + SVerticalBox::Slot().AutoHeight()[Scale(TEXT("Scale.Y"), 1)] +
 		SVerticalBox::Slot().AutoHeight()[Scale(TEXT("Scale.Z"), 2)] +
 		SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox)
@@ -1410,8 +1487,24 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 					{
 						bLinkScale = S == ECheckBoxState::Checked;
 					})[SNew(STextBlock).Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.LinkScale")))]] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)
+		[
+			SNew(SBox)
+			.Visibility_Lambda([this]()
+			{
+				return SelectedMedia && SelectedMedia->Event == TEXT("Attack") && SelectedMedia->VFX.bAttachToHeldItem
+					? EVisibility::Visible : EVisibility::Collapsed;
+			})
+			[WorkshopParameterGroup(LOCTEXT("UI04SocketGroup", "Attache — socket"))]
+		] +
 		SVerticalBox::Slot()
-			.AutoHeight()[SNew(SHorizontalBox) + SHorizontalBox::Slot().FillWidth(2)[SNew(STextBlock).Text(FText::FromString(TEXT("SocketName")))] +
+			.AutoHeight()[SNew(SHorizontalBox)
+				.Visibility_Lambda([this]()
+				{
+					return SelectedMedia && SelectedMedia->Event == TEXT("Attack") && SelectedMedia->VFX.bAttachToHeldItem
+						? EVisibility::Visible : EVisibility::Collapsed;
+				})
+				+ SHorizontalBox::Slot().FillWidth(2)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("SocketName")))] +
 				SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock)
 						.Text_Lambda(
 							[this]()
@@ -1437,7 +1530,8 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 								StopMedia();
 								SelectedMedia->ProposedVFX.SocketName = FName(*Value.ToString().TrimStartAndEnd());
 							})] +
-				SHorizontalBox::Slot().AutoWidth()[SNew(SButton)
+				SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(WorkshopCopyWidth)
+					[SNew(SButton)
 						.Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Copy")))
 						.IsEnabled(this, &SGridItemWorkshop::CanTryMediaVFX)
 						.OnClicked_Lambda(
@@ -1445,8 +1539,8 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 							{
 								FPlatformApplicationMisc::ClipboardCopy(*SelectedMedia->ProposedVFX.SocketName.ToString());
 								return FReply::Handled();
-							})]] +
-		SVerticalBox::Slot().AutoHeight()[SNew(SButton)
+							})]]] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8)[SNew(SButton)
 				.Text(FUILocalizationText::Get(TEXT("Workshop.Authoring.Restore")))
 				.IsEnabled(this, &SGridItemWorkshop::CanTryMediaVFX)
 				.OnClicked_Lambda(
@@ -1503,6 +1597,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMotionTrialControls()
 	return SNew(SVerticalBox) +
 		SVerticalBox::Slot().AutoHeight().Padding(0, 4)[MakePresentationOpenRow(false, true)] +
 		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04TimingGroup", "Durée et délais — secondes (s)"))] +
 		SVerticalBox::Slot().AutoHeight()[Field(
 			TEXT("MotionDurationSeconds"), true,
 			[](const auto& P)
@@ -1536,6 +1631,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMotionTrialControls()
 				P.RecoveryDelaySeconds = static_cast<float>(V);
 			},
 			0., 2.)] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04MotionPosition", "Déplacement maximal — centimètres (cm)"))] +
 		SVerticalBox::Slot().AutoHeight()[Field(
 			TEXT("PeakLocationOffset.X"), true,
 			[](const auto& P)
@@ -1566,6 +1662,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMotionTrialControls()
 			{
 				P.PeakLocationOffset.Z = V;
 			})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04MotionRotation", "Rotation maximale — degrés (°)"))] +
 		SVerticalBox::Slot().AutoHeight()[Field(
 			TEXT("PeakRotationOffset.Pitch"), true,
 			[](const auto& P)
@@ -1596,6 +1693,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMotionTrialControls()
 			{
 				P.PeakRotationOffset.Roll = V;
 			})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04DoubleTiming", "Double frappe — intervalle d'essai (s)"))] +
 		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
 				.Text_Lambda(
 					[this]()
