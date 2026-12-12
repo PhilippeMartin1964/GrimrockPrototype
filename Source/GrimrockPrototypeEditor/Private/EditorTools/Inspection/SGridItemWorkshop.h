@@ -19,7 +19,6 @@ struct FGridWorkshopReport;
 
 struct FGridWorkshopAssetLink
 {
-	FText Label;
 	FSoftObjectPath Path;
 	TArray<FString> Roles;
 };
@@ -45,10 +44,12 @@ private:
 	FGridWorkshopReport BuildReport() const;
 	FReply ExportReport();
 	FString ReportNotes;
-	FText DescribeAssetReferences(const FGridWorkshopAssetLink& Entry) const;
-	FReply InspectAssetReferences(TSharedPtr<FGridWorkshopAssetLink> Entry);
-	FReply OpenNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry);
-	FReply LocateNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry);
+	TSharedRef<SWidget> MakeNativeOpenRow(const FText& Label, TFunction<FSoftObjectPath()> ReadPath, TFunction<FText()> ReadDetail = {});
+	TSharedRef<SWidget> MakePresentationOpenRow(bool bVFX, bool bMotion);
+	void RefreshDetailsNativeControls();
+	FSoftObjectPath NativeVisualCataloguePath() const;
+	FText NativeVisualProfileLabel() const;
+	FReply OpenNativeAsset(const FSoftObjectPath& Path);
 	TSharedRef<SWidget> MakeMediaControls();
 	TSharedRef<SWidget> MakeVariantSelector(int32& Index, TFunction<TArray<FSoftObjectPath>()> ReadPaths, bool bShowAssetName = false);
 	TArray<FSoftObjectPath> GetStrikeVariantPaths(bool bOffHand, bool bImpact, bool bVFX) const;
@@ -58,7 +59,7 @@ private:
 	TSharedRef<SWidget> MakeAudioTrialControls();
 	TSharedRef<SWidget> MakeNativeValue(const TCHAR* Property, TFunction<double()> Source, TFunction<double()> Proposed, TFunction<void(double)> Write,
 		TFunction<bool()> Enabled, TOptional<double> Min = {}, TOptional<double> Max = {});
-	FText NativePropertyPath(bool bVFX, bool bMotion = false) const;
+	FText NativePropertyPath(bool bVFX, bool bMotion = false, FSoftObjectPath* OutAssetPath = nullptr) const;
 	void UpdateContactPreview();
 	TSharedRef<SWidget> MakeMotionTrialControls();
 	void ResetMotionTrial();
@@ -106,7 +107,6 @@ private:
 	void OnAssetTransacted(UObject* Object, const FTransactionObjectEvent& Event);
 	void OnSelection(TSharedPtr<FGridWorkshopEntry> Entry, ESelectInfo::Type SelectInfo);
 	TSharedRef<ITableRow> MakeItemRow(TSharedPtr<FGridWorkshopEntry> Entry, const TSharedRef<STableViewBase>& Owner);
-	TSharedRef<ITableRow> MakeAssetRow(TSharedPtr<FGridWorkshopAssetLink> Entry, const TSharedRef<STableViewBase>& Owner);
 	void QueueLevel(int32 Level);
 	FText BuildDetails(const FGridItemInspectionView& View, const SGridItemWorkshopViewport& Viewport, EGridItemPreviewResult Result) const;
 	TSharedRef<SWidget> MakePreviewPane(const TSharedRef<SGridItemWorkshopViewport>& Viewport, bool bComparison);
@@ -180,7 +180,7 @@ private:
 	TArray<TSharedPtr<FGridWorkshopEntry>> Filtered;
 	TArray<TSharedPtr<FGridWorkshopAssetLink>> Assets;
 	TSharedPtr<SListView<TSharedPtr<FGridWorkshopEntry>>> ItemList;
-	TSharedPtr<SListView<TSharedPtr<FGridWorkshopAssetLink>>> AssetList;
+	TSharedPtr<SBox> DetailsNativeHost;
 	TSharedPtr<SGridItemWorkshopViewport> PreviewViewport;
 	TSharedPtr<SGridItemWorkshopViewport> ComparisonViewport;
 	TSharedPtr<SBox> ComparisonHost;

@@ -252,7 +252,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 							: View.Item.DisplayName;
 					})
 				]
-				+ SVerticalBox::Slot().FillHeight(0.65f).Padding(6)
+				+ SVerticalBox::Slot().FillHeight(1.f).Padding(6)
 				[
 					SNew(SScrollBox)
 					+ SScrollBox::Slot()
@@ -265,6 +265,10 @@ void SGridItemWorkshop::Construct(const FArguments&)
 								+ SVerticalBox::Slot().AutoHeight()
 								[
 									SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return DetailsText; })
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+								[
+									SAssignNew(DetailsNativeHost, SBox)
 								]
 								+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
 								[
@@ -286,17 +290,6 @@ void SGridItemWorkshop::Construct(const FArguments&)
 							WorkshopSection(LOCTEXT("ReportSection", "Observations et export"), IdentityColor, MakeReportControls())
 						]
 					]
-				]
-				+ SVerticalBox::Slot().AutoHeight().Padding(6)
-				[
-					SNew(STextBlock).AutoWrapText(true).Font(FAppStyle::GetFontStyle("BoldFont")).ColorAndOpacity(FSlateColor(IdentityColor))
-					.Text(LOCTEXT("Sources", "Sources — localiser, inspecter les références ou ouvrir en édition native réelle"))
-				]
-				+ SVerticalBox::Slot().FillHeight(0.35f)
-				[
-					SAssignNew(AssetList, SListView<TSharedPtr<FGridWorkshopAssetLink>>)
-					.ListItemsSource(&Assets).SelectionMode(ESelectionMode::None)
-					.OnGenerateRow(this, &SGridItemWorkshop::MakeAssetRow)
 				]
 			]
 		]
@@ -665,6 +658,17 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeFinishTrialControls()
 					*Finish.ProgressionMaterial.ToSoftObjectPath().ToString(), *Finish.ProgressionMaterialSlot.ToString(),
 					FinishTrial.IsActive() ? TEXT("ESSAI LOCAL ACTIF — aucun asset modifié") : TEXT("Référence canonique")));
 			})
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+		[
+			MakeNativeOpenRow(LOCTEXT("OpenFinishProfile", "Progression N1–N5 — profil visuel"),
+				[this]() { return NativeVisualCataloguePath(); },
+				[this]() { return NativeVisualProfileLabel(); })
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+		[
+			MakeNativeOpenRow(LOCTEXT("OpenFinishMaterial", "Matériau de progression"),
+				[this]() { return Session.GetView().IsValid() ? Session.GetView().Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath() : FSoftObjectPath(); })
 		]
 		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::BladeRoughness, LOCTEXT("TrialRoughness", "Delta rugosité lame [-0,5 ; +0,5]"))]
 		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::Engraving, LOCTEXT("TrialEngraving", "Accentuation gravures (×1–2)"))]
@@ -1125,11 +1129,24 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeProjectileVariantControls()
 {
 	const auto Field = [this](const FText& Label, int32 FGridWorkshopProjectileVariants::* Member) -> TSharedRef<SWidget>
 	{
-		return SNew(SHorizontalBox)
-			+ SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(Label)]
-			+ SHorizontalBox::Slot().FillWidth(1)
+		return SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
 			[
-				MakeVariantSelector(ProjectileVariants.*Member, [this, Member]() { return GetProjectileVariantPaths(Member); })
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(Label)]
+				+ SHorizontalBox::Slot().FillWidth(1)
+				[
+					MakeVariantSelector(ProjectileVariants.*Member, [this, Member]() { return GetProjectileVariantPaths(Member); }, true)
+				]
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0, 2)
+			[
+				MakeNativeOpenRow(Label, [this, Member]()
+				{
+					const TArray<FSoftObjectPath> Paths = GetProjectileVariantPaths(Member);
+					const int32 Index = ProjectileVariants.*Member - 1;
+					return Paths.IsValidIndex(Index) ? Paths[Index] : FSoftObjectPath();
+				})
 			];
 	};
 	return SNew(SVerticalBox)
@@ -1154,8 +1171,9 @@ bool SGridItemWorkshop::CanTryMediaVFX() const
 		PreviewResult == EGridItemPreviewResult::Ready && GEditor && !GEditor->PlayWorld;
 }
 
-FText SGridItemWorkshop::NativePropertyPath(bool bVFX, bool bMotion) const
+FText SGridItemWorkshop::NativePropertyPath(bool bVFX, bool bMotion, FSoftObjectPath* OutAssetPath) const
 {
+	if (OutAssetPath) *OutAssetPath = FSoftObjectPath();
 	if (!SelectedMedia) return FText::GetEmpty();
 	const UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
 	const UGridActionPresentationCatalogueAsset* Asset = Root ? Root->ActionPresentationCatalogue.Get() : nullptr;
@@ -1169,6 +1187,7 @@ FText SGridItemWorkshop::NativePropertyPath(bool bVFX, bool bMotion) const
 	const FString Channel = bMotion ? FString() : SelectedMedia->PropertyPath(bVFX);
 	if (Index == INDEX_NONE || (!bMotion && Channel.IsEmpty()))
 		return FText::GetEmpty();
+	if (OutAssetPath) *OutAssetPath = FSoftObjectPath(Asset);
 	return FText::FromString(FString::Printf(TEXT("%s\nPresentationId = %s\nPresentations[%d]%s%s"), *Asset->GetPathName(),
 		*SelectedMedia->PresentationId.ToString(), Index, Channel.IsEmpty() ? TEXT("") : TEXT("."), *Channel));
 }
@@ -1253,13 +1272,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeAudioTrialControls()
 			Min);
 	};
 	return SNew(SVerticalBox) +
-		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
-				.AutoWrapText(true)
-				.Text_Lambda(
-					[this]()
-					{
-						return NativePropertyPath(false);
-					})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 4)[MakePresentationOpenRow(false, false)] +
 		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
 		SVerticalBox::Slot().AutoHeight()[Field(TEXT("VolumeMultiplier"), &FGridAudioVariants::VolumeMultiplier, 0.)] +
 		SVerticalBox::Slot().AutoHeight()[Field(TEXT("PitchMin"), &FGridAudioVariants::PitchMin, .01)] +
@@ -1322,13 +1335,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 			0.);
 	};
 	return SNew(SVerticalBox) +
-		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
-				.AutoWrapText(true)
-				.Text_Lambda(
-					[this]()
-					{
-						return NativePropertyPath(true);
-					})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 4)[MakePresentationOpenRow(true, false)] +
 		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
 		SVerticalBox::Slot().AutoHeight()[Field(
 			TEXT("LocationOffset.X"),
@@ -1494,13 +1501,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMotionTrialControls()
 			Min, Max);
 	};
 	return SNew(SVerticalBox) +
-		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
-				.AutoWrapText(true)
-				.Text_Lambda(
-					[this]()
-					{
-						return CanTryMotion(false) ? NativePropertyPath(false, true) : FText::GetEmpty();
-					})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 4)[MakePresentationOpenRow(false, true)] +
 		SVerticalBox::Slot().AutoHeight()[WorkshopNativeHeadings()] +
 		SVerticalBox::Slot().AutoHeight()[Field(
 			TEXT("MotionDurationSeconds"), true,
@@ -1705,6 +1706,14 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 						return SelectedMedia ? VariantPaths(SelectedMedia->Audio.Sounds) : TArray<FSoftObjectPath>();
 					}, true)
 				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+				[
+					MakeNativeOpenRow(LOCTEXT("OpenSelectedSound", "Ressource sonore sélectionnée"), [this]()
+					{
+						TSoftObjectPtr<USoundBase> Sound;
+						return SelectedMedia && SelectedMedia->TrySelectAudio(MediaVariant - 1, Sound) ? Sound.ToSoftObjectPath() : FSoftObjectPath();
+					})
+				]
 				+ SVerticalBox::Slot().AutoHeight()[MakeAudioTrialControls()]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 				[
@@ -1736,6 +1745,14 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 					{
 						return SelectedMedia ? VariantPaths(SelectedMedia->VFX.Systems) : TArray<FSoftObjectPath>();
 					}, true)
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+				[
+					MakeNativeOpenRow(LOCTEXT("OpenSelectedNiagara", "Système Niagara sélectionné"), [this]()
+					{
+						TSoftObjectPtr<UNiagaraSystem> System;
+						return SelectedMedia && SelectedMedia->TrySelectVFX(VFXVariant - 1, System) ? System.ToSoftObjectPath() : FSoftObjectPath();
+					})
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 				[
@@ -2604,6 +2621,7 @@ void SGridItemWorkshop::RefreshSelection(bool bRecenter)
 	PreviewResult = PreviewViewport->Display(Session.GetView(), bRecenter, Context);
 	UpdateContactPreview();
 	UpdateAssets();
+	RefreshDetailsNativeControls();
 	DetailsText = BuildDetails(Session.GetView(), *PreviewViewport, PreviewResult);
 	if (bRecenter || bContextUnavailable || !Session.GetView().HasLevel())
 	{
@@ -2932,7 +2950,6 @@ void SGridItemWorkshop::UpdateAssets()
 			return;
 		}
 		TSharedPtr<FGridWorkshopAssetLink> Entry = MakeShared<FGridWorkshopAssetLink>();
-		Entry->Label = Label;
 		Entry->Path = Path;
 		Entry->Roles.Add(Label.ToString());
 		Assets.Add(Entry);
@@ -2983,106 +3000,147 @@ void SGridItemWorkshop::UpdateAssets()
 				Add(LOCTEXT("FlightSourceMesh", "Mesh réel en vol"), Flight.FlightView.Item.WorldMesh.ToSoftObjectPath());
 		}
 	}
-	if (AssetList.IsValid())
+}
+
+FSoftObjectPath SGridItemWorkshop::NativeVisualCataloguePath() const
+{
+	const auto& View = Session.GetView();
+	const UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
+	const UGridWeaponVisualCatalogueAsset* Asset = Root ? Root->WeaponVisualCatalogue.Get() : nullptr;
+	return View.IsValid() && View.Item.bIsArmament && Asset && Asset->FindForArchetype(View.Item.ArchetypeId)
+		? FSoftObjectPath(Asset) : FSoftObjectPath();
+}
+
+FText SGridItemWorkshop::NativeVisualProfileLabel() const
+{
+	const auto& View = Session.GetView();
+	const UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
+	const UGridWeaponVisualCatalogueAsset* Asset = Root ? Root->WeaponVisualCatalogue.Get() : nullptr;
+	const FGridWeaponVisual* Visual = View.IsValid() && View.Item.bIsArmament && Asset ? Asset->FindForArchetype(View.Item.ArchetypeId) : nullptr;
+	if (!Visual) return FText::GetEmpty();
+	return FText::Format(LOCTEXT("NativeVisualProfile", "VisualId : {0}"), FText::FromName(Visual->VisualId));
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeNativeOpenRow(const FText& Label, TFunction<FSoftObjectPath()> ReadPath, TFunction<FText()> ReadDetail)
+{
+	// Do not load assets during Slate attribute evaluation. Hide empty or missing references.
+	const auto Exists = [ReadPath]()
 	{
-		AssetList->RequestListRefresh();
+		const FSoftObjectPath Path = ReadPath();
+		if (Path.IsNull()) return false;
+		if (IsValid(Path.ResolveObject())) return true;
+		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		return Registry.GetAssetByObjectPath(Path).IsValid();
+	};
+	return SNew(SHorizontalBox)
+		.Visibility_Lambda([Exists]() { return Exists() ? EVisibility::Visible : EVisibility::Collapsed; })
+		+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).AutoWrapText(true).Text(Label)
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock).AutoWrapText(true)
+				.Text_Lambda([ReadPath, ReadDetail]()
+				{
+					const FString Name = ReadPath().GetAssetName();
+					const FText Detail = ReadDetail ? ReadDetail() : FText::GetEmpty();
+					return Detail.IsEmpty() ? FText::FromString(Name) : FText::FromString(Name + TEXT("\n") + Detail.ToString());
+				})
+				.ToolTipText_Lambda([ReadPath]() { return FText::FromString(ReadPath().ToString()); })
+			]
+		]
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4, 0)
+		[
+			SNew(SButton).Text(LOCTEXT("OpenSource", "Ouvrir"))
+			.ToolTipText(LOCTEXT("NativeOpenHint", "Édition native réelle : la ressource peut être partagée. Les propositions locales ne sont pas transférées."))
+			.IsEnabled_Lambda([Exists]() { return GEditor && !GEditor->PlayWorld && Exists(); })
+			.OnClicked_Lambda([this, ReadPath]() { return OpenNativeAsset(ReadPath()); })
+		];
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakePresentationOpenRow(bool bVFX, bool bMotion)
+{
+	return MakeNativeOpenRow(LOCTEXT("OpenPresentationParameters", "Paramètres de présentation"),
+		[this, bVFX, bMotion]()
+		{
+			FSoftObjectPath Path;
+			if (!bMotion || CanTryMotion(false)) NativePropertyPath(bVFX, bMotion, &Path);
+			return Path;
+		},
+		[this, bVFX, bMotion]()
+		{
+			const FString Full = NativePropertyPath(bVFX, bMotion).ToString();
+			FString Asset, Property;
+			return Full.Split(TEXT("\n"), &Asset, &Property) ? FText::FromString(Property) : FText::GetEmpty();
+		});
+}
+
+void SGridItemWorkshop::RefreshDetailsNativeControls()
+{
+	if (!DetailsNativeHost.IsValid()) return;
+	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
+	const auto& View = Session.GetView();
+	if (View.IsValid())
+	{
+		const UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
+		if (Root)
+		{
+			for (const auto& Definition : Root->ItemDefinitions)
+			{
+				if (Definition && Definition->ItemId == View.Item.ItemId)
+				{
+					const FSoftObjectPath Path(Definition.Get());
+					Rows->AddSlot().AutoHeight().Padding(0, 2)[MakeNativeOpenRow(LOCTEXT("Definition", "Fiche de l'objet"), [Path]() { return Path; })];
+					break;
+				}
+			}
+		}
+		Rows->AddSlot().AutoHeight().Padding(0, 2)
+		[
+			MakeNativeOpenRow(LOCTEXT("NativeVisualPlacement", "Profil visuel — mesh et transform"),
+				[this]() { return NativeVisualCataloguePath(); }, [this]() { return NativeVisualProfileLabel(); })
+		];
+		const UStaticMeshComponent* Mesh = PreviewViewport.IsValid() ? PreviewViewport->GetMesh() : nullptr;
+		if (Mesh && Mesh->GetStaticMesh())
+		{
+			const UStaticMesh* Source = Mesh->GetStaticMesh();
+			const FSoftObjectPath MeshPath(Source);
+			Rows->AddSlot().AutoHeight().Padding(0, 2)
+			[
+				MakeNativeOpenRow(LOCTEXT("NativeDisplayedMesh", "Mesh affiché — géométrie et sockets"), [MeshPath]() { return MeshPath; })
+			];
+			const TArray<FName> Names = Mesh->GetMaterialSlotNames();
+			for (int32 Slot = 0; Slot < Source->GetStaticMaterials().Num(); ++Slot)
+			{
+				const UMaterialInterface* Material = Source->GetMaterial(Slot);
+				if (!Material) continue;
+				const FSoftObjectPath MaterialPath(Material);
+				const FText SlotLabel = FText::Format(LOCTEXT("NativeMaterialSlot", "Matériau — slot {0} ({1})"),
+					FText::AsNumber(Slot), Names.IsValidIndex(Slot) ? FText::FromName(Names[Slot]) : FText::GetEmpty());
+				Rows->AddSlot().AutoHeight().Padding(0, 2)[MakeNativeOpenRow(SlotLabel, [MaterialPath]() { return MaterialPath; })];
+			}
+		}
 	}
+	DetailsNativeHost->SetContent(Rows);
 }
 
-FText SGridItemWorkshop::DescribeAssetReferences(const FGridWorkshopAssetLink& Entry) const
+FReply SGridItemWorkshop::OpenNativeAsset(const FSoftObjectPath& Path)
 {
-	TArray<FName> Users;
-	Session.GetKnownItemUsers(Entry.Path, Users);
-	FString Report = Entry.Path.ToString() + TEXT("\n\nRôles : ") + FString::Join(Entry.Roles, TEXT(" ; "));
-	Report += FString::Printf(TEXT("\n\nObjets avec référence directe résolue (N0 ou N1–N5) : %d"), Users.Num());
-	for (FName User : Users) Report += TEXT("\n") + User.ToString();
-
-	using namespace UE::AssetRegistry;
-	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-	TArray<FName> Referencers;
-	const bool bReady = !Registry.IsLoadingAssets();
-	const bool bQuery = Registry.GetReferencers(FName(*Entry.Path.GetLongPackageName()), Referencers,
-		EDependencyCategory::Package, FDependencyQuery());
-	Referencers.Sort([](FName A, FName B) { return A.LexicalLess(B); });
-	Report += FString::Printf(TEXT("\n\nPackages référents connus : %d%s"), Referencers.Num(),
-		bReady && bQuery ? TEXT("") : TEXT(" (index incomplet ou requête indisponible)"));
-	const int32 Shown = FMath::Min(Referencers.Num(), 30);
-	for (int32 Index = 0; Index < Shown; ++Index) Report += TEXT("\n") + Referencers[Index].ToString();
-	if (Referencers.Num() > Shown) Report += FString::Printf(TEXT("\n… %d autres packages"), Referencers.Num() - Shown);
-	Report += TEXT("\n\nAttention : les catalogues, matériaux parents, dépendances indirectes et changements non sauvegardés peuvent concerner d'autres objets. ")
-		TEXT("Ces résultats ne prouvent jamais l'exclusivité. Les modifications dans l'éditeur natif sont réelles et peuvent être partagées.");
-	return FText::FromString(Report);
-}
-
-FReply SGridItemWorkshop::InspectAssetReferences(TSharedPtr<FGridWorkshopAssetLink> Entry)
-{
-	if (Entry && GEditor && !GEditor->PlayWorld)
-		FMessageDialog::Open(EAppMsgType::Ok, DescribeAssetReferences(*Entry));
-	return FReply::Handled();
-}
-
-FReply SGridItemWorkshop::OpenNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry)
-{
-	if (!Entry || !GEditor || GEditor->PlayWorld) return FReply::Handled();
+	if (Path.IsNull() || !GEditor || GEditor->PlayWorld) return FReply::Handled();
 	StopMedia();
-	const FText Warning = FText::Format(LOCTEXT("OpenNativeWarning", "{0}\n\nOuvrir l'éditeur natif ? Les essais locaux ne sont pas transférés dans l'asset."),
-		DescribeAssetReferences(*Entry));
-	if (FMessageDialog::Open(EAppMsgType::YesNo, Warning) != EAppReturnType::Yes) return FReply::Handled();
-	if (UObject* Object = Entry->Path.TryLoad())
+	if (UObject* Object = Path.TryLoad())
 	{
 		if (auto* Editors = GEditor->GetEditorSubsystem<UAssetEditorSubsystem>())
 		{
-			Editors->OpenEditorForAsset(Object);
-			return FReply::Handled();
+			if (Editors->OpenEditorForAsset(Object)) return FReply::Handled();
 		}
 	}
 	FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("NativeAssetUnavailable", "Asset ou éditeur natif indisponible."));
 	return FReply::Handled();
-}
-
-FReply SGridItemWorkshop::LocateNativeAsset(TSharedPtr<FGridWorkshopAssetLink> Entry)
-{
-	if (!Entry || !GEditor || GEditor->PlayWorld) return FReply::Handled();
-	if (UObject* Object = Entry->Path.TryLoad())
-	{
-		TArray<UObject*> Objects{Object};
-		GEditor->SyncBrowserToObjects(Objects);
-	}
-	else FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("LocateAssetUnavailable", "Asset source indisponible."));
-	return FReply::Handled();
-}
-
-TSharedRef<ITableRow> SGridItemWorkshop::MakeAssetRow(TSharedPtr<FGridWorkshopAssetLink> Entry, const TSharedRef<STableViewBase>& Owner)
-{
-	return SNew(STableRow<TSharedPtr<FGridWorkshopAssetLink>>, Owner)
-	[
-		SNew(SVerticalBox)
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(STextBlock).AutoWrapText(true).Text(Entry->Label)
-			.ToolTipText(FText::FromString(Entry->Path.ToString() + TEXT("\n") + FString::Join(Entry->Roles, TEXT("\n"))))
-		]
-		+ SVerticalBox::Slot().AutoHeight()
-		[
-			SNew(SHorizontalBox)
-			.IsEnabled_Lambda([]() { return GEditor && !GEditor->PlayWorld; })
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("LocateSource", "Localiser"))
-				.OnClicked(this, &SGridItemWorkshop::LocateNativeAsset, Entry)
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("InspectSourceRefs", "Références"))
-				.OnClicked(this, &SGridItemWorkshop::InspectAssetReferences, Entry)
-			]
-			+ SHorizontalBox::Slot().FillWidth(1)
-			[
-				SNew(SButton).Text(LOCTEXT("OpenSource", "Ouvrir"))
-				.OnClicked(this, &SGridItemWorkshop::OpenNativeAsset, Entry)
-			]
-		]
-	];
 }
 
 #undef LOCTEXT_NAMESPACE
