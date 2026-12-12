@@ -1,5 +1,7 @@
 #include "Runtime/GridThrownItemActor.h"
 
+#include "Runtime/Combat/GridImpactContact.h"
+
 #include "Components/SphereComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -560,21 +562,16 @@ bool AGridThrownItemActor::TryEmbedInMonster()
 	// Physics Asset bodies follow the current animated pose even though
 	// SkeletalMeshComponent is NoCollision for normal dungeon interaction.
 	// UE5.5 returns the nearest actual physics body surface AND its bone.
-	FVector Surface = FVector::ZeroVector;
-	FVector SurfaceNormal = FVector::ZeroVector;
-	FName Bone = NAME_None;
-	float SurfaceDistance = 0.0f;
-	const bool bPhysicsContact = Skeletal->GetSkeletalMeshAsset() &&
-		Skeletal->K2_GetClosestPointOnPhysicsAsset(
-			Approach, Surface, SurfaceNormal, Bone, SurfaceDistance) &&
-		!Surface.ContainsNaN() && Skeletal->GetBoneIndex(Bone) != INDEX_NONE;
+	FClosestPointOnPhysicsAsset Closest;
+	const bool bPhysicsContact = GridImpactContact::FindPhysicsSurface(*Skeletal, Approach, Closest);
+	FName Bone = bPhysicsContact ? Closest.BoneName : NAME_None;
 
 	FVector TipLocation = FVector::ZeroVector;
 	if (bPhysicsContact)
 	{
 		// The pivot of the arrow is its tip. Sink that tip just 5 cm into
 		// the physical body, preserving the shot's forward orientation.
-		TipLocation = Surface + FlightDirection * 5.0f;
+		TipLocation = Closest.ClosestWorldPosition + FlightDirection * 5.0f;
 	}
 	else
 	{
@@ -633,18 +630,16 @@ bool AGridThrownItemActor::TryEmbedInMonster()
 	SetActorTickEnabled(true);
 	if (bPhysicsContact)
 	{
-		PresentFlightCollision(Surface, SurfaceNormal);
+		PresentFlightCollision(Closest.ClosestWorldPosition, Closest.Normal);
 	}
 	StopCombatFlightPresentation(TipLocation);
 	const FVector LogicalCenter = IsValid(Monster->CollisionComponent)
 		? Monster->CollisionComponent->Bounds.Origin : Monster->GetActorLocation();
 	UE_LOG(LogGridThrownItem, Log,
 		TEXT("[GridProjectile] Embedded Item=%s RuntimeId=%s Monster=%s Bone=%s Contact=%s Distance=%.1f Tip=%s MeshCenter=%s LogicalCenter=%s"),
-		*ThrownItemInstance.ItemDefinitionId.ToString(), *ThrownItemInstance.RuntimeObjectId.ToString(),
-		*GetNameSafe(Monster), *Bone.ToString(),
-		bPhysicsContact ? TEXT("PhysicsAsset") : TEXT("Fallback"), SurfaceDistance,
-		*TipLocation.ToCompactString(), *BodyCenter.ToCompactString(),
-		*LogicalCenter.ToCompactString());
+		*ThrownItemInstance.ItemDefinitionId.ToString(), *ThrownItemInstance.RuntimeObjectId.ToString(), *GetNameSafe(Monster), *Bone.ToString(),
+		bPhysicsContact ? TEXT("PhysicsAsset") : TEXT("Fallback"), bPhysicsContact ? Closest.Distance : 0.0f, *TipLocation.ToCompactString(),
+		*BodyCenter.ToCompactString(), *LogicalCenter.ToCompactString());
 	return true;
 }
 

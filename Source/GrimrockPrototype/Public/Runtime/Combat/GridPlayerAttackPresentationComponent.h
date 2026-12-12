@@ -155,6 +155,7 @@ private:
 		FGridPlayerAttackRequest Request;
 		FGridPlayerAttackPresentationProfile Profile;
 		FGridAttackResult Result;
+		TOptional<FTransform> ContactImpactWorld;
 		TWeakObjectPtr<AGridMonsterActor> TargetMonster;
 		TWeakObjectPtr<AGridThrownItemActor> ThrownItemActor;
 		float AttackAtSeconds = 0.0f;
@@ -220,8 +221,10 @@ private:
 
 	FGridPlayerAttackPresentationProfile ResolveProfile(const FGridPlayerAttackRequest& Request) const;
 	AGridMonsterActor* ResolveTargetMonster(const FGridPlayerAttackRequest& Request) const;
+	TOptional<FTransform> ResolveContactImpact(const FGridPlayerAttackRequest& Request, const FGridAttackResult& Result, const AGridMonsterActor* Target,
+		const FGridPlayerAttackVFXDefinition& VFX) const;
 	void EmitPresentation(EGridPlayerAttackPresentationEvent Event, const FGridPlayerAttackRequest& Request, const FGridAttackResult* Result,
-		AGridMonsterActor* TargetMonster, const FGridPlayerAttackPresentationProfile& Profile);
+		AGridMonsterActor* TargetMonster, const FGridPlayerAttackPresentationProfile& Profile, const TOptional<FTransform>& ContactImpactWorld = {});
 	void EmitFeedback(const FGridPlayerAttackFeedbackRequest& Feedback);
 	void StartStrikePresentation(FScheduledStrike& Strike);
 	void DeliverStrikeImpact(FScheduledStrike& Strike);

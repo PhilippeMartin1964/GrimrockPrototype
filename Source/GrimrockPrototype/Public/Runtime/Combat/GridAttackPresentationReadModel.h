@@ -78,7 +78,11 @@ struct FGridAttackPresentationReadModel
 			!Registry->ResolveBoundAttackForHand(Request.OffensiveItemDefinitionId,
 				Request.PresentationSource.ItemLevel, Request.PresentationSource.ActionId,
 				Request.OffensiveEquipmentSlot, Bound)) return false;
-		return ProjectProfile(Bound.Presentation, Out);
+		if (!ProjectProfile(Bound.Presentation, Out))
+			return false;
+		if (Bound.Action.bRangedAttack && Out.ImpactHitVFX.ReferenceFrame == EGridVFXReferenceFrame::Contact)
+			Out.ImpactHitVFX = FGridPlayerAttackVFXDefinition();
+		return true;
 	}
 
 	/** Same projection used for ARM presentation and native migration parity. */
@@ -105,6 +109,7 @@ struct FGridAttackPresentationReadModel
 		const auto CopyVFX = [](const FGridVFXVariants& A, FGridPlayerAttackVFXDefinition& B)
 		{
 			B.Systems = A.Systems;
+			B.ReferenceFrame = A.ReferenceFrame;
 			B.bAttachToHeldItem = A.bAttachToHeldItem;
 			B.SocketName = A.SocketName;
 			B.LocationOffset = A.LocationOffset;

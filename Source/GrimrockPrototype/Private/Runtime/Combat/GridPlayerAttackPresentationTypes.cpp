@@ -51,8 +51,10 @@ bool FGridPlayerAttackAudioDefinition::IsValid() const
 
 bool FGridPlayerAttackVFXDefinition::IsValid() const
 {
-	return HasNoExplicitNulls(Systems) && IsFiniteVector(LocationOffset) && IsFiniteRotator(RotationOffset) && IsFiniteVector(Scale) && Scale.X > 0.0f &&
-		Scale.Y > 0.0f && Scale.Z > 0.0f;
+	const bool bFrameValid =
+		ReferenceFrame == EGridVFXReferenceFrame::Native || (ReferenceFrame == EGridVFXReferenceFrame::Contact && !bAttachToHeldItem && SocketName.IsNone());
+	return bFrameValid && HasNoExplicitNulls(Systems) && IsFiniteVector(LocationOffset) && IsFiniteRotator(RotationOffset) && IsFiniteVector(Scale) &&
+		Scale.X > 0.0f && Scale.Y > 0.0f && Scale.Z > 0.0f;
 }
 
 bool FGridPlayerAttackPresentationProfile::IsValid() const
@@ -62,9 +64,13 @@ bool FGridPlayerAttackPresentationProfile::IsValid() const
 			IsFiniteRotator(PeakRotationOffset));
 	const bool bSequenceValid = FMath::IsFinite(ImpactDelaySeconds) && ImpactDelaySeconds >= 0.01f && ImpactDelaySeconds <= 2.0f &&
 		FMath::IsFinite(RecoveryDelaySeconds) && RecoveryDelaySeconds >= 0.0f && RecoveryDelaySeconds <= 2.0f;
-	return bMotionValid && bSequenceValid && FMath::IsFinite(FeedbackDurationSeconds) && FeedbackDurationSeconds >= 0.1f && FeedbackDurationSeconds <= 10.0f &&
-		AttackAudio.IsValid() && ImpactHitAudio.IsValid() && ImpactMissAudio.IsValid() && ImpactFleshAudio.IsValid() && ImpactMetalAudio.IsValid() &&
-		ImpactWoodAudio.IsValid() && CriticalAudio.IsValid() && AttackVFX.IsValid() && ImpactHitVFX.IsValid() && ImpactMissVFX.IsValid();
+	return bMotionValid && bSequenceValid && AttackVFX.ReferenceFrame == EGridVFXReferenceFrame::Native &&
+		ImpactMissVFX.ReferenceFrame == EGridVFXReferenceFrame::Native &&
+		(ImpactHitVFX.ReferenceFrame != EGridVFXReferenceFrame::Contact ||
+			(MotionStyle != EGridPlayerAttackMotionStyle::Throw && MotionStyle != EGridPlayerAttackMotionStyle::Cast)) &&
+		FMath::IsFinite(FeedbackDurationSeconds) && FeedbackDurationSeconds >= 0.1f && FeedbackDurationSeconds <= 10.0f && AttackAudio.IsValid() &&
+		ImpactHitAudio.IsValid() && ImpactMissAudio.IsValid() && ImpactFleshAudio.IsValid() && ImpactMetalAudio.IsValid() && ImpactWoodAudio.IsValid() &&
+		CriticalAudio.IsValid() && AttackVFX.IsValid() && ImpactHitVFX.IsValid() && ImpactMissVFX.IsValid();
 }
 
 const FGridPlayerAttackAudioDefinition& FGridPlayerAttackPresentationProfile::SelectImpactAudio(

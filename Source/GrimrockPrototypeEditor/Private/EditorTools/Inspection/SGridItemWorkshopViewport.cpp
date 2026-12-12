@@ -1,5 +1,7 @@
 #include "SGridItemWorkshopViewport.h"
 
+#include "Runtime/Combat/GridImpactContact.h"
+
 #include "AdvancedPreviewScene.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
@@ -230,6 +232,7 @@ public:
 		LastNiagara.Reset();
 		LastNiagaraOrigin.Reset();
 		NiagaraTarget.Reset();
+		NiagaraContact.Reset();
 		Invalidate();
 	}
 
@@ -240,11 +243,13 @@ public:
 		Invalidate();
 	}
 
-	void RecordNiagara(UNiagaraComponent* Component, const FTransform* Target)
+	void RecordNiagara(UNiagaraComponent* Component, const FTransform* Target, const TOptional<FTransform>& Contact, const FVector& LocalOffset)
 	{
 		LastNiagara = Component;
 		LastNiagaraOrigin = Component->GetComponentLocation();
 		NiagaraTarget = Target ? TOptional<FVector>(Target->GetLocation()) : TOptional<FVector>();
+		NiagaraContact = Contact;
+		NiagaraLocalOffset = LocalOffset;
 	}
 
 	virtual void Draw(const FSceneView* View, FPrimitiveDrawInterface* PDI) override
@@ -297,6 +302,8 @@ private:
 	TOptional<FTransform> ContactMarker;
 	TOptional<FVector> NiagaraTarget;
 	TOptional<FVector> LastNiagaraOrigin;
+	TOptional<FTransform> NiagaraContact;
+	FVector NiagaraLocalOffset = FVector::ZeroVector;
 	TWeakObjectPtr<UStaticMeshComponent> TechnicalMesh;
 	TWeakObjectPtr<UNiagaraComponent> LastNiagara;
 	bool bTechnical = false;
@@ -403,14 +410,29 @@ void FGridItemWorkshopViewportClient::DrawTechnical(const FSceneView& View, FPri
 	{
 		const UNiagaraComponent* Niagara = LastNiagara.Get();
 		const FVector Location = Niagara ? Niagara->GetComponentLocation() : LastNiagaraOrigin.GetValue();
-		Mark(Location, Text(TEXT("Workshop.Authoring.Niagara")), FLinearColor(.4f, 1.f, .55f));
+		const FLinearColor NiagaraColor(.4f, 1.f, .55f);
+		Mark(Location, Text(TEXT("Workshop.Authoring.Niagara")), NiagaraColor);
+		Label(Location, Text(TEXT("Workshop.Authoring.ReferenceFrame")) + (NiagaraContact ? TEXT("  CONTACT") : TEXT("  NATIVE")), NiagaraColor);
 		if (NiagaraTarget)
 		{
 			const FVector Target = NiagaraTarget.GetValue();
 			if (!ContactMarker || !ContactMarker->GetLocation().Equals(Target))
 				Mark(Target, Text(TEXT("Workshop.Authoring.Target")), TargetColor);
 			Line(Target, Location, TargetColor);
-			Label((Target + Location) * .5, TEXT("Δ ") + Coordinates(Location - Target), TargetColor);
+			if (!NiagaraContact)
+				Label((Target + Location) * .5, TEXT("Δ ") + Coordinates(Location - Target), TargetColor);
+		}
+		if (NiagaraContact)
+		{
+			const FVector Point = NiagaraContact->GetLocation();
+			Mark(Point, Text(TEXT("Workshop.Authoring.SyntheticContact")), TargetColor);
+			Label(Location, Text(TEXT("Workshop.Authoring.LocalOffset")) + TEXT("  ") + Coordinates(NiagaraLocalOffset), NiagaraColor);
+			for (int32 I = 0; I < 3; ++I)
+			{
+				const FVector End = NiagaraContact->TransformPositionNoScale(Axes[I] * MarkerSize);
+				Line(Point, End, Colors[I]);
+				Label(End, FString(Names[I]) + TEXT("+"), Colors[I]);
+			}
 		}
 	}
 }
@@ -504,6 +526,14 @@ bool SGridItemWorkshopViewport::PlayEventVFX(
 		return false;
 	}
 	UNiagaraComponent* Spawned = nullptr;
+	TOptional<FTransform> Contact;
+	if (VFX.ReferenceFrame == EGridVFXReferenceFrame::Contact)
+	{
+		FTransform ContactToWorld;
+		if (bAttackEvent || !CuePose || !GridImpactContact::MakeFrame(CuePose->GetLocation(), CuePose->GetRotation().GetForwardVector(), ContactToWorld))
+			return false;
+		Contact = ContactToWorld;
+	}
 	if (bAttackEvent && VFX.bAttachToHeldItem)
 	{
 		if (!VFX.SocketName.IsNone() && !Mesh->DoesSocketExist(VFX.SocketName))
@@ -516,10 +546,10 @@ bool SGridItemWorkshopViewport::PlayEventVFX(
 	}
 	else
 	{
-		const FTransform Transform = CuePose
-			? FTransform(CuePose->Rotator() + VFX.RotationOffset,
-				  bWorldOffset ? CuePose->GetLocation() + VFX.LocationOffset : CuePose->TransformPositionNoScale(VFX.LocationOffset), VFX.Scale)
-			: WorkshopEventTransform(VFX, Actor->GetPresentationBounds().Origin);
+		const FTransform Transform = Contact ? GridImpactContact::Compose(*Contact, VFX.LocationOffset, VFX.RotationOffset, VFX.Scale)
+			: CuePose                        ? FTransform(CuePose->Rotator() + VFX.RotationOffset,
+                            bWorldOffset ? CuePose->GetLocation() + VFX.LocationOffset : CuePose->TransformPositionNoScale(VFX.LocationOffset), VFX.Scale)
+											 : WorkshopEventTransform(VFX, Actor->GetPresentationBounds().Origin);
 		if (!FNiagaraWorldManager::Get(World)->ShouldPreCull(System, Transform.GetLocation()))
 		{
 			// SpawnSystemAtLocation uses WorldSettings, which is hidden in the editor preview.
@@ -529,6 +559,8 @@ bool SGridItemWorkshopViewport::PlayEventVFX(
 			if (Spawned)
 			{
 				Spawned->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+				if (Contact)
+					Spawned->SetWorldTransform(Transform);
 				Spawned->Activate(true);
 			}
 		}
@@ -541,7 +573,7 @@ bool SGridItemWorkshopViewport::PlayEventVFX(
 	{
 		EventVFX.Add(Spawned);
 		if (WorkshopClient.IsValid())
-			WorkshopClient->RecordNiagara(Spawned, CuePose);
+			WorkshopClient->RecordNiagara(Spawned, CuePose, Contact, VFX.LocationOffset);
 		return true;
 	}
 	return false;

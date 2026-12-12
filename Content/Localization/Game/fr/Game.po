@@ -4,8 +4,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Game\n"
-"POT-Creation-Date: 2026-12-08 07:43\n"
-"PO-Revision-Date: 2026-12-08 07:43\n"
+"POT-Creation-Date: 2026-12-12 12:35\n"
+"PO-Revision-Date: 2026-12-12 12:35\n"
 "Language-Team: \n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
@@ -10387,13 +10387,21 @@ msgctxt "ST_UI,Workshop.Authoring.LinkScale"
 msgid "Lier les axes de Scale"
 msgstr "Lier les axes de Scale"
 
+#. Key:	Workshop.Authoring.LocalOffset
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Cotation du décalage Niagara dans les axes du contact"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Workshop.Authoring.LocalOffset"
+msgid "Décalage local"
+msgstr "Décalage local"
+
 #. Key:	Workshop.Authoring.Niagara
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
 #. InfoMetaData:	"Comment" : "Cotation de la position effective du Niagara"
 #: /Game/Localization/StringTables/ST_UI.ST_UI
 msgctxt "ST_UI,Workshop.Authoring.Niagara"
-msgid "Origine du Niagara"
-msgstr "Origine du Niagara"
+msgid "Origine monde du Niagara"
+msgstr "Origine monde du Niagara"
 
 #. Key:	Workshop.Authoring.Origin
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -10419,6 +10427,14 @@ msgctxt "ST_UI,Workshop.Authoring.Proposed"
 msgid "Proposition"
 msgstr "Proposition"
 
+#. Key:	Workshop.Authoring.ReferenceFrame
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Cotation du référentiel de l’effet Niagara"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Workshop.Authoring.ReferenceFrame"
+msgid "Référentiel actif"
+msgstr "Référentiel actif"
+
 #. Key:	Workshop.Authoring.Restore
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
 #. InfoMetaData:	"Comment" : "Rétablir les valeurs du Data Asset"
@@ -10434,6 +10450,14 @@ msgstr "Restaurer les valeurs natives"
 msgctxt "ST_UI,Workshop.Authoring.Source"
 msgid "Source"
 msgstr "Source"
+
+#. Key:	Workshop.Authoring.SyntheticContact
+#. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
+#. InfoMetaData:	"Comment" : "Cotation du point sur la cible virtuelle de l’atelier"
+#: /Game/Localization/StringTables/ST_UI.ST_UI
+msgctxt "ST_UI,Workshop.Authoring.SyntheticContact"
+msgid "Contact synthétique"
+msgstr "Contact synthétique"
 
 #. Key:	Workshop.Authoring.Target
 #. SourceLocation:	/Game/Localization/StringTables/ST_UI.ST_UI
@@ -11124,218 +11148,218 @@ msgid "Fin de la manche."
 msgstr "Fin de la manche."
 
 #. Key:	UnknownCharacter
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationComponent.cpp(1012)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationComponent.cpp(1012)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationComponent.cpp(1049)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationComponent.cpp(1049)
 msgctxt "GridPlayerAttackPresentation,UnknownCharacter"
 msgid "Le personnage"
 msgstr "Le personnage"
 
 #. Key:	UnknownMonster
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationComponent.cpp(1019)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationComponent.cpp(1019)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationComponent.cpp(1056)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationComponent.cpp(1056)
 msgctxt "GridPlayerAttackPresentation,UnknownMonster"
 msgid "le monstre"
 msgstr "le monstre"
 
 #. Key:	RejectNotInitialized
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(113)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(113)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(119)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(119)
 msgctxt "GridPlayerAttackPresentation,RejectNotInitialized"
 msgid "Le gestionnaire de combat n’est pas initialisé."
 msgstr "Le gestionnaire de combat n’est pas initialisé."
 
 #. Key:	RejectCombatInactive
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(115)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(115)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(121)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(121)
 msgctxt "GridPlayerAttackPresentation,RejectCombatInactive"
 msgid "Aucun combat n’est actif."
 msgstr "Aucun combat n’est actif."
 
 #. Key:	RejectNotPlayerPhase
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(117)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(117)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(123)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(123)
 msgctxt "GridPlayerAttackPresentation,RejectNotPlayerPhase"
 msgid "Ce n’est pas la phase du groupe."
 msgstr "Ce n’est pas la phase du groupe."
 
 #. Key:	RejectPartyUnavailable
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(119)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(119)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(125)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(125)
 msgctxt "GridPlayerAttackPresentation,RejectPartyUnavailable"
 msgid "Le groupe n’est pas disponible."
 msgstr "Le groupe n’est pas disponible."
 
 #. Key:	RejectPartyBusy
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(121)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(121)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(127)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(127)
 msgctxt "GridPlayerAttackPresentation,RejectPartyBusy"
 msgid "Le groupe est occupé."
 msgstr "Le groupe est occupé."
 
 #. Key:	RejectInvalidAttacker
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(123)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(123)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(129)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(129)
 msgctxt "GridPlayerAttackPresentation,RejectInvalidAttacker"
 msgid "Ce personnage ne peut pas attaquer."
 msgstr "Ce personnage ne peut pas attaquer."
 
 #. Key:	RejectAttackerDefeated
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(125)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(125)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(131)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(131)
 msgctxt "GridPlayerAttackPresentation,RejectAttackerDefeated"
 msgid "Ce personnage est vaincu."
 msgstr "Ce personnage est vaincu."
 
 #. Key:	RejectAlreadyActed
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(127)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(127)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(133)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(133)
 msgctxt "GridPlayerAttackPresentation,RejectAlreadyActed"
 msgid "Ce personnage a déjà attaqué pendant cette phase."
 msgstr "Ce personnage a déjà attaqué pendant cette phase."
 
 #. Key:	RejectInsufficientAP
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(129)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(129)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(135)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(135)
 msgctxt "GridPlayerAttackPresentation,RejectInsufficientAP"
 msgid "Ce personnage n’a pas assez de points d’action."
 msgstr "Ce personnage n’a pas assez de points d’action."
 
 #. Key:	RejectNotActiveCombatant
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(131)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(131)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(137)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(137)
 msgctxt "GridPlayerAttackPresentation,RejectNotActiveCombatant"
 msgid "Ce n’est pas le tour de ce personnage."
 msgstr "Ce n’est pas le tour de ce personnage."
 
 #. Key:	RejectInvalidFacing
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(133)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(133)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(139)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(139)
 msgctxt "GridPlayerAttackPresentation,RejectInvalidFacing"
 msgid "L’orientation du groupe est invalide."
 msgstr "L’orientation du groupe est invalide."
 
 #. Key:	RejectTargetCell
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(135)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(135)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(141)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(141)
 msgctxt "GridPlayerAttackPresentation,RejectTargetCell"
 msgid "La cellule ciblée n’est pas disponible."
 msgstr "La cellule ciblée n’est pas disponible."
 
 #. Key:	RejectBlocked
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(137)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(137)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(143)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(143)
 msgctxt "GridPlayerAttackPresentation,RejectBlocked"
 msgid "Le passage est bloqué."
 msgstr "Le passage est bloqué."
 
 #. Key:	RejectNoMonster
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(139)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(139)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(145)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(145)
 msgctxt "GridPlayerAttackPresentation,RejectNoMonster"
 msgid "Aucun monstre ne se trouve devant le groupe."
 msgstr "Aucun monstre ne se trouve devant le groupe."
 
 #. Key:	RejectNotEncounter
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(141)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(141)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(147)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(147)
 msgctxt "GridPlayerAttackPresentation,RejectNotEncounter"
 msgid "Cette cible ne participe pas au combat."
 msgstr "Cette cible ne participe pas au combat."
 
 #. Key:	RejectInactive
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(143)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(143)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(149)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(149)
 msgctxt "GridPlayerAttackPresentation,RejectInactive"
 msgid "Cette cible est inactive."
 msgstr "Cette cible est inactive."
 
 #. Key:	RejectTargetDefeated
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(145)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(145)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(151)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(151)
 msgctxt "GridPlayerAttackPresentation,RejectTargetDefeated"
 msgid "Cette cible est déjà vaincue."
 msgstr "Cette cible est déjà vaincue."
 
 #. Key:	RejectRange
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(147)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(147)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(153)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(153)
 msgctxt "GridPlayerAttackPresentation,RejectRange"
 msgid "La cible est hors de portée."
 msgstr "La cible est hors de portée."
 
 #. Key:	RejectMissingDefinition
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(149)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(149)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(155)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(155)
 msgctxt "GridPlayerAttackPresentation,RejectMissingDefinition"
 msgid "La définition de l’objet équipé est indisponible."
 msgstr "La définition de l’objet équipé est indisponible."
 
 #. Key:	RejectInvalidEquipment
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(151)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(151)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(157)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(157)
 msgctxt "GridPlayerAttackPresentation,RejectInvalidEquipment"
 msgid "L’équipement offensif est invalide."
 msgstr "L’équipement offensif est invalide."
 
 #. Key:	RejectUnknown
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(154)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(154)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(160)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(160)
 msgctxt "GridPlayerAttackPresentation,RejectUnknown"
 msgid "L’attaque ne peut pas être effectuée."
 msgstr "L’attaque ne peut pas être effectuée."
 
 #. Key:	PhysicalArmorDetail
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(163)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(163)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(169)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(169)
 msgctxt "GridPlayerAttackPresentation,PhysicalArmorDetail"
 msgid "Armure physique : -{0}"
 msgstr "Armure physique : -{0}"
 
 #. Key:	MagicalArmorDetail
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(167)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(167)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(173)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(173)
 msgctxt "GridPlayerAttackPresentation,MagicalArmorDetail"
 msgid "Armure magique : -{0}"
 msgstr "Armure magique : -{0}"
 
 #. Key:	HealthDetail
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(171)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(171)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(177)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(177)
 msgctxt "GridPlayerAttackPresentation,HealthDetail"
 msgid "Points de vie : -{0} ({1} → {2})"
 msgstr "Points de vie : -{0} ({1} → {2})"
 
 #. Key:	DetailSeparator
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(174)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(174)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(180)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(180)
 msgctxt "GridPlayerAttackPresentation,DetailSeparator"
 msgid " · "
 msgstr " · "
 
 #. Key:	Miss
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(192)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(192)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(198)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(198)
 msgctxt "GridPlayerAttackPresentation,Miss"
 msgid "{0} rate {1}."
 msgstr "{0} rate {1}."
 
 #. Key:	Defeated
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(198)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(198)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(204)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(204)
 msgctxt "GridPlayerAttackPresentation,Defeated"
 msgid "{0} vaincu : {1} dégâts."
 msgstr "{0} vaincu : {1} dégâts."
 
 #. Key:	Critical
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(204)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(204)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(210)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(210)
 msgctxt "GridPlayerAttackPresentation,Critical"
 msgid "Coup critique : {0} dégâts à {1}."
 msgstr "Coup critique : {0} dégâts à {1}."
 
 #. Key:	Hit
-#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(210)
-#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(210)
+#. SourceLocation:	Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(216)
+#: Source/GrimrockPrototype/Private/Runtime/Combat/GridPlayerAttackPresentationTypes.cpp(216)
 msgctxt "GridPlayerAttackPresentation,Hit"
 msgid "{0} inflige {1} dégâts à {2}."
 msgstr "{0} inflige {1} dégâts à {2}."

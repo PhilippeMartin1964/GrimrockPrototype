@@ -227,3 +227,38 @@ Le système existant `NS_Impact_Generic_01` émet **8 sprites de 3 à 6 cm**. Le
 - **PIE D3D12.** Épée N1 en main principale et torche en main secondaire, dans une session isolée sur la copie de travail de `L_Dungeon`. Le raté laisse le rat géant à 8 PV, le toucher normal le fait passer de 8 à 1 PV et le toucher mortel de 1 à 0 PV. Le Sim Cache confirme huit sprites sur les deux touchers. L’enregistrement continu montre un flash bref sur le toucher mortel. Sur le toucher normal, l’effet reste difficile à distinguer lorsque la silhouette du rat recouvre le point d’impact. Les trois attaques se déroulent sans épée flottante ni sillage. Le fichier local de la carte a conservé son empreinte et est exclu du lot.
 
 **Validation technique locale.** UE 5.5.4 Development Editor et Shipping à jour après exécution de `ValidateUE.ps1`. Les 42 tests Automation sélectionnés réussissent, dont le test de projectile avec l’avertissement de fixture `NoValidDropCell`. Les enregistrements à vitesse réelle et les mesures du Sim Cache se trouvent dans `Saved/DevTemp/ARM014_08_1/`, hors Git. Recette artistique du propriétaire en attente avant commit et publication.
+
+**Décision du propriétaire.** ARM014.08.1 est refusé artistiquement à cause du masquage dans le corps du monstre. Les réglages du burst sont conservés pour la correction de placement.
+
+### ARM014.08.2 — impact au contact de la cible
+
+Le canal `PRES_ARM014/ImpactHitVFX` place `NS_Impact_Generic_01` à **5 cm devant le contact**, dans l’axe de la normale extérieure. La rotation locale est l’identité et l’échelle est unitaire. Le décalage de +25 cm en Z présent dans l’état publié avant SPATIAL-REF01 est remplacé par cette marge locale. [Contrat des référentiels](../../Architecture/SPATIAL_REF01_COORDINATE_SYSTEMS.md#implémentation-spatial-ref012-à-4)
+
+**Recette D3D12 à vitesse réelle.** Des sessions PIE isolées utilisent la carte publiée, les meshes et les Physics Assets de production. Le gobelin lanceur est instancié dans les sessions nord et sud. La torche allumée reste en main secondaire sur les quatre axes. Les enregistrements montrent le flash devant le rat et le gobelin, y compris pendant la réaction mortelle. Les ratés n’émettent pas d’impact et les frappes se déroulent sans épée flottante ni sillage. Les cinq touchers ci-dessous utilisent tous une surface du Physics Asset.
+
+| Orientation du groupe | Cible | Résultat contrôlé |
+| --- | --- | --- |
+| Est | Rat géant | Raté à 8 PV, toucher 8 → 1 PV, toucher mortel 1 → 0 PV |
+| Ouest | Rat géant | Raté à 8 PV, toucher 8 → 1 PV |
+| Nord | Gobelin lanceur | Ratés à 10 PV, toucher 10 → 2 PV |
+| Sud | Gobelin lanceur | Ratés à 10 PV, toucher mortel 10 → 0 PV |
+
+En PIE, une flèche de l’arc recourbé se fiche sur l’os `hand_r` du rat après un toucher mortel. Dans l’atelier, une normale virtuelle tournée de 65° projette la marge locale (5, 0, 0) cm en environ (+2,11, +4,53, 0) cm dans le monde de prévisualisation. La cotation affiche l’origine de la cible, le contact synthétique, les axes, le décalage local et l’origine monde du Niagara.
+
+**Validation locale.** Development Editor et Shipping compilés sous UE 5.5.4. Les 37 tests ciblés et les 2 108 tests de la suite Grimrock réussissent, dont 1 et 48 avec avertissements respectivement. `WorkshopGPU` et `PIEEvidence` réussissent, ce dernier avec avertissement. Le pipeline `UI.csv → ST_UI → Game/fr/en` et le smoke FR/EN réussissent. Le montage à vitesse réelle `recette-d3d12.mp4`, l’aperçu de l’atelier et les rapports sont conservés sous `Saved/DevTemp/SPATIAL_REF01/` pour la recette propriétaire. La carte et le Niagara ont conservé leurs empreintes de début d’intervention.
+
+**Recette artistique propriétaire en attente.** Le lot complet reste local jusqu’à cette décision.
+
+### Validation artistique du propriétaire — 12.12.2026
+
+Recette ARM014.08.2 acceptee a 7/7 :
+- Impact visible devant le rat.
+- Positionnement correct a la surface de la cible.
+- Impact discret mais perceptible.
+- Impact mortel satisfaisant.
+- Positionnement independant de l'orientation.
+- Absence de regression visuelle et sonore.
+- Referentiel CONTACT valide dans l'atelier.
+
+Validation artistique acquise.
+Cloture technique conditionnee aux validations Windows du SHA publie.

@@ -126,8 +126,9 @@ bool FGridAudioVariants::IsValid() const
 
 bool FGridVFXVariants::IsValid() const
 {
-	if (LocationOffset.ContainsNaN() || RotationOffset.ContainsNaN() ||
-		Scale.ContainsNaN() || Scale.X <= 0.0f || Scale.Y <= 0.0f ||
+	const bool bFrameValid =
+		ReferenceFrame == EGridVFXReferenceFrame::Native || (ReferenceFrame == EGridVFXReferenceFrame::Contact && !bAttachToHeldItem && SocketName.IsNone());
+	if (!bFrameValid || LocationOffset.ContainsNaN() || RotationOffset.ContainsNaN() || Scale.ContainsNaN() || Scale.X <= 0.0f || Scale.Y <= 0.0f ||
 		Scale.Z <= 0.0f)
 	{
 		return false;
@@ -144,7 +145,9 @@ bool FGridVFXVariants::IsValid() const
 
 bool FGridProjectileActionPresentation::IsValid() const
 {
-	return ReleaseAudio.IsValid() && ReleaseVFX.IsValid() && CollisionAudio.IsValid() && CollisionVFX.IsValid() && StopVFX.IsValid();
+	return ReleaseVFX.ReferenceFrame == EGridVFXReferenceFrame::Native && CollisionVFX.ReferenceFrame == EGridVFXReferenceFrame::Native &&
+		StopVFX.ReferenceFrame == EGridVFXReferenceFrame::Native && ReleaseAudio.IsValid() && ReleaseVFX.IsValid() && CollisionAudio.IsValid() &&
+		CollisionVFX.IsValid() && StopVFX.IsValid();
 }
 
 bool FGridProjectileActionPresentation::HasMedia() const
@@ -155,12 +158,14 @@ bool FGridProjectileActionPresentation::HasMedia() const
 
 bool FGridActionPresentation::IsValid() const
 {
-	if (PresentationId.IsNone() || !FMath::IsFinite(MotionDurationSeconds) ||
-		MotionDurationSeconds < 0.0f || !FMath::IsFinite(ImpactDelaySeconds) ||
-		ImpactDelaySeconds < 0.0f || !FMath::IsFinite(RecoveryDelaySeconds) ||
-		RecoveryDelaySeconds < 0.0f || !FMath::IsFinite(FeedbackDurationSeconds) ||
-		FeedbackDurationSeconds <= 0.0f || PeakLocationOffset.ContainsNaN() ||
-		PeakRotationOffset.ContainsNaN())
+	if (AttackVFX.ReferenceFrame != EGridVFXReferenceFrame::Native || ImpactMissVFX.ReferenceFrame != EGridVFXReferenceFrame::Native ||
+		ParryVFX.ReferenceFrame != EGridVFXReferenceFrame::Native || BlockVFX.ReferenceFrame != EGridVFXReferenceFrame::Native ||
+		MagicalBlockVFX.ReferenceFrame != EGridVFXReferenceFrame::Native ||
+		(ImpactHitVFX.ReferenceFrame == EGridVFXReferenceFrame::Contact &&
+			(MotionStyle == EGridPlayerAttackMotionStyle::Throw || MotionStyle == EGridPlayerAttackMotionStyle::Cast)) ||
+		PresentationId.IsNone() || !FMath::IsFinite(MotionDurationSeconds) || MotionDurationSeconds < 0.0f || !FMath::IsFinite(ImpactDelaySeconds) ||
+		ImpactDelaySeconds < 0.0f || !FMath::IsFinite(RecoveryDelaySeconds) || RecoveryDelaySeconds < 0.0f || !FMath::IsFinite(FeedbackDurationSeconds) ||
+		FeedbackDurationSeconds <= 0.0f || PeakLocationOffset.ContainsNaN() || PeakRotationOffset.ContainsNaN())
 	{
 		return false;
 	}

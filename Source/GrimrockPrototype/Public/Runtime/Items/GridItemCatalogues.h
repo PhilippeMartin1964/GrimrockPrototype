@@ -186,6 +186,10 @@ struct GRIMROCKPROTOTYPE_API FGridVFXVariants
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation|VFX")
 	TArray<TSoftObjectPtr<UNiagaraSystem>> Systems;
 
+	/** Contact is reserved for a detached melee ImpactHit. Offsets then use the surface frame in centimetres. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation|VFX")
+	EGridVFXReferenceFrame ReferenceFrame = EGridVFXReferenceFrame::Native;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation|VFX")
 	bool bAttachToHeldItem = true;
 

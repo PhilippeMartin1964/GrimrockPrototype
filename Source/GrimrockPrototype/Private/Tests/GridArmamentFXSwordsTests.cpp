@@ -49,6 +49,15 @@ bool FGridArmamentFXSwordsTest::RunTest(const FString&)
 			}
 		}
 		TestEqual(TEXT("One contact burst on a successful hit"), Presentation.ImpactHitVFX.Systems.Num(), 1);
+		TestEqual(TEXT("Only the straight sword opts into the contact frame"), Presentation.ImpactHitVFX.ReferenceFrame,
+			Index == 0 ? EGridVFXReferenceFrame::Contact : EGridVFXReferenceFrame::Native);
+		if (Index == 0)
+		{
+			TestTrue(TEXT("Pilot margin points away from the surface"), Presentation.ImpactHitVFX.LocationOffset.Equals(FVector(5., 0., 0.)));
+			TestTrue(TEXT("Impact is detached"), !Presentation.ImpactHitVFX.bAttachToHeldItem && Presentation.ImpactHitVFX.SocketName.IsNone());
+			TestTrue(TEXT("No attack trail"), Presentation.AttackVFX.Systems.IsEmpty());
+			TestFalse(TEXT("No transient sword"), Presentation.bAnimateHeldItem);
+		}
 		for (const TSoftObjectPtr<UNiagaraSystem>& System : Presentation.ImpactHitVFX.Systems)
 		{
 			TestNotNull(TEXT("Authored Niagara contact resolves"), System.LoadSynchronous());

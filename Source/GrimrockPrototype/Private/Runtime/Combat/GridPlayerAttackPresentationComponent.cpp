@@ -12,6 +12,7 @@
 #include "NiagaraSystem.h"
 #include "Runtime/Combat/GridTurnManagerComponent.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
+#include "Runtime/Combat/GridImpactContact.h"
 #include "Runtime/GridItemActor.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -262,9 +263,8 @@ void UGridPlayerAttackPresentationComponent::DeliverStrikeImpact(FScheduledStrik
 	Strike.bImpactPresented = true;
 	AGridMonsterActor* Target = Strike.TargetMonster.Get();
 	ConfigureThrownItemOutcome(Strike.ThrownItemActor.Get(), Target, Strike.Result);
-	EmitPresentation(Strike.Result.bHit ? EGridPlayerAttackPresentationEvent::ImpactHit
-		: EGridPlayerAttackPresentationEvent::ImpactMiss,
-		Strike.Request, &Strike.Result, Target, Strike.Profile);
+	EmitPresentation(Strike.Result.bHit ? EGridPlayerAttackPresentationEvent::ImpactHit : EGridPlayerAttackPresentationEvent::ImpactMiss, Strike.Request,
+		&Strike.Result, Target, Strike.Profile, Strike.ContactImpactWorld);
 	const FGridPlayerAttackFeedbackRequest Feedback = FGridPlayerAttackFeedbackFormatter::FormatResolved(
 		Strike.Request, Strike.Result, ResolveCharacterDisplayName(Strike.Request.AttackerCharacterIndex),
 		ResolveMonsterDisplayName(Target), Strike.Profile.FeedbackDurationSeconds);
@@ -389,6 +389,7 @@ void UGridPlayerAttackPresentationComponent::HandlePlayerAttackResolved(
 			Strike->Result = Result;
 			Strike->bHasResult = true;
 			Strike->TargetMonster = TargetMonster;
+			Strike->ContactImpactWorld = ResolveContactImpact(Request, Result, TargetMonster, Strike->Profile.ImpactHitVFX);
 			SetComponentTickEnabled(true);
 		}
 		return;
@@ -406,8 +407,9 @@ void UGridPlayerAttackPresentationComponent::HandlePlayerAttackResolved(
 	}
 
 	ConfigureThrownItemOutcome(ThrownItem, TargetMonster, Result);
-	EmitPresentation(
-		Result.bHit ? EGridPlayerAttackPresentationEvent::ImpactHit : EGridPlayerAttackPresentationEvent::ImpactMiss, Request, &Result, TargetMonster, Profile);
+	const TOptional<FTransform> ContactImpactWorld = ResolveContactImpact(Request, Result, TargetMonster, Profile.ImpactHitVFX);
+	EmitPresentation(Result.bHit ? EGridPlayerAttackPresentationEvent::ImpactHit : EGridPlayerAttackPresentationEvent::ImpactMiss, Request, &Result,
+		TargetMonster, Profile, ContactImpactWorld);
 
 	FGridPlayerAttackFeedbackRequest Feedback = FGridPlayerAttackFeedbackFormatter::FormatResolved(Request, Result,
 		ResolveCharacterDisplayName(Request.AttackerCharacterIndex), ResolveMonsterDisplayName(TargetMonster), Profile.FeedbackDurationSeconds);
@@ -570,8 +572,37 @@ AGridMonsterActor* UGridPlayerAttackPresentationComponent::ResolveTargetMonster(
 	return nullptr;
 }
 
+TOptional<FTransform> UGridPlayerAttackPresentationComponent::ResolveContactImpact(
+	const FGridPlayerAttackRequest& Request, const FGridAttackResult& Result, const AGridMonsterActor* Target, const FGridPlayerAttackVFXDefinition& VFX) const
+{
+	if (!Result.bHit || !bVFXEnabled || VFX.ReferenceFrame != EGridVFXReferenceFrame::Contact || !VFX.HasConfiguredSystem() || !VFX.IsValid() ||
+		Request.PreparedThrownItemActor)
+	{
+		return {};
+	}
+	FTransform ContactToWorld;
+	const USkeletalMeshComponent* Mesh = IsValid(Target) ? Target->SkeletalMeshComponent.Get() : nullptr;
+	if (IsValid(PartyPawn) && IsValid(Mesh))
+	{
+		const FVector SourceWorld = PartyPawn->Camera ? PartyPawn->Camera->GetComponentLocation() : PartyPawn->GetActorLocation();
+		const GridImpactContact::ESurface Quality = GridImpactContact::ResolveMelee(*Mesh, SourceWorld, ContactToWorld);
+		if (Quality != GridImpactContact::ESurface::Unavailable)
+		{
+			const FTransform VFXWorld = GridImpactContact::Compose(ContactToWorld, VFX.LocationOffset, VFX.RotationOffset, VFX.Scale);
+			UE_LOG(LogGridPlayerAttackPresentation, Verbose, TEXT("[ImpactContact] Target=%s Quality=%s Source=%s Contact=%s Normal=%s Niagara=%s"),
+				*GetNameSafe(Target), Quality == GridImpactContact::ESurface::PhysicsAsset ? TEXT("PhysicsAsset") : TEXT("VisualBounds"),
+				*SourceWorld.ToCompactString(), *ContactToWorld.GetLocation().ToCompactString(),
+				*ContactToWorld.GetRotation().GetForwardVector().ToCompactString(), *VFXWorld.GetLocation().ToCompactString());
+			return VFXWorld;
+		}
+	}
+	UE_LOG(LogGridPlayerAttackPresentation, Verbose, TEXT("[ImpactContact] Target=%s Quality=Unavailable"), *GetNameSafe(Target));
+	return {};
+}
+
 void UGridPlayerAttackPresentationComponent::EmitPresentation(EGridPlayerAttackPresentationEvent Event, const FGridPlayerAttackRequest& Request,
-	const FGridAttackResult* Result, AGridMonsterActor* TargetMonster, const FGridPlayerAttackPresentationProfile& Profile)
+	const FGridAttackResult* Result, AGridMonsterActor* TargetMonster, const FGridPlayerAttackPresentationProfile& Profile,
+	const TOptional<FTransform>& ContactImpactWorld)
 {
 	const int32 EventIndex = GetEventIndex(Event);
 	if (EventIndex == INDEX_NONE)
@@ -725,10 +756,16 @@ void UGridPlayerAttackPresentationComponent::EmitPresentation(EGridPlayerAttackP
 
 	if (VFX && VFX->IsValid())
 	{
-		Presentation.ResolvedSystem = bVFXEnabled ? ResolveVariation(VFX->Systems, static_cast<int32>(Seed)) : nullptr;
+		const bool bContact = VFX->ReferenceFrame == EGridVFXReferenceFrame::Contact;
+		Presentation.ResolvedSystem = bVFXEnabled && (!bContact || ContactImpactWorld) ? ResolveVariation(VFX->Systems, static_cast<int32>(Seed)) : nullptr;
 		Presentation.VFXAttachComponent = AttachComponent;
 		Presentation.SocketName = VFX->SocketName;
-		if (Event == EGridPlayerAttackPresentationEvent::Attack && AttachComponent)
+		if (bContact)
+		{
+			if (ContactImpactWorld)
+				Presentation.VFXWorldTransform = ContactImpactWorld.GetValue();
+		}
+		else if (Event == EGridPlayerAttackPresentationEvent::Attack && AttachComponent)
 		{
 			Presentation.VFXWorldTransform =
 				FTransform(VFX->RotationOffset, VFX->LocationOffset, VFX->Scale) * AttachComponent->GetSocketTransform(VFX->SocketName, RTS_World);

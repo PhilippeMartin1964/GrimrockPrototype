@@ -78,9 +78,33 @@ Les lots 2–4 peuvent être une seule transaction fonctionnelle cohérente si s
 
 Tests ciblés : quatre orientations, source décalée, mesh décalé/rotaté/échelonné, deux tailles de cible, normale inclinée et quasi verticale, point monde différent du pivot, marge sans héritage d'échelle, composition locale, repli sans Physics Asset et données invalides. Prouver l'absence de régression des modes existants, flèches fichées, collisions de projectiles, torches, dual-wield, impact létal détaché et nettoyage. La suite Grimrock, Development Editor et Shipping doivent réussir, ainsi que les gates InspectionGPU/InspectionPIE si déclenchées. En PIE D3D12 à vitesse réelle, vérifier un raté, un toucher normal et un toucher létal, quatre orientations et deux morphologies réelles ; la surface du mesh doit rester lisible devant l'observateur, sans sillage ni épée flottante. La présence de particules dans le Sim Cache ne vaut pas validation visuelle. Recette propriétaire obligatoire avant clôture artistique et reprise ARM015.
 
+### Implémentation SPATIAL-REF01.2 à .4
+
+`GridImpactContact` partage la requête de surface du Physics Asset entre la flèche et la mêlée. La flèche conserve son point de recherche, sa dispersion déterministe, sa pénétration, le choix de l’os et son repli d’origine. La mêlée cherche la surface de la pose courante depuis le côté caméra, en prenant le centre des bounds visuels comme référence. Une surface utilisable doit se trouver du côté proche et présenter une normale orientée vers la source. Le repli place le contact sur l’intersection proche du rayon avec les bounds visuels. Le journal `[ImpactContact]` distingue la surface physique, le repli et l’absence de géométrie exploitable.
+
+`ReferenceFrame` vaut `Native` par défaut dans les données existantes. Seul `ImpactHitVFX` de mêlée accepte `Contact`, avec attache désactivée et socket vide. Dans ce mode, le résultat autoritaire fournit l’instant de capture du transform. La présentation séquencée conserve ce transform jusqu’au burst, y compris si la mort a libéré l’occupation de la cellule. Un échec de recherche omet le Niagara et conserve la présentation audio.
+
+La cotation de l’atelier utilise le plan de cible virtuel. Son centre est à la fois l’origine de la cible et le point de contact synthétique. Les axes locaux et l’origine monde du Niagara sont calculés avec les mêmes fonctions que le runtime. Les propositions d’offset, de rotation et d’échelle restent réversibles dans la session de l’atelier. Aucune donnée de niveau ou de sauvegarde n’est nécessaire à cette projection.
+
+Le pilote migre uniquement `PRES_ARM014/ImpactHitVFX` avec `LocationOffset = (5, 0, 0) cm`, une rotation identité et une échelle unitaire. Les réglages Niagara d’ARM014.08.1 sont repris tels quels.
+
 ## 8. Sources et limites
 
 - [Noyau Donjon / Niveau / Grille](CORE_DUNGEON_LEVEL_GRID.md), [contrat normatif des objets](ARM_CLEAN06_ITEM_SYSTEM_NORMATIVE.md).
 - [Flèche fichée, correction du vrai contact](../Design/ARMEMENT_LOT02_13_6A_EMBEDDED_HIT.md), [fiche ARM014](../Design/Armement/ARM014_Epee_Droite.md), [atelier et cotation](../Design/Armement/ARMEMENT_INSPECTION02_2_ATELIER_V1.md).
 - Sources à la base : Core/GridDirectionUtils.h, Runtime/GridLevelRuntimeActor.cpp, Runtime/GridPlacementTransformResolver.cpp, Runtime/GrimrockPartyPawnHeldItem.cpp, Runtime/GridThrownItemActor.cpp, Runtime/Combat/GridPlayerAttackPresentationComponent.cpp, Runtime/Combat/GridPlayerAttackPresentationTypes.h, Runtime/Items/GridItemCatalogues.h, Runtime/Combat/GridAttackPresentationReadModel.h, EditorTools/Inspection/SGridItemWorkshopViewport.cpp.
 - Aucune révision générale du placement, des pivots, des DataAssets de niveaux, des meshes, de l'architecture des items ou de leurs sauvegardes. Les autres référentiels sont documentés pour les besoins futurs ; aucune migration globale. Aucun nouveau système de coordonnées Unreal.
+
+### Validation artistique du propriétaire — 12.12.2026
+
+Recette ARM014.08.2 acceptee a 7/7 :
+- Impact visible devant le rat.
+- Positionnement correct a la surface de la cible.
+- Impact discret mais perceptible.
+- Impact mortel satisfaisant.
+- Positionnement independant de l'orientation.
+- Absence de regression visuelle et sonore.
+- Referentiel CONTACT valide dans l'atelier.
+
+Validation artistique acquise.
+Cloture technique conditionnee aux validations Windows du SHA publie.

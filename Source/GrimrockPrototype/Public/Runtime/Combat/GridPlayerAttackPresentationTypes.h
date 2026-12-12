@@ -36,6 +36,13 @@ enum class EGridPlayerAttackMotionStyle : uint8
 	Cast
 };
 
+UENUM(BlueprintType)
+enum class EGridVFXReferenceFrame : uint8
+{
+	Native,
+	Contact
+};
+
 USTRUCT(BlueprintType)
 struct GRIMROCKPROTOTYPE_API FGridPlayerAttackAudioDefinition
 {
@@ -82,6 +89,9 @@ struct GRIMROCKPROTOTYPE_API FGridPlayerAttackVFXDefinition
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Player Attack|VFX")
 	FVector Scale = FVector::OneVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Player Attack|VFX")
+	EGridVFXReferenceFrame ReferenceFrame = EGridVFXReferenceFrame::Native;
 
 	bool IsValid() const;
 	bool HasConfiguredSystem() const
