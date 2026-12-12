@@ -27,6 +27,8 @@
 #include "Modules/ModuleManager.h"
 #include "Misc/MessageDialog.h"
 #include "Misc/TransactionObjectEvent.h"
+#include "ScopedTransaction.h"
+#include "UObject/UnrealType.h"
 #include "UObject/UObjectGlobals.h"
 #include "UObject/Package.h"
 #include "Widgets/Input/SButton.h"
@@ -795,6 +797,10 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeFinishTrialControls()
 			.IsEnabled_Lambda([this]() { return FinishTrial.IsActive() && GEditor && !GEditor->PlayWorld; })
 			.OnClicked_Lambda([this]() { FinishTrial.ResetAll(); ApplyFinishTrial(); return FReply::Handled(); })
 		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
+		[
+			MakeTransferControls(EGridWorkshopTransfer::Finish)
+		]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SButton).Text(LOCTEXT("TrialReferenceB", "B = référence au même niveau"))
@@ -1462,7 +1468,8 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeAudioTrialControls()
 						StopMedia();
 						SelectedMedia->ProposedAudio = SelectedMedia->Audio;
 						return FReply::Handled();
-					})];
+					})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 6)[MakeTransferControls(EGridWorkshopTransfer::Audio)];
 }
 
 TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
@@ -1666,7 +1673,148 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaTrialControls()
 						SelectedMedia->ProposedVFX = SelectedMedia->VFX;
 						UpdateContactPreview();
 						return FReply::Handled();
-					})];
+					})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 6)[MakeTransferControls(EGridWorkshopTransfer::VFX)];
+}
+
+bool SGridItemWorkshop::CanTransfer(EGridWorkshopTransfer Kind) const
+{
+	if (!GEditor || GEditor->PlayWorld || bRefreshPending || !Session.GetView().IsValid()) return false;
+	if (Kind == EGridWorkshopTransfer::Finish)
+		return Context == EGridWorkshopContext::Examination && PreviewResult == EGridItemPreviewResult::Ready &&
+			Session.GetSelectedLevel() == GridItemLevel::MaxArmament && FinishTrial.Matches(Session.GetView()) && FinishTrial.IsActive();
+	if (!SelectedMedia) return false;
+	if (Kind == EGridWorkshopTransfer::Motion) return CanTryMotion(false) && MotionTrial.IsActive();
+	if (Kind == EGridWorkshopTransfer::Audio)
+		return !SelectedMedia->Audio.Sounds.IsEmpty() && !SelectedMedia->PropertyPath(false).IsEmpty() &&
+			!FGridAudioVariants::StaticStruct()->CompareScriptStruct(&SelectedMedia->Audio, &SelectedMedia->ProposedAudio, 0);
+	return CanTryMediaVFX() && !SelectedMedia->PropertyPath(true).IsEmpty() &&
+		!FGridVFXVariants::StaticStruct()->CompareScriptStruct(&SelectedMedia->VFX, &SelectedMedia->ProposedVFX, 0);
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeTransferControls(EGridWorkshopTransfer Kind)
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(Kind == EGridWorkshopTransfer::Finish
+				? LOCTEXT("TransferFinishN5", "Appliquer la proposition N5 au Data Asset")
+				: LOCTEXT("TransferProposal", "Appliquer les propositions au Data Asset"))
+			.ToolTipText(LOCTEXT("TransferHint", "Édition réelle après confirmation des différences. Annulable dans Unreal. Sauvegarde manuelle."))
+			.IsEnabled_Lambda([this, Kind]() { return CanTransfer(Kind); })
+			.OnClicked_Lambda([this, Kind]() { return TransferProposal(Kind); })
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(Kind == EGridWorkshopTransfer::Finish
+				? LOCTEXT("TransferFinishHint", "Transfert uniquement en N5 : modifie la progression N1–N5 du profil.")
+				: LOCTEXT("TransferManualSave", "Modifie uniquement les valeurs proposées de cette section. Sauvegarde manuelle."))
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return TransferStatus; })
+		];
+}
+
+FReply SGridItemWorkshop::TransferProposal(EGridWorkshopTransfer Kind)
+{
+	if (!CanTransfer(Kind)) return FReply::Handled();
+	const FName ItemId = Session.GetSelectedId();
+	const int32 Level = Session.GetSelectedLevel();
+	const auto Channel = SelectedMedia;
+	const bool bFinish = Kind == EGridWorkshopTransfer::Finish;
+	const FName EntryId = bFinish ? NativeVisualFocus(true).EntryId : Channel->PresentationId;
+
+	// Rebuild a candidate from the current asset on both sides of the confirmation.
+	// The typed entries keep unedited fields and no transient proposal is serialized.
+	struct FCandidate
+	{
+		UObject* Asset = nullptr;
+		FName Array;
+		int32 Index = INDEX_NONE;
+		FGridActionPresentation Presentation;
+		FGridWeaponVisual Visual;
+		FString Changes;
+	};
+	const auto Build = [&](FCandidate& Candidate)
+	{
+		if (!CanTransfer(Kind) || Session.GetSelectedId() != ItemId || Session.GetSelectedLevel() != Level ||
+			(!bFinish && SelectedMedia != Channel) || EntryId.IsNone()) return false;
+		const UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
+		if (!Root) return false;
+		TArray<FString> Errors;
+		if (bFinish)
+		{
+			auto* Asset = Root->WeaponVisualCatalogue.Get();
+			if (!Asset || NativeVisualFocus(true).EntryId != EntryId || !Asset->Validate(Errors)) return false;
+			Candidate.Asset = Asset;
+			Candidate.Array = GET_MEMBER_NAME_CHECKED(UGridWeaponVisualCatalogueAsset, VisualProfiles);
+			Candidate.Index = Asset->VisualProfiles.IndexOfByPredicate([EntryId](const auto& Entry) { return Entry.VisualId == EntryId; });
+			return Candidate.Index != INDEX_NONE && GridWorkshopTransfer::BuildFinish(*Asset, Asset->VisualProfiles[Candidate.Index],
+				Session.GetView(), FinishTrial, Candidate.Visual, Candidate.Changes);
+		}
+		auto* Asset = Root->ActionPresentationCatalogue.Get();
+		if (!Asset || !Asset->Validate(Errors)) return false;
+		Candidate.Asset = Asset;
+		Candidate.Array = GET_MEMBER_NAME_CHECKED(UGridActionPresentationCatalogueAsset, Presentations);
+		Candidate.Index = Asset->Presentations.IndexOfByPredicate([EntryId](const auto& Entry) { return Entry.PresentationId == EntryId; });
+		return Candidate.Index != INDEX_NONE && GridWorkshopTransfer::BuildPresentation(Asset->Presentations[Candidate.Index],
+			*Channel, MotionTrial, Kind, Candidate.Presentation, Candidate.Changes);
+	};
+
+	FCandidate Before;
+	const auto Reject = [this]()
+	{
+		TransferStatus = LOCTEXT("TransferRejected", "Transfert refusé : source modifiée, valeurs invalides ou profil indisponible. Vérifiez la source native puis refaites l'essai.");
+		FMessageDialog::Open(EAppMsgType::Ok, TransferStatus);
+		return FReply::Handled();
+	};
+	if (!Build(Before)) return Reject();
+	const FSoftObjectPath AssetPath(Before.Asset);
+	const FString Scope = bFinish ? TEXT("Progression N1–N5") : Kind == EGridWorkshopTransfer::Motion
+		? TEXT("Mouvement") : Channel->PropertyPath(Kind == EGridWorkshopTransfer::VFX);
+	const FText Confirm = FText::FromString(FString::Printf(
+		TEXT("%s\n%s / %s\n\n%s\nCe profil peut être partagé par plusieurs objets, actions ou niveaux. Tous ses utilisateurs seront concernés.\n\nAppliquer au véritable Data Asset ? Annulation Unreal disponible ; aucune sauvegarde automatique."),
+		*AssetPath.ToString(), *EntryId.ToString(), *Scope, *Before.Changes));
+	if (FMessageDialog::Open(EAppMsgType::YesNo, Confirm) != EAppReturnType::Yes) return FReply::Handled();
+
+	FCandidate After;
+	if (!Build(After) || FSoftObjectPath(After.Asset) != AssetPath || After.Changes != Before.Changes) return Reject();
+	FProperty* ArrayProperty = FindFProperty<FProperty>(After.Asset->GetClass(), After.Array);
+	if (!ArrayProperty) return Reject();
+
+	StopMedia();
+	{
+		const FScopedTransaction Transaction(LOCTEXT("TransferTransaction", "Grimrock : appliquer les propositions de l'atelier"));
+		After.Asset->SetFlags(RF_Transactional);
+		After.Asset->Modify();
+		After.Asset->PreEditChange(ArrayProperty);
+		if (bFinish)
+			CastChecked<UGridWeaponVisualCatalogueAsset>(After.Asset)->VisualProfiles[After.Index] = MoveTemp(After.Visual);
+		else
+			CastChecked<UGridActionPresentationCatalogueAsset>(After.Asset)->Presentations[After.Index] = MoveTemp(After.Presentation);
+		FPropertyChangedEvent Event(ArrayProperty, EPropertyChangeType::ValueSet);
+		After.Asset->PostEditChangeProperty(Event);
+		After.Asset->MarkPackageDirty();
+	}
+	const auto PreviousFinish = FinishTrial;
+	const auto Framing = PreviewViewport->GetInspectionOrbit();
+	const auto FramingB = ComparisonViewport.IsValid() ? ComparisonViewport->GetInspectionOrbit() : FGridItemInspectionOrbit();
+	RefreshRegistry();
+	if (Session.GetSelectedId() == ItemId)
+	{
+		if (!bFinish && PreviousFinish.Matches(Session.GetView()))
+		{
+			FinishTrial = PreviousFinish;
+			if (FinishTrial.IsActive()) ApplyFinishTrial();
+		}
+		PreviewViewport->RestoreInspectionFraming(Framing);
+		if (ComparisonViewport.IsValid() && !bSynchronizeViews)
+			ComparisonViewport->RestoreInspectionFraming(FramingB);
+		LinkViews();
+	}
+	TransferStatus = LOCTEXT("TransferSucceeded", "Propositions appliquées au Data Asset en mémoire. Enregistrez l'asset dans Unreal pour les conserver. Ctrl+Z pour annuler.");
+	return FReply::Handled();
 }
 
 void SGridItemWorkshop::ResetMotionTrial()
@@ -1809,6 +1957,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMotionTrialControls()
 			{
 				P.PeakRotationOffset.Roll = V;
 			})] +
+		SVerticalBox::Slot().AutoHeight().Padding(0, 6)[MakeTransferControls(EGridWorkshopTransfer::Motion)] +
 		SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 3)[WorkshopParameterGroup(LOCTEXT("UI04DoubleTiming", "Double frappe — intervalle d'essai (s)"))] +
 		SVerticalBox::Slot().AutoHeight()[SNew(STextBlock)
 				.Text_Lambda(

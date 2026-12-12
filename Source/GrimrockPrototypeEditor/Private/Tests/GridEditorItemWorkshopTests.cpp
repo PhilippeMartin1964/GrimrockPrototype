@@ -3,7 +3,11 @@
 #include "Misc/AutomationTest.h"
 #include "../EditorTools/Inspection/GridItemWorkshopSession.h"
 #include "../EditorTools/Inspection/GridWorkshopNativeFocus.h"
+#include "../EditorTools/Inspection/GridWorkshopTransfer.h"
 #include "PropertyPath.h"
+#include "Runtime/Combat/GridAttackPresentationReadModel.h"
+#include "NiagaraSystem.h"
+#include "Sound/SoundBase.h"
 #include "../EditorTools/Inspection/GridItemWorkshopReport.h"
 #include "Runtime/Inspection/GridItemInspectionOrbit.h"
 #include "../EditorTools/Inspection/GridItemWorkshopContext.h"
@@ -1002,6 +1006,58 @@ bool FGridEditorItemWorkshopNativeFocusTest::RunTest(const FString&)
 	TestTrue(TEXT("Visual mesh"), Visual.Resolve(Visuals, Path));
 	TestTrue(TEXT("Authored progression endpoint"), Finish.Resolve(Visuals, Path));
 	TestFalse(TEXT("Wrong catalogue rejected"), Impact.Resolve(Visuals, Path));
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopTransferTest,
+	"Grimrock.Editor.Items.Inspection.TransferProposal",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopTransferTest::RunTest(const FString&)
+{
+	FGridActionPresentation Source;
+	Source.PresentationId = TEXT("PRES_TEST");
+	Source.ImpactHitAudio.Sounds.Add(TSoftObjectPtr<USoundBase>(FSoftObjectPath(TEXT("/Game/Test/Sound.Sound"))));
+	Source.ImpactHitVFX.Systems.Add(TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT("/Game/Test/System.System"))));
+	FGridWorkshopMediaChannel Channel;
+	Channel.PresentationId = Source.PresentationId;
+	Channel.ActionId = TEXT("AttackTest");
+	Channel.Event = TEXT("ImpactHit");
+	Channel.Audio = Source.ImpactHitAudio;
+	Channel.VFX = Source.ImpactHitVFX;
+	Channel.Restore();
+	FGridWorkshopMotionTrial Motion;
+	FGridActionPresentation Candidate;
+	FString Diff;
+	Channel.ProposedAudio.VolumeMultiplier = .75f;
+	TestTrue(TEXT("Audio proposal builds"), GridWorkshopTransfer::BuildPresentation(Source, Channel, Motion, EGridWorkshopTransfer::Audio, Candidate, Diff));
+	TestEqual(TEXT("Audio changed only in candidate"), Candidate.ImpactHitAudio.VolumeMultiplier, .75f);
+	TestEqual(TEXT("Native source unchanged"), Source.ImpactHitAudio.VolumeMultiplier, 1.f);
+	TestTrue(TEXT("Other media retained"), Candidate.ImpactHitVFX.Systems == Source.ImpactHitVFX.Systems);
+	auto Stale = Source;
+	Stale.ImpactHitAudio.PitchMin = .9f;
+	TestFalse(TEXT("Stale audio rejected"), GridWorkshopTransfer::BuildPresentation(Stale, Channel, Motion, EGridWorkshopTransfer::Audio, Candidate, Diff));
+	Channel.ProposedVFX.LocationOffset.X = 5.;
+	TestTrue(TEXT("VFX proposal builds"), GridWorkshopTransfer::BuildPresentation(Source, Channel, Motion, EGridWorkshopTransfer::VFX, Candidate, Diff));
+	TestEqual(TEXT("Position transferred"), Candidate.ImpactHitVFX.LocationOffset.X, 5.);
+	Channel.ProposedVFX.Scale.X = 0.;
+	TestFalse(TEXT("Zero scale rejected"), GridWorkshopTransfer::BuildPresentation(Source, Channel, Motion, EGridWorkshopTransfer::VFX, Candidate, Diff));
+	Channel.Restore();
+	TestFalse(TEXT("No-op rejected"), GridWorkshopTransfer::BuildPresentation(Source, Channel, Motion, EGridWorkshopTransfer::Audio, Candidate, Diff));
+	Channel.ProposedVFX.ReferenceFrame = EGridVFXReferenceFrame::Contact;
+	TestFalse(TEXT("Frame not writable"), GridWorkshopTransfer::BuildPresentation(Source, Channel, Motion, EGridWorkshopTransfer::VFX, Candidate, Diff));
+	Channel.Restore();
+	Channel.ProposedAudio.Sounds.Reset();
+	TestFalse(TEXT("Resources not writable"), GridWorkshopTransfer::BuildPresentation(Source, Channel, Motion, EGridWorkshopTransfer::Audio, Candidate, Diff));
+	FGridWorkshopStrikePlan Plan;
+	if (TestTrue(TEXT("Native profile resolves"), FGridAttackPresentationReadModel::ProjectProfile(Source, Plan.Profile)))
+	{
+		Motion.Begin(Channel.ActionId, Plan);
+		Motion.Proposed.ImpactDelaySeconds = .25f;
+		TestTrue(TEXT("Motion proposal builds"), GridWorkshopTransfer::BuildPresentation(Source, Channel, Motion, EGridWorkshopTransfer::Motion, Candidate, Diff));
+		TestEqual(TEXT("Motion delay transferred"), Candidate.ImpactDelaySeconds, .25f);
+		TestFalse(TEXT("Animation not enabled by transfer"), Candidate.bAnimateHeldItem);
+	}
 	return !HasAnyErrors();
 }
 

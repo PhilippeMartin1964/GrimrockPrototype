@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GridWorkshopNativeFocus.h"
+#include "GridWorkshopTransfer.h"
 #include "Runtime/Items/GridItemLevel.h"
 #include "GridItemWorkshopSession.h"
 #include "GridItemWorkshopContext.h"
@@ -67,6 +68,10 @@ private:
 	TSharedRef<SWidget> MakeFinishTrialControls();
 	TSharedRef<SWidget> MakeMediaTrialControls();
 	TSharedRef<SWidget> MakeAudioTrialControls();
+	TSharedRef<SWidget> MakeTransferControls(EGridWorkshopTransfer Kind);
+	bool CanTransfer(EGridWorkshopTransfer Kind) const;
+	FReply TransferProposal(EGridWorkshopTransfer Kind);
+	FText TransferStatus;
 	TSharedRef<SWidget> MakeNativeValue(const TCHAR* Property, TFunction<double()> Source, TFunction<double()> Proposed, TFunction<void(double)> Write,
 		TFunction<bool()> Enabled, TOptional<double> Min = {}, TOptional<double> Max = {});
 	FText NativePropertyPath(bool bVFX, bool bMotion = false, FSoftObjectPath* OutAssetPath = nullptr) const;
