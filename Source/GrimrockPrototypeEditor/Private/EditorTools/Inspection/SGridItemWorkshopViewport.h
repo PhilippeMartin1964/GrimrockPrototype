@@ -35,6 +35,8 @@ public:
 	void SetLinkedViewport(const TSharedPtr<SGridItemWorkshopViewport>& Other);
 	void MatchFraming(const SGridItemWorkshopViewport& Other);
 	bool HasOrbitTarget() const { return Orbit.bReady; }
+	const FGridItemInspectionOrbit& GetInspectionOrbit() const { return Orbit; }
+	void RestoreInspectionFraming(const FGridItemInspectionOrbit& Framing);
 	UStaticMeshComponent* GetMesh() const;
 	void SetTechnicalView(bool bEnabled);
 	bool PlayEventVFX(const FGridVFXVariants& VFX, int32 VariantIndex, bool bAttackEvent, bool bReplace = true, const FTransform* CuePose = nullptr,

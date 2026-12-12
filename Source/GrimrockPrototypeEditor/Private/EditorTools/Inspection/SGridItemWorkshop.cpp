@@ -4,6 +4,7 @@
 #include "HAL/PlatformApplicationMisc.h"
 #include "UI/UILocalizationText.h"
 #include "Misc/FileHelper.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Notifications/SProgressBar.h"
@@ -72,22 +73,130 @@ namespace
 	const FLinearColor VFXColor(.79f, .66f, .96f);
 	const FLinearColor MotionColor(.95f, .66f, .48f);
 
-	TSharedRef<SWidget> WorkshopSection(const FText& Title, const FLinearColor& Color,
-		const TSharedRef<SWidget>& Content, bool bCollapsed = true)
+	// Local editor settings only; never write project defaults or gameplay saves.
+	const TCHAR* WorkspaceSection = TEXT("Grimrock.ItemWorkshop.Workspace");
+	constexpr int32 WorkspaceVersion = 1;
+	constexpr float DefaultPanelWeights[] = { .25f, .50f, .25f };
+
+	struct FWorkspaceReader
 	{
-		return SNew(SExpandableArea)
-			.InitiallyCollapsed(bCollapsed)
-			.HeaderContent()
-			[
-				SNew(STextBlock).Text(Title).Font(FAppStyle::GetFontStyle("BoldFont")).ColorAndOpacity(FSlateColor(Color))
-			]
-			.BodyContent()[Content];
+		bool bUseSaved = false;
+
+		explicit FWorkspaceReader(bool bRequested)
+		{
+			int32 Version = 0;
+			bUseSaved = bRequested && GConfig && !GEditorPerProjectIni.IsEmpty() &&
+				GConfig->GetInt(WorkspaceSection, TEXT("Version"), Version, GEditorPerProjectIni) && Version == WorkspaceVersion;
+		}
+
+		int32 Int(const TCHAR* Key, int32 Default, int32 Min, int32 Max) const
+		{
+			int32 Value = Default;
+			if (bUseSaved && GConfig->GetInt(WorkspaceSection, Key, Value, GEditorPerProjectIni) && Value >= Min && Value <= Max)
+				return Value;
+			return Default;
+		}
+
+		bool Bool(const TCHAR* Key, bool Default) const
+		{
+			bool Value = Default;
+			if (bUseSaved) GConfig->GetBool(WorkspaceSection, Key, Value, GEditorPerProjectIni);
+			return Value;
+		}
+
+		double Number(const TCHAR* Key, double Default, double Min, double Max) const
+		{
+			double Value = Default;
+			if (bUseSaved && GConfig->GetDouble(WorkspaceSection, Key, Value, GEditorPerProjectIni) &&
+				FMath::IsFinite(Value) && Value >= Min && Value <= Max)
+				return Value;
+			return Default;
+		}
+
+		FString String(const TCHAR* Key) const
+		{
+			FString Value;
+			if (bUseSaved) GConfig->GetString(WorkspaceSection, Key, Value, GEditorPerProjectIni);
+			return Value;
+		}
+
+		FName Name(const TCHAR* Key) const
+		{
+			const FString Value = String(Key);
+			return Value.Len() < NAME_SIZE ? FName(*Value) : NAME_None;
+		}
+	};
+
+	void SaveOrbit(const TCHAR* Prefix, const FGridItemInspectionOrbit& Orbit)
+	{
+		const FString Key(Prefix);
+		GConfig->SetBool(WorkspaceSection, *(Key + TEXT("Ready")), Orbit.bReady, GEditorPerProjectIni);
+		if (!Orbit.bReady) return;
+		const FQuat Rotation = Orbit.Orientation;
+		GConfig->SetDouble(WorkspaceSection, *(Key + TEXT("QX")), Rotation.X, GEditorPerProjectIni);
+		GConfig->SetDouble(WorkspaceSection, *(Key + TEXT("QY")), Rotation.Y, GEditorPerProjectIni);
+		GConfig->SetDouble(WorkspaceSection, *(Key + TEXT("QZ")), Rotation.Z, GEditorPerProjectIni);
+		GConfig->SetDouble(WorkspaceSection, *(Key + TEXT("QW")), Rotation.W, GEditorPerProjectIni);
+		GConfig->SetDouble(WorkspaceSection, *(Key + TEXT("Distance")), Orbit.RequestedDistance, GEditorPerProjectIni);
+		GConfig->SetDouble(WorkspaceSection, *(Key + TEXT("PanX")), Orbit.PanOffset.X, GEditorPerProjectIni);
+		GConfig->SetDouble(WorkspaceSection, *(Key + TEXT("PanY")), Orbit.PanOffset.Y, GEditorPerProjectIni);
+	}
+
+	void RestoreOrbit(const FWorkspaceReader& Reader, const TCHAR* Prefix, SGridItemWorkshopViewport& Viewport)
+	{
+		const FString Key(Prefix);
+		if (!Reader.Bool(*(Key + TEXT("Ready")), false) || !Viewport.HasOrbitTarget()) return;
+		FGridItemInspectionOrbit Framing = Viewport.GetInspectionOrbit();
+		const FQuat Rotation(
+			Reader.Number(*(Key + TEXT("QX")), Framing.Orientation.X, -1., 1.),
+			Reader.Number(*(Key + TEXT("QY")), Framing.Orientation.Y, -1., 1.),
+			Reader.Number(*(Key + TEXT("QZ")), Framing.Orientation.Z, -1., 1.),
+			Reader.Number(*(Key + TEXT("QW")), Framing.Orientation.W, -1., 1.));
+		if (FMath::Abs(Rotation.SizeSquared() - 1.) > .01) return;
+		Framing.Orientation = Rotation.GetNormalized();
+		Framing.RequestedDistance = Reader.Number(*(Key + TEXT("Distance")), Framing.RequestedDistance, UE_SMALL_NUMBER, 1.e8);
+		Framing.PanOffset.X = Reader.Number(*(Key + TEXT("PanX")), 0., -1.e8, 1.e8);
+		Framing.PanOffset.Y = Reader.Number(*(Key + TEXT("PanY")), 0., -1.e8, 1.e8);
+		Viewport.RestoreInspectionFraming(Framing);
+	}
+
+	int32 RestoreVariant(const FWorkspaceReader& Reader, const TCHAR* Key, const TArray<FSoftObjectPath>& Paths)
+	{
+		const FString Saved = Reader.String(Key);
+		const int32 Index = Paths.IndexOfByPredicate([&Saved](const FSoftObjectPath& Path)
+		{
+			return !Path.IsNull() && Path.ToString() == Saved;
+		});
+		if (Index != INDEX_NONE) return Index + 1;
+		const int32 First = Paths.IndexOfByPredicate([](const FSoftObjectPath& Path) { return !Path.IsNull(); });
+		return First == INDEX_NONE ? 1 : First + 1;
+	}
+
+	void SaveVariant(const TCHAR* Key, const TArray<FSoftObjectPath>& Paths, int32 OneBasedIndex)
+	{
+		const FString Value = Paths.IsValidIndex(OneBasedIndex - 1) ? Paths[OneBasedIndex - 1].ToString() : FString();
+		GConfig->SetString(WorkspaceSection, Key, *Value, GEditorPerProjectIni);
 	}
 
 	bool IsProjectAsset(const UObject* Object)
 	{
 		return IsValid(Object) && Object->GetOutermost()->GetName().StartsWith(TEXT("/Game/"));
 	}
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeWorkshopSection(FName Id, const FText& Title, const FLinearColor& Color,
+	const TSharedRef<SWidget>& Content, bool bCollapsed)
+{
+	TSharedRef<SExpandableArea> Area = SNew(SExpandableArea)
+		.InitiallyCollapsed(bCollapsed)
+		.HeaderContent()
+		[
+			SNew(STextBlock).Text(Title).Font(FAppStyle::GetFontStyle("BoldFont")).ColorAndOpacity(FSlateColor(Color))
+		]
+		.BodyContent()[Content];
+	WorkspaceAreas.Add(Id, Area);
+	WorkspaceAreaDefaults.Add(Id, !bCollapsed);
+	return Area;
 }
 
 void SGridItemWorkshop::Construct(const FArguments&)
@@ -114,16 +223,22 @@ void SGridItemWorkshop::Construct(const FArguments&)
 				SNew(SButton).Text(LOCTEXT("Refresh", "Actualiser les assets"))
 				.OnClicked_Lambda([this]() { RefreshRegistry(); return FReply::Handled(); })
 			]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SButton).Text(LOCTEXT("ResetWorkspace", "Réinitialiser l'espace de travail"))
+				.IsEnabled_Lambda([]() { return GEditor && !GEditor->PlayWorld; })
+				.OnClicked(this, &SGridItemWorkshop::ResetWorkspace)
+			]
 		]
 		+ SVerticalBox::Slot().FillHeight(1)
 		[
-			SNew(SSplitter)
-			+ SSplitter::Slot().Value(0.25f)
+			SAssignNew(WorkspaceSplitter, SSplitter)
+			+ SSplitter::Slot().Value(DefaultPanelWeights[0])
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(4)
 				[
-					SNew(SSearchBox).HintText(LOCTEXT("Search", "Nom, ItemId ou ARMXXX"))
+					SAssignNew(WorkspaceSearch, SSearchBox).HintText(LOCTEXT("Search", "Nom, ItemId ou ARMXXX"))
 					.OnTextChanged_Lambda([this](const FText& Text) { Search = Text.ToString(); RefreshList(); })
 				]
 				+ SVerticalBox::Slot().AutoHeight().Padding(4)
@@ -164,7 +279,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 					.OnSelectionChanged(this, &SGridItemWorkshop::OnSelection)
 				]
 			]
-			+ SSplitter::Slot().Value(0.50f)
+			+ SSplitter::Slot().Value(DefaultPanelWeights[1])
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(4)
@@ -235,7 +350,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 					.Text(LOCTEXT("Navigation", "Clic gauche : rotation 360° · Clic droit ou milieu : déplacement · Molette : zoom de détail · Recentrer : vue initiale"))
 				]
 			]
-			+ SSplitter::Slot().Value(0.25f)
+			+ SSplitter::Slot().Value(DefaultPanelWeights[2])
 			[
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(6)
@@ -260,7 +375,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 						[
-							WorkshopSection(LOCTEXT("DetailsSection", "Identité, propriétés et matériaux"), IdentityColor,
+							MakeWorkshopSection(FName(TEXT("DetailsSection")), LOCTEXT("DetailsSection", "Identité, propriétés et matériaux"), IdentityColor,
 								SNew(SVerticalBox)
 								+ SVerticalBox::Slot().AutoHeight()
 								[
@@ -279,7 +394,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 						[
-							WorkshopSection(LOCTEXT("FinishSection", "Finitions — essais locaux"), FinishColor, MakeFinishTrialControls())
+							MakeWorkshopSection(FName(TEXT("FinishSection")), LOCTEXT("FinishSection", "Finitions — essais locaux"), FinishColor, MakeFinishTrialControls())
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 						[
@@ -287,7 +402,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 						[
-							WorkshopSection(LOCTEXT("ReportSection", "Observations et export"), IdentityColor, MakeReportControls())
+							MakeWorkshopSection(FName(TEXT("ReportSection")), LOCTEXT("ReportSection", "Observations et export"), IdentityColor, MakeReportControls())
 						]
 					]
 				]
@@ -303,6 +418,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 
 SGridItemWorkshop::~SGridItemWorkshop()
 {
+	SaveWorkspace();
 	StopMedia();
 	FEditorDelegates::BeginPIE.Remove(BeginPIEHandle);
 	FCoreUObjectDelegates::OnObjectPropertyChanged.Remove(ChangedHandle);
@@ -1782,7 +1898,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("MediaSourceSection", "Détails du canal — valeurs sources"), IdentityColor,
+			MakeWorkshopSection(FName(TEXT("MediaSourceSection")), LOCTEXT("MediaSourceSection", "Détails du canal — valeurs sources"), IdentityColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 				[
@@ -1791,7 +1907,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("AudioSection", "Audio — écoute isolée"), AudioColor,
+			MakeWorkshopSection(FName(TEXT("AudioSection")), LOCTEXT("AudioSection", "Audio — écoute isolée"), AudioColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
@@ -1831,7 +1947,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("VFXSection", "Niagara — aperçu et essais"), VFXColor,
+			MakeWorkshopSection(FName(TEXT("VFXSection")), LOCTEXT("VFXSection", "Niagara — aperçu et essais"), VFXColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
 				[
@@ -1869,7 +1985,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("PlaybackSection", "Lecture — canaux, vitesse et répétition"), MotionColor,
+			MakeWorkshopSection(FName(TEXT("PlaybackSection")), LOCTEXT("PlaybackSection", "Lecture — canaux, vitesse et répétition"), MotionColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 				[
@@ -1878,7 +1994,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("ContactSection", "Cible — position et normale"), MotionColor,
+			MakeWorkshopSection(FName(TEXT("ContactSection")), LOCTEXT("ContactSection", "Cible — position et normale"), MotionColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
 				[
@@ -1887,7 +2003,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("StrikeSection", "Frappe simple — résultat et surface"), MotionColor,
+			MakeWorkshopSection(FName(TEXT("StrikeSection")), LOCTEXT("StrikeSection", "Frappe simple — résultat et surface"), MotionColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
@@ -1975,7 +2091,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("MotionSection", "Mouvement — durée et cadence"), MotionColor,
+			MakeWorkshopSection(FName(TEXT("MotionSection")), LOCTEXT("MotionSection", "Mouvement — durée et cadence"), MotionColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight()
 				[
@@ -1984,7 +2100,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("DualSection", "Double frappe"), MotionColor,
+			MakeWorkshopSection(FName(TEXT("DualSection")), LOCTEXT("DualSection", "Double frappe"), MotionColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 8)
 				[
@@ -1993,7 +2109,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("DefenseSection", "Défense"), AudioColor,
+			MakeWorkshopSection(FName(TEXT("DefenseSection")), LOCTEXT("DefenseSection", "Défense"), AudioColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
 				[
@@ -2008,7 +2124,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeMediaControls()
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
-			WorkshopSection(LOCTEXT("ProjectileSection", "Projectile — vol et collision"), VFXColor,
+			MakeWorkshopSection(FName(TEXT("ProjectileSection")), LOCTEXT("ProjectileSection", "Projectile — vol et collision"), VFXColor,
 				SNew(SVerticalBox)
 				+ SVerticalBox::Slot().AutoHeight().Padding(0, 6)
 				[
@@ -2678,12 +2794,158 @@ void SGridItemWorkshop::RefreshRegistry(bool bInitial)
 	PendingLevel = INDEX_NONE;
 	PendingComparisonLevel = INDEX_NONE;
 	Session.Rebuild();
-	if (bInitial && Session.GetSelectedId().IsNone() && !Session.GetEntries().IsEmpty())
+	if (bInitial)
 	{
-		Session.Select(Session.GetEntries()[0]->Id);
+		RestoreWorkspace(true);
+		return;
 	}
 	RefreshList();
 	RefreshSelection(true);
+}
+
+void SGridItemWorkshop::SaveWorkspace() const
+{
+	// A failed registry load must not erase the last usable workspace.
+	if (!GConfig || GEditorPerProjectIni.IsEmpty() || Session.GetEntries().IsEmpty()) return;
+	const auto Int = [](const TCHAR* Key, int32 Value) { GConfig->SetInt(WorkspaceSection, Key, Value, GEditorPerProjectIni); };
+	const auto Bool = [](const TCHAR* Key, bool Value) { GConfig->SetBool(WorkspaceSection, Key, Value, GEditorPerProjectIni); };
+	const auto String = [](const TCHAR* Key, const FString& Value) { GConfig->SetString(WorkspaceSection, Key, *Value, GEditorPerProjectIni); };
+	Int(TEXT("Version"), WorkspaceVersion);
+	String(TEXT("ItemId"), Session.GetSelectedId().ToString());
+	Int(TEXT("Level"), PendingLevel == INDEX_NONE ? Session.GetSelectedLevel() : PendingLevel);
+	String(TEXT("Search"), Search);
+	Int(TEXT("Filter"), static_cast<int32>(Filter));
+	Int(TEXT("Context"), static_cast<int32>(Context));
+	Int(TEXT("Lighting"), static_cast<int32>(Lighting));
+	Bool(TEXT("Comparison"), bShowComparison);
+	Bool(TEXT("Synchronized"), bSynchronizeViews);
+	Int(TEXT("ComparisonLevel"), PendingComparisonLevel == INDEX_NONE ? ComparisonLevel : PendingComparisonLevel);
+	Bool(TEXT("TechnicalView"), bTechnicalView);
+	Bool(TEXT("LinkScale"), bLinkScale);
+	for (const auto& Pair : WorkspaceAreas)
+	{
+		if (Pair.Value.IsValid()) Bool(*(TEXT("Section.") + Pair.Key.ToString()), Pair.Value->IsExpanded());
+	}
+	if (WorkspaceSplitter.IsValid())
+	{
+		for (int32 I = 0; I < UE_ARRAY_COUNT(DefaultPanelWeights); ++I)
+			GConfig->SetDouble(WorkspaceSection, *FString::Printf(TEXT("Panel%d"), I), WorkspaceSplitter->SlotAt(I).GetSizeValue(), GEditorPerProjectIni);
+	}
+	if (PreviewViewport.IsValid()) SaveOrbit(TEXT("ViewA."), PreviewViewport->GetInspectionOrbit());
+	if (ComparisonViewport.IsValid() && bShowComparison) SaveOrbit(TEXT("ViewB."), ComparisonViewport->GetInspectionOrbit());
+	else Bool(TEXT("ViewB.Ready"), false);
+	String(TEXT("ActionId"), SelectedMedia ? SelectedMedia->ActionId.ToString() : FString());
+	String(TEXT("PresentationId"), SelectedMedia ? SelectedMedia->PresentationId.ToString() : FString());
+	String(TEXT("Event"), SelectedMedia ? SelectedMedia->Event.ToString() : FString());
+	SaveVariant(TEXT("AudioVariant"), SelectedMedia ? VariantPaths(SelectedMedia->Audio.Sounds) : TArray<FSoftObjectPath>(), MediaVariant);
+	SaveVariant(TEXT("VFXVariant"), SelectedMedia ? VariantPaths(SelectedMedia->VFX.Systems) : TArray<FSoftObjectPath>(), VFXVariant);
+	GConfig->Flush(false, GEditorPerProjectIni);
+}
+
+void SGridItemWorkshop::RestoreWorkspace(bool bUseSaved)
+{
+	const FWorkspaceReader Reader(bUseSaved);
+	StopMedia();
+	bRepeat = false;
+	PendingLevel = PendingComparisonLevel = INDEX_NONE;
+	if (bShowComparison) ToggleComparison();
+	MediaChannels.Reset();
+	SelectedMedia.Reset();
+	MediaItemId = NAME_None;
+	MotionTrial = FGridWorkshopMotionTrial();
+	ContactSettings = FGridWorkshopContactSettings();
+	Playback = FGridWorkshopPlaybackSettings();
+	Search = Reader.String(TEXT("Search"));
+	Filter = static_cast<EGridWorkshopFilter>(Reader.Int(TEXT("Filter"), 0, 0, static_cast<int32>(EGridWorkshopFilter::Other)));
+	Context = static_cast<EGridWorkshopContext>(Reader.Int(TEXT("Context"), 0, 0, static_cast<int32>(EGridWorkshopContext::Flight)));
+	const EGridWorkshopContext RequestedContext = Context;
+	bTechnicalView = Reader.Bool(TEXT("TechnicalView"), false);
+	bLinkScale = Reader.Bool(TEXT("LinkScale"), false);
+	bSynchronizeViews = Reader.Bool(TEXT("Synchronized"), true);
+	ComparisonLevel = Reader.Int(TEXT("ComparisonLevel"), GridItemLevel::MaxArmament, 1, GridItemLevel::MaxArmament);
+	SetLighting(static_cast<EGridWorkshopLighting>(Reader.Int(TEXT("Lighting"), 0, 0, static_cast<int32>(EGridWorkshopLighting::Dungeon))));
+
+	for (const auto& Pair : WorkspaceAreas)
+	{
+		if (Pair.Value.IsValid())
+			Pair.Value->SetExpanded(Reader.Bool(*(TEXT("Section.") + Pair.Key.ToString()), WorkspaceAreaDefaults.FindRef(Pair.Key)));
+	}
+	if (WorkspaceSplitter.IsValid())
+	{
+		float Weights[UE_ARRAY_COUNT(DefaultPanelWeights)];
+		float Total = 0.f;
+		for (int32 I = 0; I < UE_ARRAY_COUNT(DefaultPanelWeights); ++I)
+		{
+			Weights[I] = static_cast<float>(Reader.Number(*FString::Printf(TEXT("Panel%d"), I), DefaultPanelWeights[I], .05, 1.));
+			Total += Weights[I];
+		}
+		for (int32 I = 0; I < UE_ARRAY_COUNT(DefaultPanelWeights); ++I)
+			WorkspaceSplitter->SlotAt(I).SetSizeValue(Weights[I] / Total);
+	}
+
+	Session.ClearSelection();
+	const FName SavedId = Reader.Name(TEXT("ItemId"));
+	const auto* SavedEntry = Session.GetEntries().FindByPredicate([SavedId](const auto& Entry) { return Entry->Id == SavedId && Entry->bResolved; });
+	bool bRestoredItem = SavedEntry && Session.Select(SavedId);
+	if (!bRestoredItem)
+	{
+		Session.Filter(Search, Filter, Filtered);
+		const auto* First = Filtered.FindByPredicate([](const auto& Entry) { return Entry->bResolved; });
+		if (!First)
+		{
+			Search.Reset();
+			Filter = EGridWorkshopFilter::All;
+			First = Session.GetEntries().FindByPredicate([](const auto& Entry) { return Entry->bResolved; });
+		}
+		if (First) Session.Select((*First)->Id);
+	}
+	if (bRestoredItem && Session.GetView().HasLevel())
+		Session.SelectLevel(Reader.Int(TEXT("Level"), Session.GetSelectedLevel(), 1, GridItemLevel::MaxArmament));
+	if (WorkspaceSearch.IsValid()) WorkspaceSearch->SetText(FText::FromString(Search));
+	RefreshList();
+	RefreshSelection(true);
+	if (bRestoredItem)
+	{
+		const FName Action = Reader.Name(TEXT("ActionId"));
+		const FName Presentation = Reader.Name(TEXT("PresentationId"));
+		const FName Event = Reader.Name(TEXT("Event"));
+		const auto* Channel = MediaChannels.FindByPredicate([Action, Presentation, Event](const auto& Row)
+		{
+			return Row->ActionId == Action && Row->PresentationId == Presentation && Row->Event == Event;
+		});
+		if (Channel)
+		{
+			SelectMedia(*Channel);
+			if (MediaCombo.IsValid()) MediaCombo->SetSelectedItem(*Channel);
+			MediaVariant = RestoreVariant(Reader, TEXT("AudioVariant"), VariantPaths(SelectedMedia->Audio.Sounds));
+			VFXVariant = RestoreVariant(Reader, TEXT("VFXVariant"), VariantPaths(SelectedMedia->VFX.Systems));
+		}
+	}
+	if (Reader.Bool(TEXT("Comparison"), false) && Session.GetView().HasLevel()) ToggleComparison();
+	if (bRestoredItem && Context == RequestedContext)
+	{
+		RestoreOrbit(Reader, TEXT("ViewA."), *PreviewViewport);
+		if (ComparisonViewport.IsValid() && !bSynchronizeViews)
+			RestoreOrbit(Reader, TEXT("ViewB."), *ComparisonViewport);
+	}
+	LinkViews();
+	UpdateContactPreview();
+}
+
+FReply SGridItemWorkshop::ResetWorkspace()
+{
+	if (!GEditor || GEditor->PlayWorld) return FReply::Handled();
+	if (FMessageDialog::Open(EAppMsgType::YesNo, LOCTEXT("ResetWorkspaceConfirm",
+		"Restaurer la disposition initiale ? Les propositions locales non reportées seront abandonnées. Aucun asset ne sera modifié.")) != EAppReturnType::Yes)
+		return FReply::Handled();
+	if (GConfig && !GEditorPerProjectIni.IsEmpty())
+	{
+		GConfig->EmptySection(WorkspaceSection, GEditorPerProjectIni);
+		GConfig->Flush(false, GEditorPerProjectIni);
+	}
+	RestoreWorkspace(false);
+	SaveWorkspace();
+	return FReply::Handled();
 }
 
 void SGridItemWorkshop::RefreshList()

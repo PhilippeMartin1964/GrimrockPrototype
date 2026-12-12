@@ -11,6 +11,9 @@
 
 class SGridItemWorkshopViewport;
 class SBox;
+class SSplitter;
+class SSearchBox;
+class SExpandableArea;
 class STableViewBase;
 class ITableRow;
 struct FPropertyChangedEvent;
@@ -36,6 +39,11 @@ public:
 
 private:
 	void RefreshRegistry(bool bInitial = false);
+	void SaveWorkspace() const;
+	void RestoreWorkspace(bool bUseSaved);
+	FReply ResetWorkspace();
+	TSharedRef<SWidget> MakeWorkshopSection(FName Id, const FText& Title, const FLinearColor& Color,
+		const TSharedRef<SWidget>& Content, bool bCollapsed = true);
 	void RefreshList();
 	void RefreshSelection(bool bRecenter);
 	void UpdateAssets();
@@ -181,6 +189,10 @@ private:
 	TArray<TSharedPtr<FGridWorkshopAssetLink>> Assets;
 	TSharedPtr<SListView<TSharedPtr<FGridWorkshopEntry>>> ItemList;
 	TSharedPtr<SBox> DetailsNativeHost;
+	TSharedPtr<SSplitter> WorkspaceSplitter;
+	TSharedPtr<SSearchBox> WorkspaceSearch;
+	TMap<FName, TSharedPtr<SExpandableArea>> WorkspaceAreas;
+	TMap<FName, bool> WorkspaceAreaDefaults;
 	TSharedPtr<SGridItemWorkshopViewport> PreviewViewport;
 	TSharedPtr<SGridItemWorkshopViewport> ComparisonViewport;
 	TSharedPtr<SBox> ComparisonHost;

@@ -840,6 +840,14 @@ void SGridItemWorkshopViewport::MatchFraming(const SGridItemWorkshopViewport& Ot
 	}
 }
 
+void SGridItemWorkshopViewport::RestoreInspectionFraming(const FGridItemInspectionOrbit& Framing)
+{
+	if (!Orbit.bReady || !Framing.bReady) return;
+	// Only navigation is restored. Bounds, target and minimum distance stay authoritative.
+	Orbit.MatchFraming(Framing);
+	ApplyOrbit();
+}
+
 void SGridItemWorkshopViewport::ApplyOrbit(bool bPropagate)
 {
 	if (!WorkshopClient.IsValid() || !Orbit.bReady)
