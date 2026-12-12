@@ -779,7 +779,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeFinishTrialControls()
 		[
 			MakeNativeOpenRow(LOCTEXT("OpenFinishProfile", "Progression N1–N5 — profil visuel"),
 				[this]() { return NativeVisualCataloguePath(); },
-				[this]() { return NativeVisualProfileLabel(); })
+				[this]() { return NativeVisualProfileLabel(); }, [this]() { return NativeVisualFocus(true); })
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 		[
@@ -3381,7 +3381,18 @@ FText SGridItemWorkshop::NativeVisualProfileLabel() const
 	return FText::Format(LOCTEXT("NativeVisualProfile", "VisualId : {0}"), FText::FromName(Visual->VisualId));
 }
 
-TSharedRef<SWidget> SGridItemWorkshop::MakeNativeOpenRow(const FText& Label, TFunction<FSoftObjectPath()> ReadPath, TFunction<FText()> ReadDetail)
+FGridWorkshopNativeFocus SGridItemWorkshop::NativeVisualFocus(bool bFinish) const
+{
+	const auto& View = Session.GetView();
+	const UGridItemSystemAsset* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
+	const UGridWeaponVisualCatalogueAsset* Asset = Root ? Root->WeaponVisualCatalogue.Get() : nullptr;
+	const FGridWeaponVisual* Visual = View.IsValid() && View.Item.bIsArmament && Asset ? Asset->FindForArchetype(View.Item.ArchetypeId) : nullptr;
+	return { EGridWorkshopNativeCatalogue::Visual, Visual ? Visual->VisualId : NAME_None,
+		bFinish ? TEXT("BladeRoughnessDeltaN5") : TEXT("WorldMesh") };
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeNativeOpenRow(const FText& Label, TFunction<FSoftObjectPath()> ReadPath,
+	TFunction<FText()> ReadDetail, TFunction<FGridWorkshopNativeFocus()> ReadFocus)
 {
 	// Do not load assets during Slate attribute evaluation. Hide empty or missing references.
 	const auto Exists = [ReadPath]()
@@ -3418,7 +3429,7 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeNativeOpenRow(const FText& Label, TFu
 			SNew(SButton).Text(LOCTEXT("OpenSource", "Ouvrir"))
 			.ToolTipText(LOCTEXT("NativeOpenHint", "Édition native réelle : la ressource peut être partagée. Les propositions locales ne sont pas transférées."))
 			.IsEnabled_Lambda([Exists]() { return GEditor && !GEditor->PlayWorld && Exists(); })
-			.OnClicked_Lambda([this, ReadPath]() { return OpenNativeAsset(ReadPath()); })
+			.OnClicked_Lambda([this, ReadPath, ReadFocus]() { return OpenNativeAsset(ReadPath(), ReadFocus ? ReadFocus() : FGridWorkshopNativeFocus()); })
 		];
 }
 
@@ -3436,6 +3447,24 @@ TSharedRef<SWidget> SGridItemWorkshop::MakePresentationOpenRow(bool bVFX, bool b
 			const FString Full = NativePropertyPath(bVFX, bMotion).ToString();
 			FString Asset, Property;
 			return Full.Split(TEXT("\n"), &Asset, &Property) ? FText::FromString(Property) : FText::GetEmpty();
+		},
+		[this, bVFX, bMotion]()
+		{
+			FGridWorkshopNativeFocus Focus;
+			Focus.Catalogue = EGridWorkshopNativeCatalogue::Presentation;
+			if (!SelectedMedia) return Focus;
+			Focus.EntryId = SelectedMedia->PresentationId;
+			if (bMotion)
+			{
+				Focus.Property = TEXT("ImpactDelaySeconds");
+			}
+			else
+			{
+				const FString Channel = SelectedMedia->PropertyPath(bVFX);
+				if (!Channel.IsEmpty())
+					Focus.Property = Channel + (bVFX ? TEXT(".ReferenceFrame") : TEXT(".VolumeMultiplier"));
+			}
+			return Focus;
 		});
 }
 
@@ -3462,7 +3491,8 @@ void SGridItemWorkshop::RefreshDetailsNativeControls()
 		Rows->AddSlot().AutoHeight().Padding(0, 2)
 		[
 			MakeNativeOpenRow(LOCTEXT("NativeVisualPlacement", "Profil visuel — mesh et transform"),
-				[this]() { return NativeVisualCataloguePath(); }, [this]() { return NativeVisualProfileLabel(); })
+				[this]() { return NativeVisualCataloguePath(); }, [this]() { return NativeVisualProfileLabel(); },
+				[this]() { return NativeVisualFocus(false); })
 		];
 		const UStaticMeshComponent* Mesh = PreviewViewport.IsValid() ? PreviewViewport->GetMesh() : nullptr;
 		if (Mesh && Mesh->GetStaticMesh())
@@ -3488,7 +3518,7 @@ void SGridItemWorkshop::RefreshDetailsNativeControls()
 	DetailsNativeHost->SetContent(Rows);
 }
 
-FReply SGridItemWorkshop::OpenNativeAsset(const FSoftObjectPath& Path)
+FReply SGridItemWorkshop::OpenNativeAsset(const FSoftObjectPath& Path, const FGridWorkshopNativeFocus& Focus)
 {
 	if (Path.IsNull() || !GEditor || GEditor->PlayWorld) return FReply::Handled();
 	StopMedia();
@@ -3496,7 +3526,16 @@ FReply SGridItemWorkshop::OpenNativeAsset(const FSoftObjectPath& Path)
 	{
 		if (auto* Editors = GEditor->GetEditorSubsystem<UAssetEditorSubsystem>())
 		{
-			if (Editors->OpenEditorForAsset(Object)) return FReply::Handled();
+			if (Editors->OpenEditorForAsset(Object))
+			{
+				if (Focus.IsRequested() && !Focus.Navigate(Object))
+				{
+					MediaStatus = LOCTEXT("NativeFocusUnavailable", "Éditeur natif ouvert ; positionnement automatique indisponible. Utiliser l'identifiant et le chemin affichés.");
+					UE_LOG(LogTemp, Warning, TEXT("Workshop native focus unavailable: %s / %s / %s"),
+						*Object->GetPathName(), *Focus.EntryId.ToString(), *Focus.Property);
+				}
+				return FReply::Handled();
+			}
 		}
 	}
 	FMessageDialog::Open(EAppMsgType::Ok, LOCTEXT("NativeAssetUnavailable", "Asset ou éditeur natif indisponible."));

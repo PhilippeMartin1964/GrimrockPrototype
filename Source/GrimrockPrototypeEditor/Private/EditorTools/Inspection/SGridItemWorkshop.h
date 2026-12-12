@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GridWorkshopNativeFocus.h"
 #include "Runtime/Items/GridItemLevel.h"
 #include "GridItemWorkshopSession.h"
 #include "GridItemWorkshopContext.h"
@@ -52,12 +53,13 @@ private:
 	FGridWorkshopReport BuildReport() const;
 	FReply ExportReport();
 	FString ReportNotes;
-	TSharedRef<SWidget> MakeNativeOpenRow(const FText& Label, TFunction<FSoftObjectPath()> ReadPath, TFunction<FText()> ReadDetail = {});
+	TSharedRef<SWidget> MakeNativeOpenRow(const FText& Label, TFunction<FSoftObjectPath()> ReadPath, TFunction<FText()> ReadDetail = {}, TFunction<FGridWorkshopNativeFocus()> ReadFocus = {});
 	TSharedRef<SWidget> MakePresentationOpenRow(bool bVFX, bool bMotion);
 	void RefreshDetailsNativeControls();
 	FSoftObjectPath NativeVisualCataloguePath() const;
 	FText NativeVisualProfileLabel() const;
-	FReply OpenNativeAsset(const FSoftObjectPath& Path);
+	FGridWorkshopNativeFocus NativeVisualFocus(bool bFinish) const;
+	FReply OpenNativeAsset(const FSoftObjectPath& Path, const FGridWorkshopNativeFocus& Focus = {});
 	TSharedRef<SWidget> MakeMediaControls();
 	TSharedRef<SWidget> MakeVariantSelector(int32& Index, TFunction<TArray<FSoftObjectPath>()> ReadPaths, bool bShowAssetName = false);
 	TArray<FSoftObjectPath> GetStrikeVariantPaths(bool bOffHand, bool bImpact, bool bVFX) const;

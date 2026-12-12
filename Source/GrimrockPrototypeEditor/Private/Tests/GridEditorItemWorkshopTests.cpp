@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 #include "../EditorTools/Inspection/GridItemWorkshopSession.h"
+#include "../EditorTools/Inspection/GridWorkshopNativeFocus.h"
+#include "PropertyPath.h"
 #include "../EditorTools/Inspection/GridItemWorkshopReport.h"
 #include "Runtime/Inspection/GridItemInspectionOrbit.h"
 #include "../EditorTools/Inspection/GridItemWorkshopContext.h"
@@ -956,6 +958,50 @@ bool FGridEditorItemWorkshopContextTest::RunTest(const FString&)
 	TestTrue(TEXT("Canonical flight scale"), Flight.Item.WorldVisualTransform.GetScale3D().Equals(Fixture.Item.ProjectileAppearance.RelativeScale));
 	TestTrue(TEXT("Session definition remains unmodified"), Session.GetView().Item.WorldVisualTransform.Equals(A.Item.WorldVisualTransform));
 	TestTrue(TEXT("Only technical contexts have floor"), FGridWorkshopContext::HasFloor(EGridWorkshopContext::Floor) && FGridWorkshopContext::HasFloor(EGridWorkshopContext::Decor) && !FGridWorkshopContext::HasFloor(EGridWorkshopContext::Examination));
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopNativeFocusTest,
+	"Grimrock.Editor.Items.Inspection.NativeFocus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopNativeFocusTest::RunTest(const FString&)
+{
+	auto* Presentations = NewObject<UGridActionPresentationCatalogueAsset>();
+	Presentations->Presentations.AddDefaulted(2);
+	Presentations->Presentations[0].PresentationId = TEXT("PRES_ARM015");
+	Presentations->Presentations[1].PresentationId = TEXT("PRES_ARM014");
+	const FGridWorkshopNativeFocus Impact{ EGridWorkshopNativeCatalogue::Presentation, TEXT("PRES_ARM014"), TEXT("ImpactHitVFX.ReferenceFrame") };
+	FPropertyPath Path;
+	if (TestTrue(TEXT("Canonical presentation and nested VFX"), Impact.Resolve(Presentations, Path)))
+	{
+		TestEqual(TEXT("Array element index"), Path.GetPropertyInfo(1).ArrayIndex, 1);
+		TestEqual(TEXT("Exact leaf"), Path.GetLeafMostProperty().Property->GetFName(), FName(TEXT("ReferenceFrame")));
+	}
+	Presentations->Presentations.Swap(0, 1);
+	if (TestTrue(TEXT("Resolve after reordering"), Impact.Resolve(Presentations, Path)))
+		TestEqual(TEXT("Updated array index"), Path.GetPropertyInfo(1).ArrayIndex, 0);
+	const FGridWorkshopNativeFocus Audio{ EGridWorkshopNativeCatalogue::Presentation, TEXT("PRES_ARM014"), TEXT("Projectile.ReleaseAudio.VolumeMultiplier") };
+	TestTrue(TEXT("Nested projectile audio"), Audio.Resolve(Presentations, Path));
+	const FGridWorkshopNativeFocus Motion{ EGridWorkshopNativeCatalogue::Presentation, TEXT("PRES_ARM014"), TEXT("ImpactDelaySeconds") };
+	TestTrue(TEXT("Motion leaf"), Motion.Resolve(Presentations, Path));
+	const FGridWorkshopNativeFocus Missing{ EGridWorkshopNativeCatalogue::Presentation, TEXT("PRES_UNKNOWN"), TEXT("ImpactHitVFX.ReferenceFrame") };
+	TestFalse(TEXT("Missing identity rejected"), Missing.Resolve(Presentations, Path));
+	TestFalse(TEXT("No stale path"), Path.IsValid());
+	const FGridWorkshopNativeFocus BadProperty{ EGridWorkshopNativeCatalogue::Presentation, TEXT("PRES_ARM014"), TEXT("ImpactHitVFX.DoesNotExist") };
+	TestFalse(TEXT("Missing property rejected"), BadProperty.Resolve(Presentations, Path));
+	Presentations->Presentations[1].PresentationId = TEXT("PRES_ARM014");
+	TestFalse(TEXT("Ambiguous identity rejected"), Impact.Resolve(Presentations, Path));
+
+	auto* Visuals = NewObject<UGridWeaponVisualCatalogueAsset>();
+	Visuals->VisualProfiles.AddDefaulted(2);
+	Visuals->VisualProfiles[0].VisualId = TEXT("OTHER");
+	Visuals->VisualProfiles[1].VisualId = TEXT("SWORD");
+	const FGridWorkshopNativeFocus Visual{ EGridWorkshopNativeCatalogue::Visual, TEXT("SWORD"), TEXT("WorldMesh") };
+	const FGridWorkshopNativeFocus Finish{ EGridWorkshopNativeCatalogue::Visual, TEXT("SWORD"), TEXT("BladeRoughnessDeltaN5") };
+	TestTrue(TEXT("Visual mesh"), Visual.Resolve(Visuals, Path));
+	TestTrue(TEXT("Authored progression endpoint"), Finish.Resolve(Visuals, Path));
+	TestFalse(TEXT("Wrong catalogue rejected"), Impact.Resolve(Visuals, Path));
 	return !HasAnyErrors();
 }
 
