@@ -212,7 +212,7 @@ void SGridItemWorkshop::Construct(const FArguments&)
 			SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().FillWidth(1)
 			[
-				SNew(STextBlock).Text(LOCTEXT("Title", "Grimrock — Atelier d'objets | Lecture seule"))
+				SNew(STextBlock).Text(LOCTEXT("Title", "Grimrock — Atelier d'objets | Essais et édition contrôlée"))
 			]
 			+ SHorizontalBox::Slot().AutoWidth()
 			[
@@ -271,6 +271,16 @@ void SGridItemWorkshop::Construct(const FArguments&)
 				[
 					SNew(STextBlock).Text_Lambda([this]() {
 						return FText::Format(LOCTEXT("Count", "{0} / {1} objets"), FText::AsNumber(Filtered.Num()), FText::AsNumber(Session.GetEntries().Num()));
+					})
+				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(4)
+				[
+					SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]()
+					{
+						return ArtProgress.IsReady() ? FText::Format(LOCTEXT("ArtTotal", "Artistique : {0}/{1} ARM acceptées{2}"),
+							FText::AsNumber(ArtProgress.Accepted()), FText::AsNumber(ArtProgress.Total()),
+							ArtProgress.IsDirty() ? LOCTEXT("ArtDraft", " — brouillon") : FText::GetEmpty())
+							: LOCTEXT("ArtUnavailable", "Suivi artistique indisponible");
 					})
 				]
 				+ SVerticalBox::Slot().FillHeight(1)
@@ -377,6 +387,10 @@ void SGridItemWorkshop::Construct(const FArguments&)
 						SNew(SVerticalBox)
 						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
 						[
+							MakeWorkshopSection(FName(TEXT("ArtProgressSection")), LOCTEXT("ArtProgressSection", "Production artistique"), FinishColor, MakeArtProgressControls())
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)
+						[
 							MakeWorkshopSection(FName(TEXT("DetailsSection")), LOCTEXT("DetailsSection", "Identité, propriétés et matériaux"), IdentityColor,
 								SNew(SVerticalBox)
 								+ SVerticalBox::Slot().AutoHeight()
@@ -415,7 +429,10 @@ void SGridItemWorkshop::Construct(const FArguments&)
 	ChangedHandle = FCoreUObjectDelegates::OnObjectPropertyChanged.AddSP(this, &SGridItemWorkshop::OnAssetChanged);
 	TransactedHandle = FCoreUObjectDelegates::OnObjectTransacted.AddSP(this, &SGridItemWorkshop::OnAssetTransacted);
 	BeginPIEHandle = FEditorDelegates::BeginPIE.AddSP(this, &SGridItemWorkshop::OnBeginPIE);
+	FString ArtError;
+	if (!ArtProgress.Reload(ArtError)) ArtStatus = FText::FromString(ArtError);
 	RefreshRegistry(true);
+	RefreshArtProgressControls();
 }
 
 SGridItemWorkshop::~SGridItemWorkshop()
@@ -3131,6 +3148,7 @@ void SGridItemWorkshop::RefreshSelection(bool bRecenter)
 	UpdateContactPreview();
 	UpdateAssets();
 	RefreshDetailsNativeControls();
+	if (ArtDisplayedId != Session.GetView().Item.ArchetypeId) RefreshArtProgressControls();
 	DetailsText = BuildDetails(Session.GetView(), *PreviewViewport, PreviewResult);
 	if (bRecenter || bContextUnavailable || !Session.GetView().HasLevel())
 	{
@@ -3170,8 +3188,189 @@ TSharedRef<ITableRow> SGridItemWorkshop::MakeItemRow(TSharedPtr<FGridWorkshopEnt
 	const FString Text = FString::Printf(TEXT("%s — %s%s"), *Prefix, *Entry->Name.ToString(), Entry->bResolved ? TEXT("") : TEXT(" [!]"));
 	return SNew(STableRow<TSharedPtr<FGridWorkshopEntry>>, Owner)
 	[
-		SNew(STextBlock).Text(FText::FromString(Text)).ToolTipText(FText::FromName(Entry->Id))
+		SNew(STextBlock).Text_Lambda([this, Entry, Text]()
+		{
+			const auto* Record = ArtProgress.IsReady() ? ArtProgress.Find(Entry->ArchetypeId) : nullptr;
+			return FText::FromString(Text + (Record ? (Record->bAccepted ? TEXT(" [OK art]") : TEXT(" [art …]")) : TEXT("")));
+		}).ToolTipText(FText::FromName(Entry->Id))
 	];
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakeArtProgressControls()
+{
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ArtIntro", "Décisions de production (hors gameplay). Les tests techniques ne valident pas l'art. Enregistrez avant de fermer ; les brouillons sont temporaires. Commit Git manuel."))
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 4)[SAssignNew(ArtProgressHost, SBox)]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 3)
+		[
+			SNew(SButton).Text(LOCTEXT("ArtSave", "Enregistrer le suivi artistique"))
+			.IsEnabled_Lambda([this]() { return ArtProgress.IsReady() && ArtProgress.IsDirty() && GEditor && !GEditor->PlayWorld; })
+			.OnClicked(this, &SGridItemWorkshop::SaveArtProgress)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SButton).Text(LOCTEXT("ArtReload", "Recharger le suivi depuis le disque"))
+			.IsEnabled_Lambda([]() { return GEditor && !GEditor->PlayWorld; })
+			.OnClicked(this, &SGridItemWorkshop::ReloadArtProgress)
+		]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]() { return ArtStatus; })
+		];
+}
+
+void SGridItemWorkshop::RefreshArtProgressControls()
+{
+	if (!ArtProgressHost.IsValid()) return;
+	const auto& View = Session.GetView();
+	ArtDisplayedId = View.IsValid() ? View.Item.ArchetypeId : NAME_None;
+	const FName Id = ArtDisplayedId;
+	if (!ArtProgress.IsReady() || !ArtProgress.Find(Id))
+	{
+		ArtProgressHost->SetContent(SNew(STextBlock).AutoWrapText(true).Text(ArtProgress.IsReady()
+			? LOCTEXT("ArtNotARM", "Sélectionnez un armement actif du manifeste.")
+			: LOCTEXT("ArtReadError", "Suivi indisponible : rechargez le fichier après correction.")));
+		return;
+	}
+
+	const auto Enabled = [this, Id]() { return GEditor && !GEditor->PlayWorld && ArtProgress.IsReady() && ArtProgress.Find(Id); };
+	const FText Labels[] = {
+		LOCTEXT("ArtGeometry", "Géométrie et dimensions"), LOCTEXT("ArtPBR", "Matériaux et textures PBR"),
+		LOCTEXT("ArtPlacement", "Positionnement et référentiels"), LOCTEXT("ArtAudio", "Effets sonores"),
+		LOCTEXT("ArtNiagara", "Effets Niagara"), LOCTEXT("ArtMotion", "Mouvement et cadence"),
+		LOCTEXT("ArtContexts", "Contextes applicables"), LOCTEXT("ArtWorkshop", "Recette atelier"),
+		LOCTEXT("ArtPIE", "Recette en jeu"), LOCTEXT("ArtDocumentation", "Documentation ARMXXX"),
+		FText::FromString(TEXT("N1")), FText::FromString(TEXT("N2")), FText::FromString(TEXT("N3")),
+		FText::FromString(TEXT("N4")), FText::FromString(TEXT("N5"))
+	};
+	static_assert(UE_ARRAY_COUNT(Labels) == FGridArtRecord::CheckCount);
+	const auto StatusText = [](EGridArtCheck State)
+	{
+		if (State == EGridArtCheck::Validated) return LOCTEXT("ArtValidated", "Validé");
+		if (State == EGridArtCheck::NotApplicable) return LOCTEXT("ArtNA", "N/A");
+		return LOCTEXT("ArtPending", "À faire / revoir");
+	};
+	TSharedRef<SVerticalBox> Rows = SNew(SVerticalBox);
+	Rows->AddSlot().AutoHeight().Padding(0, 4)
+	[
+		SNew(STextBlock).AutoWrapText(true).Text_Lambda([this, Id]()
+		{
+			const auto* Record = ArtProgress.Find(Id);
+			if (!Record) return FText::GetEmpty();
+			return FText::Format(LOCTEXT("ArtRecordHeader", "{0} — {1}\nContrôles renseignés : {2}/15"),
+				FText::FromName(Id), Record->bAccepted ? LOCTEXT("ArtAccepted", "Acceptation artistique acquise") : LOCTEXT("ArtUnaccepted", "Non accepté"),
+				FText::AsNumber(Record->Completed()));
+		})
+	];
+	for (int32 I = 0; I < FGridArtRecord::CheckCount; ++I)
+	{
+		if (I == 10)
+			Rows->AddSlot().AutoHeight().Padding(0, 6)[SNew(STextBlock).Font(FAppStyle::GetFontStyle("BoldFont")).Text(LOCTEXT("ArtLevels", "Progression artistique N1–N5"))];
+		Rows->AddSlot().AutoHeight().Padding(0, 2)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+			[SNew(STextBlock).AutoWrapText(true).Text(Labels[I])]
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SComboButton).IsEnabled_Lambda(Enabled)
+				.OnGetMenuContent_Lambda([this, Id, I, Enabled, StatusText]()
+				{
+					FMenuBuilder Menu(true, nullptr);
+					for (const auto State : { EGridArtCheck::Pending, EGridArtCheck::Validated, EGridArtCheck::NotApplicable })
+					{
+						if (State == EGridArtCheck::NotApplicable && (I == 7 || I == 8 || I >= 10)) continue;
+						Menu.AddMenuEntry(StatusText(State), FText::GetEmpty(), FSlateIcon(),
+							FUIAction(FExecuteAction::CreateLambda([this, Id, I, State, Enabled]()
+							{
+								if (Enabled()) ArtProgress.SetCheck(Id, I, State);
+							})));
+					}
+					return Menu.MakeWidget();
+				})
+				.ButtonContent()
+				[
+					SNew(STextBlock).Text_Lambda([this, Id, I, StatusText]()
+					{
+						const auto* Record = ArtProgress.Find(Id);
+						return Record ? StatusText(Record->Checks[I]) : FText::GetEmpty();
+					})
+				]
+			]
+		];
+	}
+	for (const bool bEvidence : { true, false })
+	{
+		Rows->AddSlot().AutoHeight().Padding(0, 5, 0, 1)
+		[SNew(STextBlock).Text(bEvidence ? LOCTEXT("ArtEvidence", "Fiche / preuve de recette") : LOCTEXT("ArtNotes", "Observations artistiques"))];
+		Rows->AddSlot().AutoHeight()
+		[
+			SNew(SEditableTextBox).IsEnabled_Lambda(Enabled)
+			.Text_Lambda([this, Id, bEvidence]()
+			{
+				const auto* Record = ArtProgress.Find(Id);
+				return Record ? FText::FromString(bEvidence ? Record->Evidence : Record->Notes) : FText::GetEmpty();
+			})
+			.OnTextCommitted_Lambda([this, Id, bEvidence, Enabled](const FText& Text, ETextCommit::Type)
+			{
+				if (Enabled()) ArtProgress.SetText(Id, bEvidence, Text.ToString());
+			})
+		];
+	}
+	Rows->AddSlot().AutoHeight().Padding(0, 6)
+	[
+		SNew(SButton)
+		.Text_Lambda([this, Id]()
+		{
+			const auto* Record = ArtProgress.Find(Id);
+			return Record && Record->bAccepted ? LOCTEXT("ArtReopen", "Rouvrir la recette artistique") : LOCTEXT("ArtAccept", "Accepter la recette artistique");
+		})
+		.IsEnabled_Lambda([this, Id, Enabled]()
+		{
+			const auto* Record = ArtProgress.Find(Id);
+			return Enabled() && Record && (Record->bAccepted || Record->IsReady());
+		})
+		.OnClicked_Lambda([this, Id, Enabled]()
+		{
+			const auto* Record = ArtProgress.Find(Id);
+			if (!Enabled() || !Record) return FReply::Handled();
+			const bool bAccept = !Record->bAccepted;
+			if (FMessageDialog::Open(EAppMsgType::YesNo, bAccept
+				? LOCTEXT("ArtConfirmAccept", "Confirmer l'acceptation artistique globale de cet armement ?")
+				: LOCTEXT("ArtConfirmReopen", "Rouvrir la recette de cet armement ?")) == EAppReturnType::Yes && Enabled())
+				ArtProgress.SetAccepted(Id, bAccept);
+			return FReply::Handled();
+		})
+	];
+	Rows->AddSlot().AutoHeight()[SNew(STextBlock).AutoWrapText(true).Text(LOCTEXT("ArtAcceptHint",
+		"Acceptation : contrôles renseignés, niveaux et recettes validés, preuve non vide. N/A uniquement si réellement inapplicable. Modifier un contrôle rouvre la recette."))];
+	ArtProgressHost->SetContent(Rows);
+}
+
+FReply SGridItemWorkshop::SaveArtProgress()
+{
+	if (!GEditor || GEditor->PlayWorld || !ArtProgress.IsReady() || !ArtProgress.IsDirty()) return FReply::Handled();
+	if (FMessageDialog::Open(EAppMsgType::YesNo, LOCTEXT("ArtSaveConfirm",
+		"Enregistrer toutes les modifications du suivi artistique dans Config/Armement/WeaponArtisticProgress.csv ? Aucun Data Asset ne sera modifié.")) != EAppReturnType::Yes)
+		return FReply::Handled();
+	FString Error;
+	ArtStatus = ArtProgress.Save(Error) ? LOCTEXT("ArtSaved", "Suivi enregistré. Vérifiez le diff Git avant commit.") : FText::FromString(Error);
+	return FReply::Handled();
+}
+
+FReply SGridItemWorkshop::ReloadArtProgress()
+{
+	if (!GEditor || GEditor->PlayWorld) return FReply::Handled();
+	if (ArtProgress.IsDirty() && FMessageDialog::Open(EAppMsgType::YesNo,
+		LOCTEXT("ArtDiscard", "Abandonner les modifications non enregistrées du suivi artistique ?")) != EAppReturnType::Yes)
+		return FReply::Handled();
+	FString Error;
+	ArtStatus = ArtProgress.Reload(Error) ? LOCTEXT("ArtReloaded", "Suivi artistique rechargé.") : FText::FromString(Error);
+	RefreshArtProgressControls();
+	return FReply::Handled();
 }
 
 void SGridItemWorkshop::QueueLevel(int32 Level)

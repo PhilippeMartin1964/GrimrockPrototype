@@ -4,6 +4,7 @@
 #include "../EditorTools/Inspection/GridItemWorkshopSession.h"
 #include "../EditorTools/Inspection/GridWorkshopNativeFocus.h"
 #include "../EditorTools/Inspection/GridWorkshopTransfer.h"
+#include "../EditorTools/Inspection/GridWorkshopArtProgress.h"
 #include "PropertyPath.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
 #include "NiagaraSystem.h"
@@ -1057,6 +1058,49 @@ bool FGridEditorItemWorkshopTransferTest::RunTest(const FString&)
 		TestTrue(TEXT("Motion proposal builds"), GridWorkshopTransfer::BuildPresentation(Source, Channel, Motion, EGridWorkshopTransfer::Motion, Candidate, Diff));
 		TestEqual(TEXT("Motion delay transferred"), Candidate.ImpactDelaySeconds, .25f);
 		TestFalse(TEXT("Animation not enabled by transfer"), Candidate.bAnimateHeldItem);
+	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorItemWorkshopArtProgressTest,
+	"Grimrock.Editor.Items.Inspection.ArtProgress",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorItemWorkshopArtProgressTest::RunTest(const FString&)
+{
+	TMap<FName, FGridArtRecord> Fixture;
+	Fixture.Add(TEXT("ARM015"));
+	auto& First = Fixture.Add(TEXT("ARM014"));
+	First.Evidence = TEXT("Fiche, \"preuve\"");
+	First.Notes = TEXT("Épée droite");
+	for (auto& Check : First.Checks) Check = EGridArtCheck::Validated;
+	TestTrue(TEXT("Complete acceptance requires evidence and checks"), First.IsReady());
+	First.bAccepted = true;
+	const TArray<FName> Ids = { TEXT("ARM014"), TEXT("ARM015") };
+	const FString Csv = FGridWorkshopArtProgress::Serialize(Fixture);
+	TMap<FName, FGridArtRecord> Parsed;
+	FString Error;
+	if (TestTrue(TEXT("Roundtrip"), FGridWorkshopArtProgress::Parse(Csv, Ids, Parsed, Error)))
+	{
+		TestEqual(TEXT("Quoted evidence"), Parsed.FindChecked(TEXT("ARM014")).Evidence, First.Evidence);
+		TestEqual(TEXT("UTF8 text"), Parsed.FindChecked(TEXT("ARM014")).Notes, First.Notes);
+		TestTrue(TEXT("Explicit acceptance"), Parsed.FindChecked(TEXT("ARM014")).bAccepted);
+		TestFalse(TEXT("Other arm stays pending"), Parsed.FindChecked(TEXT("ARM015")).bAccepted);
+		TestEqual(TEXT("Stable serialization"), FGridWorkshopArtProgress::Serialize(Parsed), Csv);
+	}
+	TestFalse(TEXT("Manifest mismatch rejected"), FGridWorkshopArtProgress::Parse(Csv, { TEXT("ARM014") }, Parsed, Error));
+	TestFalse(TEXT("Duplicate rejected"), FGridWorkshopArtProgress::Parse(Csv.Replace(TEXT("ARM015,"), TEXT("ARM014,")), Ids, Parsed, Error));
+	TestFalse(TEXT("Invalid token rejected"), FGridWorkshopArtProgress::Parse(Csv.Replace(TEXT("Validated,"), TEXT("Unknown,")), Ids, Parsed, Error));
+	First.Checks[10] = EGridArtCheck::NotApplicable;
+	TestFalse(TEXT("N1 cannot be N/A"), First.IsReady());
+	TestFalse(TEXT("N/A level file rejected"), FGridWorkshopArtProgress::Parse(FGridWorkshopArtProgress::Serialize(Fixture), Ids, Parsed, Error));
+	FGridWorkshopArtProgress Production;
+	if (TestTrue(TEXT("Versioned production progress reads"), Production.Reload(Error)))
+	{
+		TestEqual(TEXT("Active production count"), Production.Total(), 22);
+		TestNotNull(TEXT("ARM014 record"), Production.Find(TEXT("ARM014")));
+		TestNotNull(TEXT("ARM015 record"), Production.Find(TEXT("ARM015")));
+		TestFalse(TEXT("Opening is read-only"), Production.IsDirty());
 	}
 	return !HasAnyErrors();
 }

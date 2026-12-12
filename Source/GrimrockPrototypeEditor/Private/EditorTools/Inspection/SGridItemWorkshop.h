@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GridWorkshopNativeFocus.h"
 #include "GridWorkshopTransfer.h"
+#include "GridWorkshopArtProgress.h"
 #include "Runtime/Items/GridItemLevel.h"
 #include "GridItemWorkshopSession.h"
 #include "GridItemWorkshopContext.h"
@@ -57,6 +58,14 @@ private:
 	TSharedRef<SWidget> MakeNativeOpenRow(const FText& Label, TFunction<FSoftObjectPath()> ReadPath, TFunction<FText()> ReadDetail = {}, TFunction<FGridWorkshopNativeFocus()> ReadFocus = {});
 	TSharedRef<SWidget> MakePresentationOpenRow(bool bVFX, bool bMotion);
 	void RefreshDetailsNativeControls();
+	TSharedRef<SWidget> MakeArtProgressControls();
+	void RefreshArtProgressControls();
+	FReply SaveArtProgress();
+	FReply ReloadArtProgress();
+	FName ArtDisplayedId;
+	FGridWorkshopArtProgress ArtProgress;
+	FText ArtStatus;
+	TSharedPtr<SBox> ArtProgressHost;
 	FSoftObjectPath NativeVisualCataloguePath() const;
 	FText NativeVisualProfileLabel() const;
 	FGridWorkshopNativeFocus NativeVisualFocus(bool bFinish) const;
