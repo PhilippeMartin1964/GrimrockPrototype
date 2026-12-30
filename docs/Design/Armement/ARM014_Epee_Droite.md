@@ -311,3 +311,38 @@ Ces cibles décrivent un rendu recherché. Les valeurs N5 restent à choisir en 
 - [ ] Vérifier l’atelier, Examiner, le monde en PIE et les autres profils. Consigner le résultat réel et le SHA de chaque recette avant acceptation par le propriétaire.
 
 Aucun nouveau rendu ni contrôle visuel ARM014.09 n’est validé à cette étape.
+
+### ARM014.09.1 — Matériau et isolation des trois composants (30.12.2026)
+
+Lot natif réalisé sur `4848f1f3`, dans les deux ressources de progression déjà utilisées par ARM014. Le matériau N1, les cinq textures/masques, le Static Mesh, le catalogue, les sons et impacts restent inchangés. Les trois nouvelles intensités ont des valeurs par défaut nulles et ne sont pas encore raccordées à la résolution C++. Le comportement de production reste identique.
+
+| Paramètre du matériau | Défaut | Intervention |
+|---|---:|---|
+| `GuardFinish` | 0 | Contraste de l’acier et réduction relative de sa rugosité |
+| `GripFinish` | 0 | Cuir brun plus nourri, grain et métallicité d’origine conservés, lustre |
+| `PommelFinish` | 0 | Contraste et ton chaud sélectif des reliefs métalliques, polissage |
+| `FinishPommelAxis` | (0,0,1) | Axe local unitaire dirigé vers le pommeau |
+| `FinishPommelSplit` | 0 | Surcharge 77 cm dans la MI StraightSword |
+| `FinishPommelHalfWidth` | 1 cm | Demi-largeur des transitions spatiales |
+| `FinishFittingsStart` | 0 | Surcharge 65,7 cm dans la MI, au talon de la lame |
+
+Les intensités sont bornées à [0,1]. Le graphe utilise la position absolue sans déplacement de vertex transformée en espace local, projetée sur l’axe réglable. La garde et le pommeau partagent le vert du masque existant avec une partition complémentaire autour de la poignée. Le bleu isole le cuir. Les premiers rendus ont révélé un léger débordement lié aux masques échantillonnés ; la protection combine l’exclusion via le rouge et le seuil spatial du talon réglé dans la MI. Sous la zone de transition, les contributions des nouvelles finitions sont strictement nulles. Les branches de lame et gravures sont conservées en entrée des nouvelles opérations. Le Base Color original est modulé localement selon les intensités et, pour l’acier, le contraste de ses motifs existants. La rugosité originale est multipliée par un facteur local de polissage ; normales, métallique, AO, émission, UV et autres sorties ne changent pas. Aucun masque, échantillon de texture, slot ou mesh supplémentaire. Pas de teinte dorée uniforme ni d’émission.
+
+Les deux packages ont été enregistrés uniquement via l’API native d’Unreal. Après rechargement dans une session Editor D3D12, les positions 77/65,7 et les trois valeurs neutres ont été relues. Statistiques du matériau de progression pour la configuration mesurée : instructions pixel 222 → 285, vertex 151 → 151, cinq échantillons de texture pixel et six samplers conservés. Ce relevé ne tient pas lieu de benchmark en jeu.
+
+**Preuve GPU locale.** Captures orthographiques Base Color à 400 × 960 sur le mesh réel, dans une scène de contrôle isolée non enregistrée, avec MID temporaires. La planche est un recadrage sans retouche des captures.
+
+![Isolation de la garde, du cuir et du pommeau sur ARM014](ARM01409_1_Isolation.png)
+
+Comparaison RGB des pixels visibles au même cadrage, par bandes à distance des principales frontières. Les pourcentages ci-dessous comptent les pixels dont au moins un canal diffère de plus de 2 sur 255 par rapport au N5 historique.
+
+| Essai (garde, cuir, pommeau) | Garde | Cuir | Pommeau | Lame sondée |
+|---|---:|---:|---:|---:|
+| (1,0,0) | 75,51 % | 0 % | 0 % | 0 % |
+| (0,1,0) | 0,15 % | 99,36 % | 0,14 % | 0 % |
+| (0,0,1) | 0 % | 0 % | 99,52 % | 0 % |
+| (1,1,1) | 75,61 % | 99,36 % | 99,55 % | 0 % |
+
+Les très petites variations hors cuir (12 pixels garde et 5 pommeau) proviennent des transitions du masque. Elles restent à observer en recette artistique. Aux angles 0°, 90°, 180°, 270°, y compris avec déplacement conjoint de la caméra et de l’objet, le RGB de la bande de lame sondée est strictement identique (27 000, 12 862, 27 000 et 12 862 pixels respectivement, maximum d’écart 0). N1 avant/après et N5 historique avant/après à trois intensités nulles : écart RGB nul dans les quatre bandes, sur 42 844 pixels à chaque comparaison. Les captures éclairées de la scène de contrôle montrent également la variation de reflets ; elles ne représentent pas les éclairages officiels de l’atelier et ne constituent pas une recette PIE.
+
+**Validation locale** : compilation Development Editor UE 5.5.4 via `ValidateUE.ps1`, filtre `Grimrock.Items.Inspection+Grimrock.Editor.Items.Inspection+Grimrock.UI.Items.Inspection+Grimrock.RPG.ARMEMENT.FX01.LevelFinishes`, 34/34 réussis sans avertissement. L’acceptation artistique et les endpoints N5 définitifs restent ouverts. Prochaine étape ARM014.09.2 : raccordement des trois intensités au catalogue, au résolveur et à l’atelier, avant activation native et comparaison des cinq niveaux. Aucun changement de rareté, pierre, enchantement ou aura.
