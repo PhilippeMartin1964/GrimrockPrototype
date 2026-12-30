@@ -71,3 +71,52 @@ Le choix B, la palette et les bornes sont une proposition. On ne prend pas d'eng
 Recette pilote : N1 inchangé (matériau original et aucune aura), N1/N2, N2/N3, N3/N4, N4/N5 et N1/N5 en Studio, Torche, Donjon ; écarter toute aura plus visible que l'arme ; rotation 360°, zoom, vues A/B aura seule ; deux exemplaires, N5→N1, fermeture/réouverture, réinitialisation, objet au sol, Examiner, équipé/manipulation en PIE si le mesh est effectivement visible. Vérifier les cinq catalyseurs et le scintillement des objets non ARM, attaques et lumière de jeu inchangées, aucune aura aux 21 autres profils non activés. Mesurer le nombre de systèmes/particules et coût en présence de plusieurs armes visibles ; comparer sur le même scénario avant/après. Pas de seuil de performance inventé. Pour tout lot technique : `ValidateUE.ps1`, SHA exact et statuts Windows.
 
 **État** : étude uniquement, aucun Niagara, matériau, texture, code, catalogue ni logique de jeu modifié. L'approbation artistique ARM014.09 reste acquise ; l'aura fera l'objet d'une recette séparée.
+
+## 6. ARMEMENT-AURA01.1 — Prototype Niagara natif (30.12.2026)
+
+**Décision proposée : retenir B, micro-éclats de prestige au voisinage de la silhouette.** Candidat artistique créé et testé dans Unreal Engine 5.5.4 ; non raccordé au catalogue et en attente de réception visuelle du propriétaire. Aucun changement de la recette ARM014.09 acquise.
+
+### Ressources et contrat d'essai
+
+Deux nouveaux packages natifs, dans `/Game/GrimrockPrototype/Effects/Weapons/` :
+
+- `NS_Armament_PhysicalPrestige` : un émetteur GPU en espace local (`PrestigeMotes`), un renderer sprite, échantillonnage de la surface par `Static Mesh Location` et data interface en mode **Attach Parent**. Le composant Niagara doit être attaché directement au composant de mesh statique de présentation ; pas à un point arbitraire du monde. La simulation GPU évite d'activer l'accès CPU du mesh ARM014. Aucune géométrie, texture ou dimension ARM014 dupliquée.
+- `M_Armament_PhysicalPrestige` : matériau particules non éclairé, additif, disque à atténuation radiale calculée en UV et modulée par la couleur/alpha de particule. Aucun asset texture, aucune vraie lumière.
+- Paramètre Niagara `User.PrestigeStrength` (float), clamp [0,1] dans le module d'émission. La densité varie, pas la couleur ni la taille. À zéro le taux est nul ; la future résolution C++ devra, en plus, **omettre entièrement** le composant à N1. L'essai à zéro sur un composant existant comporte une réinitialisation ; il ne constitue pas encore une preuve de la suppression en production.
+- Émission nominale 16 × force particules/s ; durée de vie aléatoire 0,80–1,35 s ; sprites 1,05–1,80 cm ; décalage d'échantillonnage local ±1,25 cm en X, ±1,65 cm en Y, ±0,65 cm en Z. Dérive très légère : X/Y ±0,35 cm/s, Z 0,35–1,40 cm/s. Curve d'apparition/disparition 0 → 1 → 0,8 → 0. Couleur RGB linéaire 1,05 / 0,94 / 0,78 ; alpha maximal 0,82. Ces valeurs sont **réglages expérimentaux**, non des seuils de qualité ou de rareté.
+- Bornes fixes génériques de départ ±250 cm, à vérifier pour le culling et la scalabilité à l'étape suivante. Aucun coût GPU ni budget de particules mesuré à cette étape.
+
+| Qualité physique | Force d'essai | Émission nominale / s |
+|---|---:|---:|
+| N1 | 0,00 | 0 (aucun composant dans la vue normale) |
+| N2 | 0,25 | 4 |
+| N3 | 0,50 | 8 |
+| N4 | 0,75 | 12 |
+| N5 | 1,00 | 16 |
+
+Le nombre de particules visibles à un instant n'est pas égal au taux d'émission : durée de vie, occlusion et aléa interviennent. Observer plusieurs secondes pour apprécier les écarts adjacents.
+
+### Essais natifs et preuves
+
+Banc temporaire non sauvegardé, via l'éditeur et simulation SIE/PIE (DX12). Cinq exemplaires du vrai `SM_Weapon_StraightSword_01`, et bornes de finitions lues de `DA_WeaponVisualCatalogue` ; aucune instance, valeur de catalogue ou carte de production enregistrée. N1 restitue le matériau de slot original. Capture orthographique à exposition constante, trois éclairages **de banc** inspirés de Studio/Torche/Donjon (pas les vues officielles de l'atelier). Deux instants par vue ont été capturés localement. Les images suivantes sont les captures natives brutes, sans retouche. Colonnes de gauche à droite sauf comparaison spéciale.
+
+| Vue | Preuve | Observation |
+|---|---|---|
+| N1–N5, finitions + prestige | [Studio](AURA01_1_Progression_Studio.png), [Torche](AURA01_1_Progression_Torche.png), [Donjon](AURA01_1_Progression_Donjon.png) | N1 sans aura, 4 systèmes actifs à forces distinctes. Le métal et le cuir restent visibles en Studio ; l'aura est plus lisible dans l'obscurité. |
+| Finitions N5 constantes, variation de la seule aura | [Studio](AURA01_1_Isolation_Studio.png), [Donjon](AURA01_1_Isolation_Donjon.png), [face opposée à 180°](AURA01_1_Isolation_Revers.png) | Les micro-éclats suivent la surface ; aucune auréole opaque, aucune couleur de rareté. Contrôle de deux faces uniquement, rotation interactive 360° restant à faire. |
+| Finitions N5 constantes, force 0 partout après réinitialisation | [Zéro](AURA01_1_Zero.png) | Aucune particule de prestige visible. |
+| Finitions N5 constantes ; à gauche ancien glint, trois témoins sans aura au centre, à droite candidat B à pleine force | [Comparaison](AURA01_1_Comparaison.png) | `NS_Armament_MythicGlint` reste natif, attaché au pivot d'ARM014 pour comparaison uniquement, sans reproduire les transforms des catalyseurs. Éclats rosés localisés au pivot ; la solution B, ivoire et distribuée sur le mesh, est plus adaptée au prestige physique. Ce n'est pas un prototype A original d'arêtes : le reflet PBR existant reste le témoin non magique. La piste C n'est pas créée. |
+
+![Niveaux physiques N1 à N5, de gauche à droite, simulation native](AURA01_1_Progression_Studio.png)
+
+Le premier authoring natif a enregistré et compilé les deux packages ; l'hôte Python a rencontré un arrêt anormal **après** sauvegarde, ainsi qu'un avertissement transitoire de reconstruction de la LUT de courbe. Des sessions indépendantes RHI ont rechargé les packages, activé les quatre instances en SIE, produit les captures et quitté normalement. Le premier banc sans simulation ne faisait pas progresser Niagara et n'a pas été retenu. Les essais n'établissent ni la robustesse de tous les contextes de rendu (dont le monde de preview de l'atelier, distinct de SIE), ni le budget GPU. En lumière très faible, le matériau additif peut paraître proportionnellement plus visible que la lame : le propriétaire devra juger ce point. Une image fixe ne prouve pas que chaque écart adjacent est artistiquement suffisant.
+
+### Validation et suite
+
+- UE 5.5.4 Development Editor : succès (`ValidateUE.ps1`).
+- Automation `Grimrock.RPG.ARMEMENT` : 217 réussis sans avertissement + 12 avec avertissements, 0 échec, 0 non exécuté ; isolation des sauvegardes confirmée. Rapport local `Saved/Automation/TD04/TD04-20261230-155107`. Ce test couvre la non-régression armement préexistante, pas la future intégration de l'aura.
+- Aucun changement C++, mesh, texture, carte, catalogue, mécanique, son ou impact ; aucun autre ARM activé. Les essais sur les catalyseurs se limitent au système existant attaché temporairement à ARM014 ; aucune ressource des cinq catalyseurs modifiée.
+- Réception manuelle : ouvrir une scène d'essai **non sauvegardée**, placer le mesh ARM014 avec son matériau de progression, attacher un Niagara Actor utilisant le nouveau système au composant StaticMesh (transform relatif identité), régler `User.PrestigeStrength` dans les paramètres utilisateur de son composant, lancer Simulate et comparer les forces. À N1 retirer le système. Observer à différents angles, en mouvement et avec différents éclairages. La prévisualisation isolée du Niagara Editor sans mesh source attaché ne suffit pas à valider l'échantillonnage.
+- **Porte ARMEMENT-AURA01.2** : approbation de la direction B et, si nécessaire, retouche du taux/alpha avant raccordement. Raccorder ensuite l'opt-in et un unique scalaire au chemin canonique partagé, en neutralité de production. Vérifier le monde de preview Atelier/Examiner, les transforms, le culling, le passage N5→N1, la charge et la compatibilité des autres mesh dans les lots suivants. Ni rareté, ni pierres, ni enchantements ne sont introduits ici.
+
+**État ARMEMENT-AURA01.1 : candidat natif fonctionnel en SIE, validation artistique propriétaire ouverte.** Ne pas activer en production avant ARMEMENT-AURA01.2–3. La recette ARM014.09 demeure acceptée.
