@@ -16,6 +16,8 @@
 #include "Components/TextBlock.h"
 #include "Editor.h"
 #include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
@@ -41,6 +43,33 @@
 
 namespace
 {
+	void CheckARM014Fittings(FAutomationTestBase& Test, const UStaticMeshComponent* Mesh, int32 Level)
+	{
+		if (!Test.TestTrue(TEXT("ARM014 mesh is present"), Mesh && Mesh->GetStaticMesh()))
+		{
+			return;
+		}
+		const int32 Slot = Mesh->GetMaterialIndex(TEXT("Material_001"));
+		if (!Test.TestTrue(TEXT("ARM014 slot exists"), Slot >= 0))
+		{
+			return;
+		}
+		if (Level == 1)
+		{
+			Test.TestEqual(TEXT("ARM014 N1 retains exact original material"), Mesh->GetMaterial(Slot), Mesh->GetStaticMesh()->GetMaterial(Slot));
+			return;
+		}
+		auto* MID = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
+		if (Test.TestNotNull(TEXT("ARM014 localized production MID"), MID))
+		{
+			const float Strength = (Level - 1) / 4.f;
+			for (const FName Parameter : { FName(TEXT("GuardFinish")), FName(TEXT("GripFinish")), FName(TEXT("PommelFinish")) })
+			{
+				Test.TestEqual(*Parameter.ToString(), MID->K2_GetScalarParameterValue(Parameter), Strength);
+			}
+		}
+	}
+
 	struct FWorkshopEvidence
 	{
 		FGridCanonicalRegistryFixture Registry;
@@ -73,8 +102,10 @@ bool FGridInspectionWorkshopGPU::RunTest(const FString&)
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
 		[this, State]()
 		{
-			const TCHAR* Items[] = {TEXT("Weapon_LongSword_01"), TEXT("Weapon_HolyAegis_01"), TEXT("Weapon_ArcaneOrb_01"), TEXT("Item_Torch"), TEXT("Item_Potion_Healing_01")};
-			const int32 Levels[] = {1, 1, 1, 0, 0};
+			const TCHAR* Items[] = { TEXT("Weapon_LongSword_01"), TEXT("Weapon_HolyAegis_01"), TEXT("Weapon_ArcaneOrb_01"), TEXT("Item_Torch"),
+				TEXT("Item_Potion_Healing_01"), TEXT("Weapon_StraightSword_01"), TEXT("Weapon_StraightSword_01"), TEXT("Weapon_StraightSword_01"),
+				TEXT("Weapon_StraightSword_01"), TEXT("Weapon_StraightSword_01") };
+			const int32 Levels[] = { 1, 1, 1, 0, 0, 1, 2, 3, 4, 5 };
 			if (State->Index >= UE_ARRAY_COUNT(Items))
 			{
 				return true;
@@ -107,6 +138,10 @@ bool FGridInspectionWorkshopGPU::RunTest(const FString&)
 				const UStaticMeshComponent* Mesh = State->Workshop->GetMesh();
 				if (!TestTrue(TEXT("Workshop uses canonical mesh"), Mesh && Mesh->GetStaticMesh() == State->View.Item.WorldMesh.Get()))
 					return true;
+				if (Item.ItemDefinitionId == TEXT("Weapon_StraightSword_01"))
+				{
+					CheckARM014Fittings(*this, Mesh, Item.ItemLevel);
+				}
 				State->Frame = 1;
 			}
 			++State->Frame;
@@ -530,6 +565,26 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				TestTrue(TEXT("Reset restores initial pose"), Object->GetActorTransform().Equals(Initial, 0.1));
 				Navigation.Close();
 				TestTrue(TEXT("View restored after navigation fixture"), PC->GetViewTarget() == OriginalView.Get());
+			}
+			// Exercise the physical ARM014 at the two endpoints in the same real PIE room.
+			for (int32 Level : { 5, 1 })
+			{
+				Item.ItemDefinitionId = TEXT("Weapon_StraightSword_01");
+				Item.ItemLevel = Level;
+				if (TestTrue(TEXT("Resolve physical ARM014"), FGridItemInspectionReadModel::ResolvePhysical(Registry, Item, View)) &&
+					TestTrue(TEXT("Open ARM014 in the native examination room"), Navigation.OpenDungeon(PC, View)))
+				{
+					if (auto* Object = Navigation.GetPreviewActor())
+					{
+						CheckARM014Fittings(*this, Object->GetPreviewMesh(), Level);
+					}
+					else
+					{
+						AddError(TEXT("ARM014 preview actor missing"));
+					}
+					Navigation.Close();
+					TestTrue(TEXT("ARM014 close restores camera"), PC->GetViewTarget() == OriginalView.Get());
+				}
 			}
 			return true;
 		}));

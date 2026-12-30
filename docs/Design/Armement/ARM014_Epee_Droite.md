@@ -375,3 +375,45 @@ Dans l'atelier, les trois curseurs indépendants (0–1) rejoignent les essais l
 - Les nouveaux libellés relèvent du Slate éditeur (LOCTEXT en français), non de l'UMG runtime. Aucune régénération des traductions de l'atelier dans ce lot.
 
 La recette artistique de production, les éclairages Studio/Torche/Donjon, les comparaisons adjacentes, la rotation complète et le contrôle du rendu des nouvelles intensités en PIE restent à effectuer après activation (ARM014.09.3–4); aucune nouvelle validation artistique propriétaire n'est enregistrée.
+
+
+### ARM014.09.3 — Réglage artistique N1–N5 (30.12.2026)
+
+**Décision de réglage.** Le profil natif `VIS_StraightSword_01` de `DA_WeaponVisualCatalogue` porte désormais les trois bornes N5 à 1,00. Les essais à 0,65 sur les trois composants, à (1,00 ; 1,00 ; 0,85) et à (1,00 ; 1,00 ; 1,00) ont été comparés au N5 historique (0 ; 0 ; 0) dans les trois éclairages officiels de l'atelier. La dernière variante est retenue : le relief chaud du pommeau reste localisé, les reflets de la garde sont mieux définis et le cuir conserve son grain. Les valeurs intermédiaires sont obtenues par l'interpolation C++ existante, sans nouvelle courbe ni écriture par niveau.
+
+| Niveau | Garde | Poignée | Pommeau |
+|---|---:|---:|---:|
+| N1 Brut | 0,00 | 0,00 | 0,00 |
+| N2 Soigné | 0,25 | 0,25 | 0,25 |
+| N3 Gravé | 0,50 | 0,50 | 0,50 |
+| N4 Magistral | 0,75 | 0,75 | 0,75 |
+| N5 Mythique | 1,00 | 1,00 | 1,00 |
+
+Le delta de rugosité de lame N5 reste à −0,30, les gravures à ×1,75 et la dorure à 1,00. Seuls les trois champs du profil natif ARM014 ont été écrits par l'API Unreal. Avant écriture puis après rechargement indépendant du package, les 22 profils, les associations d'archétypes, les cinq finitions partagées et les icônes d'action ont été comparés : les 21 autres profils et tous les autres champs sont inchangés. Aucun changement C++ de production, de mesh, de matériau, de texture, de combat, de sauvegarde, de son ou d'impact. La qualité physique demeure indépendante des autres couches artistiques.
+
+**Preuve GPU de production.** Après le rechargement du catalogue, 35 captures à 1000 × 1002 ont été produites par le véritable viewport Slate de l'atelier, avec le lecteur canonique et le MID de production, en RHI réel : cinq niveaux, deux faces, trois éclairages, plus cinq vues d'ensemble Studio. La planche ci-dessous regroupe les vues d'ensemble et les revers, à cadrage identique (recadrage et réduction uniquement). Les 31 captures des essais et les 35 captures de production non recadrées sont conservées localement dans `Saved/DevTemp/ARM014093_Evidence/Trial` et `Production`.
+
+![Progression physique N1–N5 dans les éclairages officiels de l'atelier](ARM01409_3_Progression.png)
+
+Comparaisons adjacentes et des extrêmes : pourcentage de pixels dont au moins un canal RGB varie de plus de 2/255, sur trois petits rectangles fixes du revers (garde, cuir, pommeau). Il s'agit d'un relevé de variation de rendu, non d'une mesure perceptuelle ni d'une preuve d'isolation des contours. Ordre des valeurs : garde / cuir / pommeau.
+
+| Comparaison | Studio | Torche | Donjon |
+|---|---:|---:|---:|
+| N1 → N2 | 81,9 / 38,8 / 78,6 % | 78,0 / 7,8 / 54,9 % | 40,0 / 4,9 / 44,4 % |
+| N2 → N3 | 78,3 / 45,1 / 78,4 % | 73,0 / 7,1 / 57,0 % | 41,6 / 4,3 / 42,8 % |
+| N3 → N4 | 70,0 / 48,9 / 80,0 % | 67,4 / 7,7 / 54,5 % | 40,6 / 4,1 / 42,0 % |
+| N4 → N5 | 72,1 / 54,6 / 78,6 % | 60,1 / 12,7 / 52,6 % | 36,7 / 3,7 / 39,3 % |
+| N1 → N5 | 94,8 / 93,8 / 96,6 % | 96,8 / 53,1 / 80,7 % | 77,3 / 36,1 / 67,7 % |
+
+Rectangles (coordonnées pixels, bornes supérieures exclues) : garde x260–390/y705–755 ; cuir x455–545/y335–615 ; pommeau x435–565/y120–240. Les différences sont bien présentes à chaque transition, mais la progression du cuir reste visuellement discrète sous la Torche et particulièrement dans le Donjon. La garde varie principalement par ses reflets ; le pommeau par le contraste et la chaleur sélective de son métal. Il ne faut pas confondre les variations mesurées avec une garantie de lisibilité en jeu à petite échelle. Aucun éclairage n'a été éclairci pour la preuve. Le choix de l'intensité maximale dans le matériau existant est un réglage proposé à la validation artistique du propriétaire, non une validation de la perceptibilité.
+
+**Contrôles automatiques locaux UE 5.5.4 (`ValidateUE.ps1`) :**
+
+- Compilation Development Editor : réussie.
+- Filtre `Grimrock.Items.Inspection+Grimrock.Editor.Items.Inspection+Grimrock.UI.Items.Inspection+Grimrock.RPG.ARMEMENT.FX01.LevelFinishes` : 35/35 réussis sans avertissement, aucun échec ni test non exécuté (TD04-20261230-114906). Les nouveaux contrôles figent les trois intensités de production à chaque niveau et les MID d'acteurs physiques N2/N5.
+- `Game.UI.Items.Inspection.WorkshopGPU`, RHI réel : 1/1 réussi sans avertissement (TD04-20261230-114921). Les cinq niveaux ARM014 sont ajoutés aux cinq objets déjà exercés ; comparaison des valeurs du MID et, à N1, identité du matériau de slot avec celui du Static Mesh.
+- `Game.UI.Items.Inspection.PIEEvidence`, RHI réel : 1/1 réussi avec avertissements, aucun échec (TD04-20261230-114945). Le test ouvre ARM014 N5 puis N1 dans la salle d'examen native en PIE, contrôle le MID et le slot original, puis la restitution de la caméra. Les cinq avertissements concernent les refus intentionnels déjà exercés (classe d'examen absente, salle absente, objet sans mesh), pas ARM014. L'ouverture de l'épée depuis le clic droit de l'inventaire n'est pas une nouvelle couverture de ce test ; ce parcours est exercé par les objets du scénario existant.
+- Isolation des sauvegardes confirmée pour ces trois exécutions.
+- N1 restitue exactement le matériau de slot d'origine, prouvé par identité d'objet Unreal à l'atelier et en PIE ; le mesh et ses matériaux sources sont inchangés. Les captures avant/après provenant de sessions GPU séparées ne sont pas déclarées pixel pour pixel identiques. La preuve contrôlée de neutralité de l'ARM014.09.1 reste applicable.
+
+**Suite ARM014.09.4, recette propriétaire ouverte.** Examiner les cinq niveaux côte à côte, en particulier la lisibilité du cuir en lumière faible et les reflets sur la garde. Vérifier la rotation interactive intégrale à 360°, les bagues et les jonctions, la restauration N1, deux exemplaires, Examiner depuis l'inventaire, au sol, et les autres ARM en PIE. Les états du registre restent Pending lorsqu'ils étaient Pending. La réception manuelle et les choix de modification éventuelle ne sont pas anticipés. Aucune aura, pierre ni enchantement n'a été implémenté.

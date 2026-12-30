@@ -77,6 +77,23 @@ bool FGridArmamentFXFinishTest::RunTest(const FString&)
 	TestEqual(TEXT("The ARM014 package retains the authored N5 roughness"), SwordFinish.WeaponFinish.BladeRoughnessDelta, -0.3f);
 	TestEqual(TEXT("The ARM014 package retains the authored N5 engraving"), SwordFinish.WeaponFinish.EngravingHighlight, 1.75f);
 	TestEqual(TEXT("The ARM014 package retains the approved N5 gold"), SwordFinish.WeaponFinish.EngravingGoldAmount, 1.f);
+	// ARM014.09.3: the native package is the source of these authored production endpoints.
+	for (int32 Level = 1; Level <= 5; ++Level)
+	{
+		FGridResolvedItem LevelView;
+		if (TestTrue(TEXT("ARM014 production level resolves"), Fixture.Resolve(Second.ItemDefinitionId, Level, LevelView)))
+		{
+			const float Strength = (Level - 1) / 4.f;
+			TestEqual(TEXT("Native guard progression"), LevelView.WeaponFinish.GuardFinish, Strength);
+			TestEqual(TEXT("Native grip progression"), LevelView.WeaponFinish.GripFinish, Strength);
+			TestEqual(TEXT("Native pommel progression"), LevelView.WeaponFinish.PommelFinish, Strength);
+		}
+	}
+	for (const FName Parameter : { FName(TEXT("GuardFinish")), FName(TEXT("GripFinish")), FName(TEXT("PommelFinish")) })
+	{
+		TestEqual(TEXT("Physical N2 fittings MID"), FirstMaterial->K2_GetScalarParameterValue(Parameter), .25f);
+		TestEqual(TEXT("Physical N5 fittings MID"), SecondMaterial->K2_GetScalarParameterValue(Parameter), 1.f);
+	}
 
 	const FName Delta(TEXT("Blade_RoughnessDelta"));
 	const float SecondDelta = SecondMaterial->K2_GetScalarParameterValue(Delta);
