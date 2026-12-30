@@ -1,6 +1,6 @@
 # ARM014 — Épée droite
 
-> Depuis LEVEL05.4, les deux canaux de l’épée droite utilisent les finitions N1–N5 et les propriétés `BladeRoughnessDeltaN5` et `EngravingHighlightN5`. Les recettes datées ci-dessous décrivent les réglages historiques. [Contrat courant](ARMEMENT_LEVEL05_SPECIFICATION.md#17-bascule-level054)
+> Depuis LEVEL05.4, la progression de l’épée droite utilise les finitions N1–N5. Les trois réglages en service sont `BladeRoughnessDeltaN5`, `EngravingHighlightN5` et `EngravingGoldAmountN5`. Les recettes datées ci-dessous décrivent les réglages historiques. [Contrat courant](ARMEMENT_LEVEL05_SPECIFICATION.md#17-bascule-level054)
 
 ## INSPECTION02.3B — Premier choix artistique (27.11.2026)
 
@@ -262,3 +262,52 @@ Recette ARM014.08.2 acceptee a 7/7 :
 
 Validation artistique acquise.
 Cloture technique conditionnee aux validations Windows du SHA publie.
+
+## ARM014.09 — Progression artistique intégrale N1–N5
+
+**30.12.2026 · Recette artistique rouverte.** La validation du 6 décembre couvre la lame, ses gravures et sa dorure. Celle du 12 décembre reste acquise pour les impacts. La garde, le cuir, le pommeau et les éventuelles bagues restent à traiter. La réouverture porte sur les matériaux, les cinq niveaux et leur contrôle dans l’atelier et en PIE. N1 reste la référence à reproduire exactement. Le suivi des contextes reste ouvert.
+
+### État vérifié sur `b7af6fd1`
+
+- UE 5.5.4 a chargé `SM_Weapon_StraightSword_01` (30 493 triangles au LOD0, une section, slot unique `Material_001`, matériau `MI_StraightSword`). Conserver le mesh, son UV0, ses axes, ses sockets et ses textures BC, N et ORM.
+- Sur les 22 profils de `DA_WeaponVisualCatalogue`, seul `VIS_StraightSword_01` référence un matériau de progression. Son instance `MI_StraightSword_Progression` est la seule référence directe au parent `M_GrimrockSurface_WeaponProgression_Master` relevée dans le registre natif. Le master de surface commun reste hors périmètre.
+- Les deux masques sont en 2 048 × 2 048, compression Masks, sRGB désactivé. Le graphe lit le rouge de `ProgressionMaskTexture` pour la rugosité de lame et le rouge de `EngravingMaskTexture` pour les deux opérations de couleur des gravures. Le masque de gravure ne dessine aucun décor sur le pommeau dans les zones sondées.
+- Les empreintes du FBX et du PNG de progression concordent avec le relevé du 3 décembre. Échantillonnage du PNG source au centre UV de chaque triangle, loin des transitions, selon le Z du FBX d’origine, en cm depuis la pointe.
+
+| Zone sondée | Intervalle en cm | Triangles | Canal plein exclusif |
+|---|---:|---:|---|
+| Lame | 0 à 64,2 | 5 695 | R |
+| Garde et ferrures proches | 65,7 à 71,8 | 10 047 | G |
+| Poignée | 72,5 à 81,9 | 3 388 | B |
+| Extrémité côté pommeau | 82,7 à 90 | 9 437 | G |
+
+Ces mesures excluent les bandes de transition. Elles ne prouvent ni les contours précis des bagues ni la qualité des mips après compression. Les coordonnées servent à l’analyse de ce FBX uniquement.
+
+### Proposition de mise en œuvre
+
+1. **Relevé et suivi.** Préserver les preuves antérieures dans `Config/Armement/WeaponArtisticProgress.csv` et sur cette fiche. La réouverture n’active aucun changement de rendu.
+2. **Essai du matériau.** Utiliser B pour le cuir. Diviser G entre garde et pommeau par une transition en position locale, paramétrée dans la MI au milieu du cuir où G est nul. Les deux poids doivent totaliser G. Vérifier le sens sur le mesh importé et la stabilité après rotation. Ne figer aucune cote ARM014 en C++ ou dans le master commun. Rattacher chaque bague à la ferrure voisine si son contour le permet. Conserver les branches R et les deux masques intacts pour ce premier essai. Si le relief existant ne suffit pas à dessiner le décor du pommeau, tester un masque UV de détail dédié dans un canal alpha disponible, après contrôle du coût et de la fidélité des rouges compressés. Rejeter tout essai qui altère la lame.
+3. **C++ et atelier.** Proposer trois intensités de finition N5 facultatives, neutres à zéro et bornées à [0,1], une par zone. Dans `FGridWeaponVisual` et `FGridWeaponFinish`, étendre la validation et l’égalité des valeurs résolues. Appliquer une seule fois `GridItemLevel::Progress(N) = (N − 1) / 4` dans `ResolveEffectiveFinish`. Garder les réponses PBR dans le matériau. Étendre la détection de neutralité et l’application des paramètres du MID dans `FGridItemMeshPresentation`. Préserver le slot d’origine à N1, les surcharges externes et l’indépendance des exemplaires. Dans l’atelier, étendre les essais, la remise à zéro, l’inspection, le rapport et le transfert explicite depuis N5 uniquement. Couvrir par tests les valeurs invalides, les canaux seuls et combinés, les profils non configurés et la parité atelier, examen et monde.
+4. **Activation et recette.** Régler uniquement `VIS_StraightSword_01` après validation technique. Conserver à N5 le delta de lame −0,30, les gravures ×1,75 et la dorure 1,00. Aucune modification des cinq finitions partagées. La qualité physique reste indépendante de la rareté, des pierres et des enchantements. L’aura relève d’ARMEMENT-AURA01. Aucun changement de combat, sauvegarde, son ou impact.
+
+### Cibles artistiques à essayer
+
+| Niveau | Garde et bagues | Cuir | Pommeau |
+|---|---|---|---|
+| N1 Brut | Original | Original | Original |
+| N2 Soigné | Arêtes légèrement reprises | Brun un peu plus nourri | Reliefs légèrement polis |
+| N3 Gravé | Satinage plus régulier | Grain mieux lisible | Motif existant plus lisible |
+| N4 Magistral | Arêtes franches, creux patinés | Brun profond, lustre discret | Contraste accru entre reliefs et creux |
+| N5 Mythique | Acier finement bruni et poli | Cuir fini à la cire, grain conservé | Ornement métallique sélectif, sans émission |
+
+Ces cibles décrivent un rendu recherché. Les valeurs N5 restent à choisir en comparaison visuelle. Éviter une teinte globale, un cuir métallique ou un pommeau entièrement doré.
+
+### Contrôles et preuves
+
+- Sur le point de départ, compilation Development Editor via `ValidateUE.ps1` réussie. 34 tests réussis sans avertissement, aucun échec ni test ignoré. Filtre `Grimrock.Items.Inspection+Grimrock.Editor.Items.Inspection+Grimrock.UI.Items.Inspection+Grimrock.RPG.ARMEMENT.FX01.LevelFinishes`. Les deux statuts Windows du SHA initial sont au vert.
+- [ ] Comparer N1/N2, N2/N3, N3/N4, N4/N5 et N1/N5 en Studio, Torche et Donjon, à lumière et cadrage identiques.
+- [ ] Tourner sur 360°, isoler chaque composant, vérifier les deux faces, coutures, mips, bagues et absence de débordement sur la lame.
+- [ ] Contrôler deux exemplaires simultanés, le retour N5 → N1 sans MID de progression puis le rechargement. Comparer au N1 original.
+- [ ] Vérifier l’atelier, Examiner, le monde en PIE et les autres profils. Consigner le résultat réel et le SHA de chaque recette avant acceptation par le propriétaire.
+
+Aucun nouveau rendu ni contrôle visuel ARM014.09 n’est validé à cette étape.
