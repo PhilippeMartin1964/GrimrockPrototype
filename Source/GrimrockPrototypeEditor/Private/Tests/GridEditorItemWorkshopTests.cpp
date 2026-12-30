@@ -1266,4 +1266,34 @@ bool FGridEditorItemWorkshopSortTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorPrestigeTrial, "Grimrock.Editor.Items.Inspection.PrestigeTrial",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorPrestigeTrial::RunTest(const FString&)
+{
+	FGridItemWorkshopSession Session;
+	if (!TestTrue(TEXT("Registry"), Session.Rebuild()) ||
+		!TestTrue(TEXT("ARM014"), Session.Select(TEXT("Weapon_StraightSword_01")))) return false;
+	for (int32 Level = 1; Level <= 5; ++Level)
+	{
+		if (!TestTrue(TEXT("Level"), Session.SelectLevel(Level))) continue;
+		const auto& Source = Session.GetView();
+		const auto A = FGridWorkshopPrestigeTrial::Project(Source, 1.f, true);
+		const auto B = FGridWorkshopPrestigeTrial::Project(Source, 1.f, false);
+		TestEqual(TEXT("A local progression"), A.Item.VisualEffects.Effects.Num(), Level == 1 ? 0 : 1);
+		if (Level > 1 && !A.Item.VisualEffects.Effects.IsEmpty())
+			TestEqual(TEXT("A local strength"), A.Item.VisualEffects.Effects[0].PrestigeStrength, GridItemLevel::Progress(Level));
+		TestTrue(TEXT("B same finish without aura"), B.Item.VisualEffects.Effects.IsEmpty() && B.Item.WeaponFinish == A.Item.WeaponFinish);
+		TestTrue(TEXT("Canonical source not modified"), Source.Item.VisualEffects.Effects.IsEmpty() && Source.Item.PhysicalPrestige.StrengthN5 == 0.f);
+		const auto Invalid = FGridWorkshopPrestigeTrial::Project(Source, 2.f, true);
+		TestTrue(TEXT("Invalid intensity does not project"), Invalid.Item.VisualEffects.Effects.IsEmpty());
+	}
+	if (TestTrue(TEXT("Catalyst select"), Session.Select(TEXT("Weapon_FireWand_01"))) && Session.SelectLevel(5))
+	{
+		const auto Projected = FGridWorkshopPrestigeTrial::Project(Session.GetView(), 1.f, false);
+		TestEqual(TEXT("Catalyst unaffected by prestige switch"), Projected.Item.VisualEffects.Effects.Num(), Session.GetView().Item.VisualEffects.Effects.Num());
+	}
+	return !HasAnyErrors();
+}
+
 #endif

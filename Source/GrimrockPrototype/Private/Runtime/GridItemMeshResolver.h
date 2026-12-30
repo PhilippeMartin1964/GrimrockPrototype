@@ -12,6 +12,7 @@ struct FGridItemMeshView
 	FTransform WorldTransform = FTransform::Identity;
 	TSoftObjectPtr<UStaticMesh> EquippedMesh;
 	FGridWeaponFinish WeaponFinish;
+	FGridItemVisualEffectsConfig VisualEffects;
 };
 
 /** Never consults legacy copies; noncanonical callers keep their original path. */
@@ -40,6 +41,7 @@ struct FGridItemMeshResolver
 		// onto WorldMesh. Never copy an old DA_Weapon's mesh here.
 		Result.EquippedMesh = Item.EquippedMesh;
 		Result.WeaponFinish = Item.WeaponFinish;
+		Result.VisualEffects = Item.VisualEffects;
 		return Result;
 	}
 };

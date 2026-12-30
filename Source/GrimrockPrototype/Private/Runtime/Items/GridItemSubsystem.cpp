@@ -210,6 +210,8 @@ bool UGridItemSubsystem::ResolveItem(FName ItemId, int32 ItemLevel, FGridResolve
 		{
 			OutItem.VisualEffects = Visual->VisualEffects;
 		}
+		OutItem.PhysicalPrestige = Visual->PhysicalPrestige;
+		OutItem.PhysicalPrestige.Project(ItemLevel, OutItem.VisualEffects);
 		OutItem.bEnableWorldSparkle = Visual->bEnableWorldSparkle;
 		OutItem.WorldSparkleMaterial = Visual->WorldSparkleMaterial;
 		OutItem.WorldSparkleColor = Visual->WorldSparkleColor;

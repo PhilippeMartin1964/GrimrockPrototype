@@ -154,6 +154,17 @@ bool AGridItemActor::ApplyResolvedWorldVisual(const FGridItemInstance& Instance)
 	{
 		MeshComponent->SetRelativeTransform(NewTransform);
 	}
+	// Refresh only the new prestige layer's lifecycle here. Other effects keep
+	// their established initialization/activation path.
+	const auto IsPrestige = [](const FGridItemNiagaraEffectConfig& Effect) { return Effect.IsPhysicalPrestige(); };
+	if (VisualEffectsComponent &&
+		(ResolvedWorldPresentation.VisualEffects.Effects.ContainsByPredicate(IsPrestige) || Visual.VisualEffects.Effects.ContainsByPredicate(IsPrestige)))
+	{
+		ResolvedWorldPresentation.VisualEffects.Effects.RemoveAll(IsPrestige);
+		if (const auto* Prestige = Visual.VisualEffects.Effects.FindByPredicate(IsPrestige))
+			ResolvedWorldPresentation.VisualEffects.Effects.Add(*Prestige);
+		VisualEffectsComponent->ApplyConfig(ResolvedWorldPresentation.VisualEffects);
+	}
 	RefreshWorldSparklePresentation();
 	if (MeshComponent->IsSimulatingPhysics())
 	{

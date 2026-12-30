@@ -347,6 +347,10 @@ void SGridItemWorkshop::Construct(const FArguments&)
 				[
 					MakeContextControls()
 				]
+				+ SVerticalBox::Slot().AutoHeight().Padding(4)
+				[
+					MakePrestigeControls()
+				]
 				+ SVerticalBox::Slot().FillHeight(1)
 				[
 					SNew(SHorizontalBox)
@@ -518,6 +522,25 @@ TSharedRef<SWidget> SGridItemWorkshop::MakePreviewPane(const TSharedRef<SGridIte
 			.Visibility_Lambda([this]() { return bShowComparison ? EVisibility::Visible : EVisibility::Collapsed; })
 			.Text(bComparison ? LOCTEXT("ViewB", "B") : LOCTEXT("ViewA", "A"))
 		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(4, 1)
+		[
+			SNew(SCheckBox)
+			.Visibility_Lambda([this]() { return CanTryPrestige() ? EVisibility::Visible : EVisibility::Collapsed; })
+			.IsChecked_Lambda([this, bComparison]() { return (bComparison ? bShowPrestigeB : bShowPrestigeA) ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+			.OnCheckStateChanged_Lambda([this, bComparison](ECheckBoxState State)
+			{
+				(bComparison ? bShowPrestigeB : bShowPrestigeA) = State == ECheckBoxState::Checked;
+				RefreshPrestigeTrial();
+			})
+			[
+				SNew(STextBlock).Text_Lambda([this, bComparison, GetLevel]()
+				{
+					const float Strength = GridItemLevel::IsArmament(GetLevel()) && (bComparison ? bShowPrestigeB : bShowPrestigeA)
+						? PrestigeTrialN5 * GridItemLevel::Progress(GetLevel()) : 0.f;
+					return FText::Format(LOCTEXT("PrestigePane", "Aura de prestige : {0} %"), FText::AsNumber(FMath::RoundToInt(Strength * 100.f)));
+				})
+			]
+		]
 		+ SVerticalBox::Slot().FillHeight(1)
 		[
 			SNew(SOverlay)
@@ -687,6 +710,7 @@ void SGridItemWorkshop::RefreshComparison(bool bRecenter)
 	}
 	FGridItemInspectionView ComparisonView;
 	Session.ResolveComparison(ComparisonLevel, ComparisonView);
+	ComparisonView = ProjectPrestige(ComparisonView, true);
 	const EGridItemPreviewResult Result = ComparisonViewport->Display(ComparisonView, bRecenter, Context);
 	if (bSynchronizeViews)
 	{
@@ -703,6 +727,72 @@ void SGridItemWorkshop::QueueComparisonLevel(int32 Level)
 	}
 }
 
+
+bool SGridItemWorkshop::CanTryPrestige() const
+{
+	const auto& View = Session.GetView();
+	return View.HasLevel() && !View.Item.PhysicalPrestige.System.IsNull() && View.Item.PhysicalPrestige.IsValid() &&
+		GEditor && !GEditor->PlayWorld;
+}
+
+FGridItemInspectionView SGridItemWorkshop::ProjectPrestige(const FGridItemInspectionView& View, bool bComparison) const
+{
+	return CanTryPrestige() ? FGridWorkshopPrestigeTrial::Project(View, PrestigeTrialN5, bComparison ? bShowPrestigeB : bShowPrestigeA) : View;
+}
+
+void SGridItemWorkshop::SetPrestigeTrial(float Value)
+{
+	if (CanTryPrestige() && FMath::IsFinite(Value) && Value >= 0.f && Value <= 1.f && PrestigeTrialN5 != Value)
+	{
+		PrestigeTrialN5 = Value;
+		RefreshPrestigeTrial();
+	}
+}
+
+void SGridItemWorkshop::RefreshPrestigeTrial()
+{
+	ApplyFinishTrial();
+	RefreshComparison(false);
+}
+
+TSharedRef<SWidget> SGridItemWorkshop::MakePrestigeControls()
+{
+	return SNew(SHorizontalBox)
+		.Visibility_Lambda([this]() { return CanTryPrestige() ? EVisibility::Visible : EVisibility::Collapsed; })
+		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+		[
+			SNew(STextBlock).Text(LOCTEXT("PrestigeTrialTitle", "Aura : essai local N5 (0–1)"))
+		]
+		+ SHorizontalBox::Slot().FillWidth(1).Padding(8, 0)
+		[
+			SNew(SSpinBox<float>).MinValue(0.f).MaxValue(1.f).Delta(.05f)
+			.Value_Lambda([this]() { return PrestigeTrialN5; })
+			.OnValueCommitted_Lambda([this](float Value, ETextCommit::Type) { SetPrestigeTrial(Value); })
+			.OnEndSliderMovement_Lambda([this](float Value) { SetPrestigeTrial(Value); })
+		]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			SNew(SButton).Text(LOCTEXT("PrestigeCanonical", "Référence catalogue"))
+			.OnClicked_Lambda([this]()
+			{
+				bShowPrestigeA = bShowPrestigeB = true;
+				PrestigeTrialN5 = Session.GetView().Item.PhysicalPrestige.StrengthN5;
+				RefreshPrestigeTrial();
+				return FReply::Handled();
+			})
+		]
+		+ SHorizontalBox::Slot().AutoWidth().Padding(4, 0)
+		[
+			SNew(SButton).Text(LOCTEXT("PrestigeFull", "Essai 100 %"))
+			.OnClicked_Lambda([this]()
+			{
+				bShowPrestigeA = bShowPrestigeB = true;
+				PrestigeTrialN5 = 1.f;
+				RefreshPrestigeTrial();
+				return FReply::Handled();
+			})
+		];
+}
 
 bool SGridItemWorkshop::CanTryFinish(EGridWorkshopFinishField Field) const
 {
@@ -742,7 +832,7 @@ void SGridItemWorkshop::ApplyFinishTrial()
 {
 	StopMedia();
 	if (!PreviewViewport.IsValid()) return;
-	const FGridItemInspectionView Projected = FinishTrial.Project(Session.GetView());
+	const FGridItemInspectionView Projected = ProjectPrestige(FinishTrial.Project(Session.GetView()), false);
 	PreviewResult = PreviewViewport->Display(Projected, false, Context);
 	DetailsText = BuildDetails(Session.GetView(), *PreviewViewport, PreviewResult);
 	if (bShowComparison && bSynchronizeViews && ComparisonViewport.IsValid())
@@ -2954,9 +3044,16 @@ void SGridItemWorkshop::AdvanceProjectile(float Delta)
 void SGridItemWorkshop::OnBeginPIE(bool)
 {
 	StopMedia();
-	if (FinishTrial.IsActive())
+	const bool bHadFinishTrial = FinishTrial.IsActive();
+	FinishTrial.ResetAll();
+	if (!Session.GetView().Item.PhysicalPrestige.System.IsNull())
 	{
-		FinishTrial.ResetAll();
+		PrestigeTrialN5 = Session.GetView().Item.PhysicalPrestige.StrengthN5;
+		bShowPrestigeA = bShowPrestigeB = true;
+		RefreshPrestigeTrial();
+	}
+	else if (bHadFinishTrial)
+	{
 		ApplyFinishTrial();
 	}
 }
@@ -3204,12 +3301,19 @@ void SGridItemWorkshop::RefreshSelection(bool bRecenter)
 	ReportNotes.Reset();
 	RefreshMedia();
 	FinishTrial.Begin(Session.GetView());
+	if (PrestigeTrialItemId != Session.GetSelectedId())
+	{
+		PrestigeTrialItemId = Session.GetSelectedId();
+		const float Canonical = Session.GetView().Item.PhysicalPrestige.StrengthN5;
+		PrestigeTrialN5 = Canonical > 0.f ? Canonical : 1.f;
+		bShowPrestigeA = bShowPrestigeB = true;
+	}
 	const bool bContextUnavailable = Context != EGridWorkshopContext::Examination && !FGridWorkshopContext::CanShow(Session.GetView(), Context);
 	if (bContextUnavailable)
 	{
 		Context = EGridWorkshopContext::Examination;
 	}
-	PreviewResult = PreviewViewport->Display(Session.GetView(), bRecenter, Context);
+	PreviewResult = PreviewViewport->Display(ProjectPrestige(Session.GetView(), false), bRecenter, Context);
 	UpdateContactPreview();
 	UpdateAssets();
 	RefreshDetailsNativeControls();

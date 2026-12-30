@@ -20,6 +20,23 @@ enum class EGridWorkshopSort : uint8
 	ItemId = 2
 };
 
+/** Pure projection for one authoring pane. Never modifies the catalogue or a physical instance. */
+struct FGridWorkshopPrestigeTrial
+{
+	static FGridItemInspectionView Project(const FGridItemInspectionView& View, float StrengthN5, bool bShow)
+	{
+		FGridItemInspectionView Copy = View;
+		if (View.HasLevel() && !View.bPhysicalInstance && !View.Item.PhysicalPrestige.System.IsNull())
+		{
+			FGridWeaponPrestige Prestige = View.Item.PhysicalPrestige;
+			Prestige.StrengthN5 = bShow ? StrengthN5 : 0.f;
+			if (Prestige.IsValid())
+				Prestige.Project(View.Item.ItemLevel, Copy.Item.VisualEffects);
+		}
+		return Copy;
+	}
+};
+
 struct FGridWorkshopEntry
 {
 	FName Id;

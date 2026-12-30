@@ -1,6 +1,7 @@
 #include "Runtime/GridItemVisualEffectsComponent.h"
 
 #include "GameFramework/Actor.h"
+#include "Components/StaticMeshComponent.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
 #include "Engine/World.h"
@@ -91,13 +92,39 @@ void UGridItemVisualEffectsComponent::RefreshEffects()
             continue;
         }
 
+        // The prestige sampler resolves its *immediate* attachment parent.
+        // Keep all pre-existing effects on their original scene component.
+        USceneComponent* Parent = Effect.IsPhysicalPrestige() ? GetAttachParent() : this;
+        if (!Parent || (Effect.IsPhysicalPrestige() && (!Parent->IsA<UStaticMeshComponent>() ||
+            System->GetExposedParameters().IndexOf(FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter())) == INDEX_NONE)))
+        {
+            if (Niagara)
+            {
+                Niagara->SetVisibility(false, true);
+                Niagara->Deactivate();
+            }
+            continue;
+        }
+        if (Niagara && Niagara->GetAttachParent() != Parent)
+        {
+            EffectComponents[Index] = nullptr;
+            Niagara->DestroyComponent();
+            Niagara = nullptr;
+        }
         if (!Niagara)
         {
             Niagara = NewObject<UNiagaraComponent>(Owner, NAME_None, RF_Transient);
             Niagara->SetAutoActivate(false);
             Niagara->SetAutoDestroy(false);
-            Niagara->SetupAttachment(this);
+            Niagara->SetupAttachment(Parent);
             Niagara->SetAsset(System);
+            if (Effect.IsPhysicalPrestige())
+            {
+                // Like the native Niagara editor, use a solo simulation only in the
+                // isolated editor preview. Gameplay continues to batch emitters normally.
+                Niagara->SetForceSolo(GetWorld() && GetWorld()->WorldType == EWorldType::EditorPreview);
+                Niagara->SetVariableFloat(FGridItemNiagaraEffectConfig::PrestigeParameter(), Effect.PrestigeStrength);
+            }
             Niagara->SetRelativeTransform(Effect.RelativeTransform);
             Niagara->RegisterComponent();
             EffectComponents[Index] = Niagara;
@@ -113,6 +140,8 @@ void UGridItemVisualEffectsComponent::RefreshEffects()
             Niagara->Deactivate();
             Niagara->SetAsset(System);
         }
+        if (Effect.IsPhysicalPrestige())
+            Niagara->SetVariableFloat(FGridItemNiagaraEffectConfig::PrestigeParameter(), Effect.PrestigeStrength);
         Niagara->SetRelativeTransform(Effect.RelativeTransform);
         Niagara->SetVisibility(true, true);
         if (bSystemChanged || bWasHidden || !Niagara->IsActive())

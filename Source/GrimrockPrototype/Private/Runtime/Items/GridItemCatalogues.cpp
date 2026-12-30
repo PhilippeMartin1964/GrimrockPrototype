@@ -356,6 +356,11 @@ bool UGridWeaponVisualCatalogueAsset::Validate(TArray<FString>& Errors) const
 		{
 			bValid = AddError(Errors, FString::Printf(TEXT("Visual catalogue: invalid persistent Niagara configuration for %s"), *Profile.VisualId.ToString()));
 		}
+		if (!Profile.PhysicalPrestige.IsValid() || (!Profile.PhysicalPrestige.System.IsNull() && Profile.WorldMesh.IsNull()) ||
+			Profile.VisualEffects.Effects.ContainsByPredicate([](const FGridItemNiagaraEffectConfig& Effect) { return Effect.IsPhysicalPrestige(); }))
+		{
+			bValid = AddError(Errors, FString::Printf(TEXT("Visual catalogue: invalid or conflicting physical prestige for %s"), *Profile.VisualId.ToString()));
+		}
 		if (!Profile.LevelFinishIds.IsEmpty() &&
 			(Profile.LevelFinishIds.Num() != GridItemLevel::MaxArmament ||
 				Profile.LevelFinishIds.ContainsByPredicate(

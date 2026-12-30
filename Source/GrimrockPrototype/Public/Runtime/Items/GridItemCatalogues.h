@@ -513,6 +513,10 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|World", meta = (ClampMin = "1", ClampMax = "5"))
 	int32 VisualEffectsMinimumItemLevel = 1;
 
+	/** Physical prestige is opt-in and interpolated independently of persistent effects. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Prestige")
+	FGridWeaponPrestige PhysicalPrestige;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Sparkle")
 	bool bEnableWorldSparkle = false;
 

@@ -2,6 +2,13 @@
 
 #include "../EditorTools/Inspection/SGridItemWorkshopViewport.h"
 #include "Components/StaticMeshComponent.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystemInstanceController.h"
+#include "NiagaraEmitterInstance.h"
+#include "Runtime/GridItemVisualEffectsComponent.h"
+#include "ImageUtils.h"
+#include "Misc/FileHelper.h"
+#include "HAL/FileManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -78,6 +85,8 @@ namespace
 			.ClientSize(FVector2D(800, 800)).SizingRule(ESizingRule::FixedSize)[Workshop];
 		int32 Index = 0;
 		int32 Frame = 0;
+		double CaseStarted = 0.;
+		int32 Captures = 0;
 		FGridItemInspectionView View;
 		double Start = FPlatformTime::Seconds();
 
@@ -577,6 +586,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					if (auto* Object = Navigation.GetPreviewActor())
 					{
 						CheckARM014Fittings(*this, Object->GetPreviewMesh(), Level);
+						TestEqual(TEXT("Production Examiner prestige neutral"), Object->GetPreviewEffects()->GetConfiguredEffectCount(), 0);
 					}
 					else
 					{
@@ -584,6 +594,28 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					}
 					Navigation.Close();
 					TestTrue(TEXT("ARM014 close restores camera"), PC->GetViewTarget() == OriginalView.Get());
+				}
+			}
+			// Exercise the real Examiner presentation using a positive transient
+			// projection, never an asset edit or a persisted production activation.
+			Item.ItemLevel = 5;
+			if (TestTrue(TEXT("Resolve physical ARM014 for prestige"), FGridItemInspectionReadModel::ResolvePhysical(Registry, Item, View)))
+			{
+				FGridWeaponPrestige Trial = View.Item.PhysicalPrestige;
+				Trial.StrengthN5 = 1.f;
+				Trial.Project(5, View.Item.VisualEffects);
+				if (TestTrue(TEXT("Open transient prestige in Examiner"), Navigation.OpenDungeon(PC, View)))
+				{
+					AGridItemPreviewActor* Object = Navigation.GetPreviewActor();
+					UNiagaraComponent* Effect = Object ? Object->GetPreviewEffects()->GetEffectComponent(0) : nullptr;
+					if (TestNotNull(TEXT("Native Examiner prestige component"), Effect))
+					{
+						TestTrue(TEXT("Direct attachment in Examiner"), Effect->GetAttachParent() == Object->GetPreviewMesh());
+						TestEqual(TEXT("Examiner strength"), Effect->GetOverrideParameters().GetParameterValue<float>(
+							FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter())), 1.f);
+					}
+					Navigation.Close();
+					TestNull(TEXT("Close removes prestige preview"), Navigation.GetPreviewActor());
 				}
 			}
 			return true;
@@ -597,6 +629,99 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				GridAutomationSaveIsolation::DeleteOwnedSlot(*this, FixtureSlot, 0);
 			}
 			return true;
+		}));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridInspectionPrestigeGPU, "Game.UI.Items.Inspection.PrestigeGPU",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter | EAutomationTestFlags::NonNullRHI)
+
+bool FGridInspectionPrestigeGPU::RunTest(const FString&)
+{
+	const auto State = MakeShared<FWorkshopEvidence>();
+	if (!TestTrue(TEXT("Registry"), State->Registry.bReady)) return false;
+	FSlateApplication::Get().AddWindow(State->Window);
+	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+		[this, State]()
+		{
+			if (FPlatformTime::Seconds() - State->Start > 90.)
+			{
+				AddError(TEXT("Prestige GPU evidence timed out"));
+				return true;
+			}
+			const int32 Levels[] = { 5, 5, 1 };
+			if (State->Index >= UE_ARRAY_COUNT(Levels)) return true;
+			if (State->Frame == 0)
+			{
+				if (!TestTrue(TEXT("Resolve exact ARM014"), FGridItemInspectionReadModel::ResolveExact(State->Registry.Registry.Get(),
+					TEXT("Weapon_StraightSword_01"), Levels[State->Index], State->View))) return true;
+				State->View = FGridWorkshopPrestigeTrial::Project(State->View, State->Index == 0 ? 0.f : 1.f, true);
+				if (!TestTrue(TEXT("Workshop displays trial"), State->Workshop->Display(State->View, true) == EGridItemPreviewResult::Ready)) return true;
+				State->Workshop->SetLighting(EGridWorkshopLighting::Studio);
+				State->Workshop->Frame(FRotator(-10.0, 75.0, 0.0));
+				State->Workshop->OrbitZoom(6.0);
+				State->CaseStarted = FPlatformTime::Seconds();
+				State->Captures = 0;
+			}
+			++State->Frame;
+			// In unattended automation a floating tool window can be excluded from
+			// the editor's normal visible-viewport tick. Drive the exact same client
+			// explicitly; its world and Niagara still use the production path.
+			if (const auto Client = State->Workshop->GetViewportClient())
+			{
+				// The engine deliberately suppresses realtime in background windows.
+				// Request the test frames without changing the user's editor preference.
+				Client->RequestRealTimeFrames(2);
+				Client->Tick(1.f / 60.f);
+			}
+			if (State->Frame < 90 || FPlatformTime::Seconds() - State->CaseStarted < 2.0 + .6 * State->Captures) return false;
+			UStaticMeshComponent* Mesh = State->Workshop->GetMesh();
+			UNiagaraComponent* Effect = nullptr;
+			if (Mesh)
+				for (USceneComponent* Child : Mesh->GetAttachChildren())
+					if (auto* Niagara = Cast<UNiagaraComponent>(Child)) Effect = Niagara;
+			if (State->Index == 1)
+			{
+				if (TestNotNull(TEXT("Prestige attached directly to preview mesh"), Effect))
+				{
+					TestEqual(TEXT("Actual workshop user strength"), Effect->GetOverrideParameters().GetParameterValue<float>(
+						FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter())), 1.f);
+					TestTrue(TEXT("Niagara actively simulates in actual workshop"), Effect->IsActive());
+					const auto Controller = Effect->GetSystemInstanceController();
+					TestTrue(TEXT("Niagara controller running"), Controller.IsValid() && Controller->IsValid() &&
+						Controller->GetActualExecutionState() == ENiagaraExecutionState::Active);
+					if (Controller.IsValid() && Controller->IsValid())
+					{
+						const FNiagaraSystemInstance* Instance = Controller->GetSoloSystemInstance();
+						if (TestNotNull(TEXT("Solo editor preview simulation"), Instance))
+						{
+							uint32 Spawned = 0;
+							for (const auto& Emitter : Instance->GetEmitters()) Spawned += Emitter->GetTotalSpawnedParticles();
+							AddInfo(FString::Printf(TEXT("Prestige preview: age %.2f, total spawned %u, world time %.2f, component tick %d"),
+								Instance->GetAge(), Spawned, Effect->GetWorld()->GetTimeSeconds(), Effect->IsComponentTickEnabled()));
+							TestTrue(TEXT("Emitter actually spawns particles in editor preview"), Spawned > 0);
+						}
+					}
+				}
+			}
+			else TestNull(TEXT("Zero and N1 have no direct aura component"), Effect);
+			const auto Viewport = State->Workshop->GetSceneViewport();
+			TArray<FColor> Pixels;
+			if (Viewport.IsValid()) Viewport->Draw(false);
+			if (TestTrue(TEXT("Rendered workshop pixels"), Viewport.IsValid() && Viewport->ReadPixels(Pixels) && !Pixels.IsEmpty()))
+			{
+				const FIntPoint Size = Viewport->GetSizeXY();
+				TArray64<uint8> PNG;
+				FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
+				const FString Dir = FPaths::ProjectSavedDir() / TEXT("DevTemp/AURA012");
+				IFileManager::Get().MakeDirectory(*Dir, true);
+				TestTrue(TEXT("Native screenshot written"), FFileHelper::SaveArrayToFile(PNG, *(Dir / FString::Printf(TEXT("Workshop_%d_%d.png"), State->Index, State->Captures))));
+			}
+			++State->Captures;
+			if (State->Index == 1 && State->Captures < 3) return false;
+			State->Frame = 0;
+			++State->Index;
+			return false;
 		}));
 	return true;
 }

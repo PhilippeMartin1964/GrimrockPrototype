@@ -133,6 +133,10 @@ struct GRIMROCKPROTOTYPE_API FGridResolvedItem
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Item|Resolved|Presentation")
 	FGridItemVisualEffectsConfig VisualEffects;
 
+	/** Resolved authoring endpoint; no serialized instance state. */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Item|Resolved|Presentation")
+	FGridWeaponPrestige PhysicalPrestige;
+
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Item|Resolved|Presentation")
 	bool bEnableWorldSparkle = false;
 

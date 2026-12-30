@@ -199,6 +199,8 @@ public:
 		ExposureSettings.bFixed = true;
 		ExposureSettings.FixedEV100 = 0;
 		SetRealtime(true);
+		// Match the native Niagara editor: the preview view must use its simulation time.
+		SetIsSimulateInEditorViewport(true);
 		SetViewRotation(FRotator(-12.0, 35.0, 0.0));
 		ToggleOrbitCamera(false);
 		OverrideNearClipPlane(static_cast<float>(FGridItemInspectionOrbit::NearClipCm));

@@ -120,3 +120,44 @@ Le premier authoring natif a enregistré et compilé les deux packages ; l'hôte
 - **Porte ARMEMENT-AURA01.2** : approbation de la direction B et, si nécessaire, retouche du taux/alpha avant raccordement. Raccorder ensuite l'opt-in et un unique scalaire au chemin canonique partagé, en neutralité de production. Vérifier le monde de preview Atelier/Examiner, les transforms, le culling, le passage N5→N1, la charge et la compatibilité des autres mesh dans les lots suivants. Ni rareté, ni pierres, ni enchantements ne sont introduits ici.
 
 **État ARMEMENT-AURA01.1 : candidat natif fonctionnel en SIE, validation artistique propriétaire ouverte.** Ne pas activer en production avant ARMEMENT-AURA01.2–3. La recette ARM014.09 demeure acceptée.
+
+## 7. ARMEMENT-AURA01.2 — Raccordement et recette dans l'atelier (30.12.2026)
+
+**Décision propriétaire :** pas de montage manuel d'acteurs Niagara dans l'Outliner. L'atelier existant devient le banc interactif de la recette artistique, avant activation en production.
+
+### Contrat de présentation
+
+- `FGridWeaponVisual.PhysicalPrestige` porte la référence Niagara et `StrengthN5` (0–1). Une référence avec borne 0 est un candidat neutre. Le catalogue natif `DA_WeaponVisualCatalogue` comporte cette référence **uniquement** pour `VIS_StraightSword_01` et conserve une borne 0 ; les 21 autres profils restent non configurés.
+- Le lecteur `UGridItemSubsystem` résout la couche en utilisant `GridItemLevel::Progress(Level)`, indépendamment du seuil des autres VFX, du matériau, du scintillement de butin et de la rareté. L'effet dérivé utilise l'identifiant réservé `PhysicalPrestige`. N1 et une force nulle omettent complètement l'entrée ; aucune modification des instances sérialisées ou des sauvegardes. Validation des valeurs finies, des bornes, de la présence du système/mesh et de l'absence de collision avec les effets authorés.
+- `UGridItemVisualEffectsComponent` reste l'unique exécuteur partagé. Il détecte le paramètre float `User.PrestigeStrength`, l'injecte sur l'instance de Niagara et attache **le seul effet de prestige directement au composant de mesh**, afin que l'échantillonneur Attach Parent trouve sa source. Les autres Niagara conservent leur parent historique. Le composant est retiré à zéro ou N1 ; deux armes ne partagent pas leurs paramètres. Le rafraîchissement de l'objet monde actualise uniquement cette couche, sans modifier la politique historique des autres effets.
+- `AGridItemPreviewActor` sert à l'atelier et à Examiner ; il consomme la même liste d'effets résolue. L'effet canonique est désactivé tant que la borne de production est 0. Examiner n'utilise pas les essais de l'atelier ; le raccordement positif est contrôlé en PIE par une projection transitoire de la fiche physique, sans modifier l'asset ou une sauvegarde.
+
+### Utilisation directement dans l'atelier
+
+1. Redémarrer l'éditeur UE après compilation. Fenêtre > Atelier d'objets ; rechercher **ARM014**, sélectionner l'épée droite.
+2. Au-dessus des vues 3D, la ligne **Aura : essai local N5 (0–1)** apparaît uniquement si le profil possède un système de prestige. Elle démarre à 1 si le catalogue est neutre. Modifier l'intensité, valider la saisie ou relâcher le curseur. Le niveau de chaque vue multiplie cette borne par 0 / 0,25 / 0,50 / 0,75 / 1.
+3. Sous chaque titre de vue, une case **Aura de prestige : x %** permet d'afficher/masquer l'effet de cette vue indépendamment, sans changer le matériau. Pour comparer uniquement l'aura, mettre A et B au même niveau puis décocher B ; pour comparer la progression, laisser les deux cases cochées et choisir deux niveaux.
+4. Les commandes Studio / Torche / Donjon, rotation, zoom, pan et synchronisation A/B demeurent disponibles. Les essais de finition et de prestige coexistent. Le réglage N5 est commun aux deux vues afin de comparer la progression de manière cohérente ; chaque vue peut masquer l'aura seule.
+5. **Référence catalogue** rétablit la borne canonique et les cases ; actuellement zéro. **Essai 100 %** restaure la proposition maximale et réactive les cases. Changer d'objet réinitialise l'essai pour ce profil. Le passage en PIE restaure la référence ; aucune écriture implicite et aucun transfert automatique vers le catalogue. Les textes de l'atelier sont des LOCTEXT locaux Slate, comme les contrôles de finitions existants ; aucun WBP, ST_UI ou texte runtime modifié.
+
+Ne pas chercher l'aura expérimentale dans l'inventaire, Examiner ou au sol en production : leur lecteur est volontairement neutre. La recette artistique se fait dans l'atelier, sans Outliner. Garder Unreal au premier plan : le mode économie de CPU de l'éditeur suspend normalement l'animation des vues en arrière-plan. Les instructions historiques de montage SIE de la section 6 sont remplacées par cette recette. Une fois le réglage accepté, ARMEMENT-AURA01.3 authorera explicitement la borne ARM014, puis vérifiera les contextes effectifs et la charge GPU.
+
+### Validation
+
+Tests spécifiques : `Grimrock.RPG.ARMEMENT.Aura01.ProjectionAndLifecycle` (catalogue réel neutre, configuration isolée positive, indépendance, attachement, passage N5/N2/N4/N1 et visibilité), `Grimrock.Editor.Items.Inspection.PrestigeTrial` (projection A/B, neutralité, catalyseurs, valeur invalide), `Game.UI.Items.Inspection.PrestigeGPU` (vrai viewport de l'atelier, état actif Niagara, paramètre et captures), `Game.UI.Items.Inspection.PIEEvidence` (Examen canonique neutre, projection positive transitoire dans la vraie salle d'examen et fermeture).
+
+Le test RHI (DX12) vérifie aussi le nombre total de particules émises après activation, et conserve trois instants de la simulation, avec une vraie lecture du viewport de l'atelier. Le banc unattended suspendait initialement le temps de preview (override « Background Process » de l'éditeur) : une instance active pouvait alors produire zéro particule. Il demande désormais explicitement les frames de temps réel et appelle le client de viewport existant, sans changer les préférences de l'utilisateur. Le viewport utilise le temps de sa simulation, comme l'éditeur Niagara natif ; le prestige utilise une simulation solo dans le monde EditorPreview seulement, pas dans le jeu. L'émission mesurée à pleine force était de 33, 43 puis 53 particules cumulées à 2,13 / 2,74 / 3,33 s, cohérente avec le taux de 16/s.
+
+Captures natives non retouchées (mêmes finitions N5 et cadrage Studio dans le vrai viewport, un instant par cas) :
+
+| N5 sans aura | N5 avec aura (force 1) |
+|---|---|
+| ![N5 témoin](AURA01_2_Atelier_N5_Sans.png) | ![N5 avec micro-éclats](AURA01_2_Atelier_N5_Avec.png) |
+
+L'effet est volontairement ténu en Studio ; les éclats ponctuels sont visibles, notamment au voisinage du pommeau et de la poignée. La suffisance des écarts adjacents, leur lecture sous Torche et Donjon, la rotation et la direction artistique sont à valider interactivement.
+
+Le premier enregistrement Python de la référence native n'avait pas persisté la structure dans le tableau du DataAsset ; la structure a été réassignée explicitement au tableau, enregistrée, puis rechargée avec succès dans une session indépendante. Le test vérifie le vrai catalogue et non un faux asset.
+
+**Validation locale :** Development Editor UE 5.5.4 OK ; `Prestige` (+RHI) 2 réussis, 0 échec, rapport `TD04-20261230-163701`. `Grimrock.RPG.ARMEMENT.Aura01` : 1 réussi, 0 échec, rapport `TD04-20261230-163748`. `Game.UI.Items.Inspection.PIEEvidence` (+RHI) : 1 réussi avec avertissements, 0 échec, rapport `TD04-20261230-163802`. Isolation des sauvegardes confirmée à chaque exécution. Les contrôles PIE portent sur la salle d'examen et le raccordement positif transitoire ; la recette visuelle en jeu sur le catalogue activé sera effectuée en .3.
+
+**Réception artistique ouverte** : aucune activation automatique des autres profils, aucune pierre, rareté, aura magique ni modification de combat, sauvegarde, sons, impacts, spatial ou finitions PBR. Le coût GPU avec de nombreuses armes visibles reste à mesurer au lot .3.

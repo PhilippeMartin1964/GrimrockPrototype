@@ -76,6 +76,11 @@ private:
 	TArray<FSoftObjectPath> GetStrikeVariantPaths(bool bOffHand, bool bImpact, bool bVFX) const;
 	TArray<FSoftObjectPath> GetProjectileVariantPaths(int32 FGridWorkshopProjectileVariants::* Member) const;
 	TSharedRef<SWidget> MakeFinishTrialControls();
+	TSharedRef<SWidget> MakePrestigeControls();
+	bool CanTryPrestige() const;
+	FGridItemInspectionView ProjectPrestige(const FGridItemInspectionView& View, bool bComparison) const;
+	void SetPrestigeTrial(float Value);
+	void RefreshPrestigeTrial();
 	TSharedRef<SWidget> MakeMediaTrialControls();
 	TSharedRef<SWidget> MakeAudioTrialControls();
 	TSharedRef<SWidget> MakeTransferControls(EGridWorkshopTransfer Kind);
@@ -145,6 +150,10 @@ private:
 
 	FGridItemWorkshopSession Session;
 	FGridWorkshopFinishTrial FinishTrial;
+	FName PrestigeTrialItemId;
+	float PrestigeTrialN5 = 1.f;
+	bool bShowPrestigeA = true;
+	bool bShowPrestigeB = true;
 	TArray<TSharedPtr<FGridWorkshopMediaChannel>> MediaChannels;
 	FName MediaItemId;
 	TArray<FName> UnresolvedMediaBindings;

@@ -9,6 +9,7 @@
 #include "Runtime/Inspection/GridItemMeshPresentation.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
 #include "Runtime/GridItemActor.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
 #include "Tests/GridCanonicalRegistryFixture.h"
@@ -350,6 +351,91 @@ bool FGridLocalizedWeaponFinishTest::RunTest(const FString&)
 	A->SetMaterial(Slot, Material);
 	FGridItemMeshPresentation::SetMesh(A, Mesh, F2, AMaterials);
 	TestEqual(TEXT("Explicit external override preserved"), A->GetMaterial(Slot), Material);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridArmamentPhysicalPrestige, "Grimrock.RPG.ARMEMENT.Aura01.ProjectionAndLifecycle",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridArmamentPhysicalPrestige::RunTest(const FString&)
+{
+	const FName Sword = TEXT("Weapon_StraightSword_01");
+	const FGridCanonicalRegistryFixture Production;
+	if (!TestTrue(TEXT("Production registry"), Production.bReady)) return false;
+	TArray<FName> Ids;
+	Production.Registry->GetItemIds(Ids);
+	for (FName Id : Ids)
+	{
+		FGridResolvedItem Resolved;
+		int32 Level = INDEX_NONE;
+		if (!Production.Registry->TryGetDefaultItemLevel(Id, Level)) continue;
+		if (!Production.Resolve(Id, Level == 1 ? 5 : Level, Resolved)) continue;
+		TestEqual(TEXT("All canonical prestige endpoints neutral"), Resolved.PhysicalPrestige.StrengthN5, 0.f);
+		TestEqual(TEXT("Only ARM014 has candidate reference"), !Resolved.PhysicalPrestige.System.IsNull(), Id == Sword);
+		TestFalse(TEXT("Production has no prestige effect"), Resolved.VisualEffects.Effects.ContainsByPredicate(
+			[](const FGridItemNiagaraEffectConfig& E) { return E.IsPhysicalPrestige(); }));
+	}
+	FGridResolvedItem Pilot;
+	if (!TestTrue(TEXT("ARM014 resolves"), Production.Resolve(Sword, 5, Pilot))) return false;
+	UNiagaraSystem* System = Pilot.PhysicalPrestige.System.LoadSynchronous();
+	if (!TestNotNull(TEXT("Native prestige system"), System)) return false;
+	const FNiagaraVariable Parameter(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter());
+	TestTrue(TEXT("Native system exposes required parameter"), System->GetExposedParameters().IndexOf(Parameter) != INDEX_NONE);
+
+	FGridWeaponPrestige Invalid = Pilot.PhysicalPrestige;
+	Invalid.StrengthN5 = 1.1f;
+	TestFalse(TEXT("Out of range endpoint rejected"), Invalid.IsValid());
+	Invalid.StrengthN5 = 1.f;
+	Invalid.System.Reset();
+	TestFalse(TEXT("Positive unconfigured endpoint rejected"), Invalid.IsValid());
+
+	FGridCanonicalWeightTestWorld World({}, [](UGridItemSystemAsset& Root)
+	{
+		Root.WeaponVisualCatalogue = DuplicateObject<UGridWeaponVisualCatalogueAsset>(Root.WeaponVisualCatalogue, &Root);
+		for (auto& Profile : Root.WeaponVisualCatalogue->VisualProfiles)
+			if (Profile.VisualId == TEXT("VIS_StraightSword_01"))
+				Profile.PhysicalPrestige.StrengthN5 = .8f;
+	});
+	if (!TestTrue(TEXT("Isolated active catalogue"), World.Scope.Registry && World.Scope.Registry->IsConfigured())) return false;
+	for (int32 Level = 1; Level <= 5; ++Level)
+	{
+		FGridResolvedItem View;
+		if (!TestTrue(TEXT("Isolated level resolves"), World.Scope.Registry->ResolveItem(Sword, Level, View))) continue;
+		TestEqual(TEXT("Level interpolation"), View.PhysicalPrestige.ResolveStrength(Level), .8f * GridItemLevel::Progress(Level));
+		if (TestEqual(TEXT("N1 absent, other levels one effect"), View.VisualEffects.Effects.Num(), Level == 1 ? 0 : 1) && Level > 1)
+			TestEqual(TEXT("Resolved Niagara strength"), View.VisualEffects.Effects[0].PrestigeStrength, .8f * GridItemLevel::Progress(Level));
+	}
+	FGridItemInstance Item;
+	Item.ItemDefinitionId = Sword;
+	Item.ItemLevel = 5;
+	Item.RuntimeObjectId = FGuid::NewGuid();
+	AGridItemActor* Actor = World.World->SpawnActor<AGridItemActor>();
+	AGridItemActor* Other = World.World->SpawnActor<AGridItemActor>();
+	if (!TestNotNull(TEXT("First world actor"), Actor) || !TestNotNull(TEXT("Second world actor"), Other)) return false;
+	if (!TestTrue(TEXT("First actor resolves"), Actor->InitializeFromItemInstance(Item, World.Scope.Registry))) return false;
+	Item.RuntimeObjectId = FGuid::NewGuid();
+	Item.ItemLevel = 2;
+	if (!TestTrue(TEXT("Second actor resolves"), Other->InitializeFromItemInstance(Item, World.Scope.Registry))) return false;
+	UNiagaraComponent* A = Actor->VisualEffectsComponent->GetEffectComponent(0);
+	UNiagaraComponent* B = Other->VisualEffectsComponent->GetEffectComponent(0);
+	if (!TestNotNull(TEXT("N5 effect component"), A) || !TestNotNull(TEXT("N2 effect component"), B)) return false;
+	TestTrue(TEXT("Direct attachment for mesh DI"), A->GetAttachParent() == Actor->MeshComponent);
+	TestTrue(TEXT("Instances independent"), A != B);
+	TestEqual(TEXT("N5 parameter"), A->GetOverrideParameters().GetParameterValue<float>(Parameter), .8f);
+	TestEqual(TEXT("N2 parameter"), B->GetOverrideParameters().GetParameterValue<float>(Parameter), .2f);
+	Item.ItemLevel = 4;
+	TestTrue(TEXT("Level refresh succeeds"), Other->ApplyResolvedWorldVisual(Item));
+	TestTrue(TEXT("Component reused"), Other->VisualEffectsComponent->GetEffectComponent(0) == B);
+	TestEqual(TEXT("N4 refresh changes parameter"), B->GetOverrideParameters().GetParameterValue<float>(Parameter), .6f);
+	TestEqual(TEXT("Other instance unchanged"), A->GetOverrideParameters().GetParameterValue<float>(Parameter), .8f);
+	Other->OnRemovedFromWorld();
+	TestFalse(TEXT("Removal hides direct attachment"), B->IsVisible());
+	Other->OnPlacedInWorld();
+	TestTrue(TEXT("Placement restores direct attachment"), B->IsVisible());
+	Item.ItemLevel = 1;
+	TestTrue(TEXT("N1 refresh succeeds"), Other->ApplyResolvedWorldVisual(Item));
+	TestEqual(TEXT("N1 removes component config"), Other->VisualEffectsComponent->GetConfiguredEffectCount(), 0);
+	TestNull(TEXT("N1 removes component"), Other->VisualEffectsComponent->GetEffectComponent(0));
 	return !HasAnyErrors();
 }
 
