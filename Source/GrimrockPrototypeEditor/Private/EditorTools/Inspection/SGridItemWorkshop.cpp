@@ -812,6 +812,9 @@ TSharedRef<SWidget> SGridItemWorkshop::MakeFinishTrialControls()
 		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::BladeRoughness, LOCTEXT("TrialRoughness", "Delta rugosité lame [-0,5 ; +0,5]"))]
 		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::Engraving, LOCTEXT("TrialEngraving", "Accentuation gravures (×1–2)"))]
 		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::Gold, LOCTEXT("TrialGold", "Dorure (0–1)"))]
+		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::Guard, LOCTEXT("TrialGuardFinish", "Finition garde (0–1)"))]
+		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::Grip, LOCTEXT("TrialGripFinish", "Finition poignée (0–1)"))]
+		+ SVerticalBox::Slot().AutoHeight()[Row(EGridWorkshopFinishField::Pommel, LOCTEXT("TrialPommelFinish", "Finition pommeau (0–1)"))]
 		+ SVerticalBox::Slot().AutoHeight()
 		[
 			SNew(SButton).Text(LOCTEXT("ResetAllFinishTrials", "Restaurer toutes les finitions"))
@@ -3462,10 +3465,10 @@ FText SGridItemWorkshop::BuildDetails(const FGridItemInspectionView& View, const
 			Item.WeaponFinish.NormalScale, *Item.WeaponFinish.Tint.ToString());
 		if (!Item.WeaponFinish.ProgressionMaterial.IsNull())
 		{
-			Details += FString::Printf(TEXT("Progression localisée : %s / %s\nRugosité lame : %+.3f\nGravures × %.3f\nEngravingGoldAmount : %.3f\n"),
+			Details += FString::Printf(TEXT("Progression localisée : %s / %s\nRugosité lame : %+.3f\nGravures × %.3f\nEngravingGoldAmount : %.3f\nGuardFinish : %.3f\nGripFinish : %.3f\nPommelFinish : %.3f\n"),
 				*Item.WeaponFinish.ProgressionMaterial.ToSoftObjectPath().ToString(),
 				*Item.WeaponFinish.ProgressionMaterialSlot.ToString(), Item.WeaponFinish.BladeRoughnessDelta, Item.WeaponFinish.EngravingHighlight,
-				Item.WeaponFinish.EngravingGoldAmount);
+				Item.WeaponFinish.EngravingGoldAmount, Item.WeaponFinish.GuardFinish, Item.WeaponFinish.GripFinish, Item.WeaponFinish.PommelFinish);
 		}
 		else
 		{
@@ -3555,7 +3558,7 @@ FText SGridItemWorkshop::BuildDetails(const FGridItemInspectionView& View, const
 					}
 				}
 			}
-			for (const FName Parameter : { FName(TEXT("RoughnessMultiplier")), FName(TEXT("RoughnessOverride")), FName(TEXT("NormalStrength")), FName(TEXT("Blade_RoughnessDelta")), FName(TEXT("EngravingHighlight")), FName(TEXT("EngravingGoldAmount")) })
+			for (const FName Parameter : { FName(TEXT("RoughnessMultiplier")), FName(TEXT("RoughnessOverride")), FName(TEXT("NormalStrength")), FName(TEXT("Blade_RoughnessDelta")), FName(TEXT("EngravingHighlight")), FName(TEXT("EngravingGoldAmount")), FName(TEXT("GuardFinish")), FName(TEXT("GripFinish")), FName(TEXT("PommelFinish")) })
 			{
 				float Value = 0.0f;
 				if (Material->GetScalarParameterValue(FMaterialParameterInfo(Parameter), Value))

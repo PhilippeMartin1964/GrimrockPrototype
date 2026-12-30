@@ -35,8 +35,25 @@ void FGridItemMeshPresentation::ApplyFinish(UStaticMeshComponent* MeshComponent,
 {
 	if (!Finish.ProgressionMaterial.IsNull())
 	{
+		struct FFinishChannel
+		{
+			FMaterialParameterInfo Parameter;
+			float Value;
+			float Neutral;
+			bool bSupported = false;
+		};
+		FFinishChannel Channels[] = { { FMaterialParameterInfo(TEXT("Blade_RoughnessDelta")), Finish.BladeRoughnessDelta, 0.f },
+			{ FMaterialParameterInfo(TEXT("EngravingHighlight")), Finish.EngravingHighlight, 1.f },
+			{ FMaterialParameterInfo(TEXT("EngravingGoldAmount")), Finish.EngravingGoldAmount, 0.f },
+			{ FMaterialParameterInfo(TEXT("GuardFinish")), Finish.GuardFinish, 0.f }, { FMaterialParameterInfo(TEXT("GripFinish")), Finish.GripFinish, 0.f },
+			{ FMaterialParameterInfo(TEXT("PommelFinish")), Finish.PommelFinish, 0.f } };
+		bool bActive = false;
+		for (const auto& Channel : Channels)
+		{
+			bActive |= Channel.Value != Channel.Neutral;
+		}
 		// N1 (or any neutral level) keeps the exact original slot material.
-		if (Finish.BladeRoughnessDelta == 0.f && Finish.EngravingHighlight == 1.f && Finish.EngravingGoldAmount == 0.f)
+		if (!bActive)
 		{
 			return;
 		}
@@ -46,33 +63,30 @@ void FGridItemMeshPresentation::ApplyFinish(UStaticMeshComponent* MeshComponent,
 		{
 			return;
 		}
-		static const FMaterialParameterInfo BladeDelta(TEXT("Blade_RoughnessDelta"));
-		static const FMaterialParameterInfo Engraving(TEXT("EngravingHighlight"));
-		static const FMaterialParameterInfo Gold(TEXT("EngravingGoldAmount"));
 		UMaterialInterface* Source = Finish.ProgressionMaterial.LoadSynchronous();
-		float AuthoredValue = 0.f;
-		const bool bHasBlade = Source && Source->GetScalarParameterValue(BladeDelta, AuthoredValue);
-		const bool bHasEngraving = Source && Source->GetScalarParameterValue(Engraving, AuthoredValue);
-		const bool bHasGold = Source && Source->GetScalarParameterValue(Gold, AuthoredValue);
-		if (!Source || (Finish.BladeRoughnessDelta != 0.f && !bHasBlade) ||
-			(Finish.EngravingHighlight != 1.f && !bHasEngraving) || (Finish.EngravingGoldAmount != 0.f && !bHasGold))
+		if (!Source)
 		{
 			return;
+		}
+		for (auto& Channel : Channels)
+		{
+			float AuthoredValue = 0.f;
+			Channel.bSupported = Source->GetScalarParameterValue(Channel.Parameter, AuthoredValue);
+			// Reject an incomplete active finish before creating any MID.
+			if (!Channel.bSupported && Channel.Value != Channel.Neutral)
+			{
+				return;
+			}
 		}
 		if (UMaterialInstanceDynamic* Material = MeshComponent->CreateDynamicMaterialInstance(Slot, Source))
 		{
 			FinishMaterials.SetNum(MeshComponent->GetNumMaterials());
-			if (bHasBlade)
+			for (const auto& Channel : Channels)
 			{
-				Material->SetScalarParameterValue(BladeDelta.Name, Finish.BladeRoughnessDelta);
-			}
-			if (bHasEngraving)
-			{
-				Material->SetScalarParameterValue(Engraving.Name, Finish.EngravingHighlight);
-			}
-			if (bHasGold)
-			{
-				Material->SetScalarParameterValue(Gold.Name, Finish.EngravingGoldAmount);
+				if (Channel.bSupported)
+				{
+					Material->SetScalarParameterValue(Channel.Parameter.Name, Channel.Value);
+				}
 			}
 			FinishMaterials[Slot] = Material;
 		}

@@ -272,7 +272,7 @@ const FGridWeaponFinish* UGridWeaponVisualCatalogueAsset::ResolveFinish(const FG
 bool FGridWeaponVisual::HasLocalizedProgression() const
 {
 	return !ProgressionMaterial.IsNull() || !ProgressionMaterialSlot.IsNone() || BladeRoughnessDeltaN5 != 0.f || EngravingHighlightN5 != 1.f ||
-		EngravingGoldAmountN5 != 0.f;
+		EngravingGoldAmountN5 != 0.f || GuardFinishN5 != 0.f || GripFinishN5 != 0.f || PommelFinishN5 != 0.f;
 }
 
 bool FGridWeaponVisual::IsLocalizedProgressionValid() const
@@ -281,10 +281,14 @@ bool FGridWeaponVisual::IsLocalizedProgressionValid() const
 	{
 		return true;
 	}
-	return !WorldMesh.IsNull() && !ProgressionMaterial.IsNull() && !ProgressionMaterialSlot.IsNone() &&
-		FMath::IsFinite(BladeRoughnessDeltaN5) && BladeRoughnessDeltaN5 >= -0.5f && BladeRoughnessDeltaN5 <= 0.5f &&
-		FMath::IsFinite(EngravingHighlightN5) && EngravingHighlightN5 >= 1.f && EngravingHighlightN5 <= 2.f &&
-		FMath::IsFinite(EngravingGoldAmountN5) && EngravingGoldAmountN5 >= 0.f && EngravingGoldAmountN5 <= 1.f;
+	const auto IsUnitStrength = [](float Value)
+	{
+		return FMath::IsFinite(Value) && Value >= 0.f && Value <= 1.f;
+	};
+	return !WorldMesh.IsNull() && !ProgressionMaterial.IsNull() && !ProgressionMaterialSlot.IsNone() && FMath::IsFinite(BladeRoughnessDeltaN5) &&
+		BladeRoughnessDeltaN5 >= -0.5f && BladeRoughnessDeltaN5 <= 0.5f && FMath::IsFinite(EngravingHighlightN5) && EngravingHighlightN5 >= 1.f &&
+		EngravingHighlightN5 <= 2.f && IsUnitStrength(EngravingGoldAmountN5) && IsUnitStrength(GuardFinishN5) && IsUnitStrength(GripFinishN5) &&
+		IsUnitStrength(PommelFinishN5);
 }
 
 FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const FGridWeaponVisual& Visual, int32 ItemLevel) const
@@ -306,6 +310,9 @@ FGridWeaponFinish UGridWeaponVisualCatalogueAsset::ResolveEffectiveFinish(const 
 		Result.BladeRoughnessDelta = Visual.BladeRoughnessDeltaN5 * Alpha;
 		Result.EngravingHighlight = FMath::Lerp(1.f, Visual.EngravingHighlightN5, Alpha);
 		Result.EngravingGoldAmount = Visual.EngravingGoldAmountN5 * Alpha;
+		Result.GuardFinish = Visual.GuardFinishN5 * Alpha;
+		Result.GripFinish = Visual.GripFinishN5 * Alpha;
+		Result.PommelFinish = Visual.PommelFinishN5 * Alpha;
 	}
 	return Result;
 }

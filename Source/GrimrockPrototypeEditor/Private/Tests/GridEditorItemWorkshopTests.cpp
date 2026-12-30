@@ -2,6 +2,8 @@
 
 #include "Misc/AutomationTest.h"
 #include <initializer_list>
+#include <limits>
+#include "Runtime/Items/GridItemSubsystem.h"
 #include "Internationalization/Internationalization.h"
 #include "Internationalization/Culture.h"
 #include "../EditorTools/Inspection/GridItemWorkshopSession.h"
@@ -302,9 +304,96 @@ bool FGridEditorItemWorkshopFinishTrialTest::RunTest(const FString&)
 	TestTrue(TEXT("Stale trial does not project"), Trial.Project(Session.GetView()).Item.WeaponFinish == Session.GetView().Item.WeaponFinish);
 	Trial.Begin(Session.GetView());
 	TestFalse(TEXT("New level starts canonical"), Trial.IsActive());
+	const auto N5 = Session.GetView();
+	const auto* Root = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
+	if (!TestTrue(TEXT("Native visual catalogue exists"), Root && Root->WeaponVisualCatalogue))
+	{
+		return false;
+	}
+	const auto* Catalogue = Root->WeaponVisualCatalogue.Get();
+	const auto* Visual = Catalogue->FindForArchetype(N5.Item.ArchetypeId);
+	if (!TestNotNull(TEXT("Native visual profile"), Visual))
+	{
+		return false;
+	}
+	const FGridWeaponVisual Before = *Visual;
+	const Field Fittings[] = { Field::Guard, Field::Grip, Field::Pommel };
+	for (Field Channel : Fittings)
+	{
+		TestTrue(TEXT("New native channel supported"), Trial.Supports(Channel));
+		TestEqual(TEXT("Minimum zero"), Trial.Min(Channel), 0.f);
+		TestEqual(TEXT("Maximum one"), Trial.Max(Channel), 1.f);
+		TestFalse(TEXT("Negative rejected"), Trial.Set(Channel, -.1f));
+		TestFalse(TEXT("Above one rejected"), Trial.Set(Channel, 1.1f));
+		TestFalse(TEXT("Nonfinite rejected"), Trial.Set(Channel, std::numeric_limits<float>::quiet_NaN()));
+	}
+	const auto ChangedStrength = [&](Field Channel, float Value)
+	{
+		return Trial.OriginalValue(Channel) == Value ? Value * .5f : Value;
+	};
+	const float Guard = ChangedStrength(Field::Guard, .8f);
+	const float Grip = ChangedStrength(Field::Grip, .6f);
+	const float Pommel = ChangedStrength(Field::Pommel, 1.f);
+	TestTrue(TEXT("Propose guard"), Trial.Set(Field::Guard, Guard));
+	TestTrue(TEXT("Propose grip"), Trial.Set(Field::Grip, Grip));
+	TestTrue(TEXT("Propose pommel"), Trial.Set(Field::Pommel, Pommel));
+	const auto N5Proposal = Trial.Project(N5);
+	TestEqual(TEXT("Projected guard"), N5Proposal.Item.WeaponFinish.GuardFinish, Guard);
+	TestEqual(TEXT("Projected grip"), N5Proposal.Item.WeaponFinish.GripFinish, Grip);
+	TestEqual(TEXT("Projected pommel"), N5Proposal.Item.WeaponFinish.PommelFinish, Pommel);
+	FGridItemMeshPresentation::SetMesh(A, Mesh, N5Proposal.Item.WeaponFinish, AMaterials);
+	FGridItemMeshPresentation::SetMesh(B, Mesh, N5.Item.WeaponFinish, BMaterials);
+	auto* ProposalMID = Cast<UMaterialInstanceDynamic>(A->GetMaterial(Slot));
+	auto* ReferenceMID = Cast<UMaterialInstanceDynamic>(B->GetMaterial(Slot));
+	if (!TestNotNull(TEXT("Fittings trial MID"), ProposalMID) || !TestNotNull(TEXT("Canonical reference MID"), ReferenceMID))
+	{
+		return false;
+	}
+	TestTrue(TEXT("A and B independent"), ProposalMID != ReferenceMID);
+	for (Field Channel : Fittings)
+	{
+		const FName Parameter = Trial.Parameter(Channel);
+		TestEqual(TEXT("Proposal reaches preview MID"), ProposalMID->K2_GetScalarParameterValue(Parameter), Trial.ProposedValue(Channel));
+		TestEqual(TEXT("Reference uses canonical value"), ReferenceMID->K2_GetScalarParameterValue(Parameter), Trial.OriginalValue(Channel));
+	}
+	Trial.Reset(Field::Grip);
+	TestEqual(TEXT("Grip reset"), Trial.ProposedValue(Field::Grip), Trial.OriginalValue(Field::Grip));
+	TestEqual(TEXT("Guard remains proposed"), Trial.ProposedValue(Field::Guard), Guard);
+	TestEqual(TEXT("Pommel remains proposed"), Trial.ProposedValue(Field::Pommel), Pommel);
+	Trial.Set(Field::Grip, Grip);
+
+	FGridWeaponVisual Candidate;
+	FString Changes;
+	TestTrue(TEXT("Transfer N5 builds candidate"), GridWorkshopTransfer::BuildFinish(*Catalogue, *Visual, N5, Trial, Candidate, Changes));
+	TestEqual(TEXT("Guard endpoint transferred"), Candidate.GuardFinishN5, Guard);
+	TestEqual(TEXT("Grip endpoint transferred"), Candidate.GripFinishN5, Grip);
+	TestEqual(TEXT("Pommel endpoint transferred"), Candidate.PommelFinishN5, Pommel);
+	for (const TCHAR* Name : { TEXT("GuardFinishN5"), TEXT("GripFinishN5"), TEXT("PommelFinishN5") })
+	{
+		TestTrue(TEXT("Transfer report includes field"), Changes.Contains(Name));
+	}
+	TestEqual(TEXT("Blade endpoint untouched"), Candidate.BladeRoughnessDeltaN5, Before.BladeRoughnessDeltaN5);
+	TestEqual(TEXT("Engraving endpoint untouched"), Candidate.EngravingHighlightN5, Before.EngravingHighlightN5);
+	TestEqual(TEXT("Gold endpoint untouched"), Candidate.EngravingGoldAmountN5, Before.EngravingGoldAmountN5);
+	TestTrue(TEXT("Candidate reproduces proposal"), Catalogue->ResolveEffectiveFinish(Candidate, 5) == N5Proposal.Item.WeaponFinish);
+	TestTrue(TEXT("Native source untouched"), Catalogue->ResolveEffectiveFinish(*Visual, 5) == N5.Item.WeaponFinish);
+	FGridWeaponVisual Stale = Before;
+	Stale.GuardFinishN5 = Before.GuardFinishN5 == 0.f ? 1.f : 0.f;
+	TestFalse(TEXT("Stale endpoint rejected"), GridWorkshopTransfer::BuildFinish(*Catalogue, Stale, N5, Trial, Candidate, Changes));
+	Trial.ResetAll();
+	TestFalse(TEXT("No-op transfer rejected"), GridWorkshopTransfer::BuildFinish(*Catalogue, *Visual, N5, Trial, Candidate, Changes));
+	TestTrue(TEXT("Select intermediate level"), Session.SelectLevel(3));
+	Trial.Begin(Session.GetView());
+	Trial.Set(Field::Guard, 1.f);
+	TestFalse(
+		TEXT("Intermediate proposal cannot transfer"), GridWorkshopTransfer::BuildFinish(*Catalogue, *Visual, Session.GetView(), Trial, Candidate, Changes));
 	TestTrue(TEXT("Select stone"), Session.Select(TEXT("Stone")));
 	Trial.Begin(Session.GetView());
 	TestFalse(TEXT("Non-armament trial disabled"), Trial.Supports(Field::Gold));
+	for (Field Channel : Fittings)
+	{
+		TestFalse(TEXT("Fittings disabled on non-armament"), Trial.Supports(Channel));
+	}
 	return !HasAnyErrors();
 }
 

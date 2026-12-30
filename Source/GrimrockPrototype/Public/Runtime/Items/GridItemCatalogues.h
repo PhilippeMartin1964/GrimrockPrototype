@@ -442,13 +442,22 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponFinish
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
 	float EngravingGoldAmount = 0.f;
 
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
+	float GuardFinish = 0.f;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
+	float GripFinish = 0.f;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "Weapon|Finish")
+	float PommelFinish = 0.f;
+
 	bool operator==(const FGridWeaponFinish& Other) const
 	{
-		return FinishId == Other.FinishId && RoughnessScale == Other.RoughnessScale &&
-			NormalScale == Other.NormalScale && Tint == Other.Tint &&
+		return FinishId == Other.FinishId && RoughnessScale == Other.RoughnessScale && NormalScale == Other.NormalScale && Tint == Other.Tint &&
 			ProgressionMaterial == Other.ProgressionMaterial && ProgressionMaterialSlot == Other.ProgressionMaterialSlot &&
 			BladeRoughnessDelta == Other.BladeRoughnessDelta && EngravingHighlight == Other.EngravingHighlight &&
-			EngravingGoldAmount == Other.EngravingGoldAmount;
+			EngravingGoldAmount == Other.EngravingGoldAmount && GuardFinish == Other.GuardFinish && GripFinish == Other.GripFinish &&
+			PommelFinish == Other.PommelFinish;
 	}
 };
 
@@ -544,6 +553,16 @@ struct GRIMROCKPROTOTYPE_API FGridWeaponVisual
 	/** Masked engraving gold amount at N5; N1 is zero. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float EngravingGoldAmountN5 = 0.f;
+
+	/** Local physical finish strengths at N5. N1 remains neutral. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float GuardFinishN5 = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float GripFinishN5 = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Visual|Progression", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float PommelFinishN5 = 0.f;
 
 	bool HasLocalizedProgression() const;
 	bool IsLocalizedProgressionValid() const;

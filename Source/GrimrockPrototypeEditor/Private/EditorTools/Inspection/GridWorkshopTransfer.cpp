@@ -127,5 +127,8 @@ bool GridWorkshopTransfer::BuildFinish(const UGridWeaponVisualCatalogueAsset& Ca
 	Set(EGridWorkshopFinishField::BladeRoughness, Out.BladeRoughnessDeltaN5, TEXT("BladeRoughnessDeltaN5"));
 	Set(EGridWorkshopFinishField::Engraving, Out.EngravingHighlightN5, TEXT("EngravingHighlightN5"));
 	Set(EGridWorkshopFinishField::Gold, Out.EngravingGoldAmountN5, TEXT("EngravingGoldAmountN5"));
+	Set(EGridWorkshopFinishField::Guard, Out.GuardFinishN5, TEXT("GuardFinishN5"));
+	Set(EGridWorkshopFinishField::Grip, Out.GripFinishN5, TEXT("GripFinishN5"));
+	Set(EGridWorkshopFinishField::Pommel, Out.PommelFinishN5, TEXT("PommelFinishN5"));
 	return !Changes.IsEmpty() && Out.IsLocalizedProgressionValid();
 }

@@ -17,6 +17,12 @@ namespace
 		case EGridWorkshopFinishField::BladeRoughness: return &FGridWeaponFinish::BladeRoughnessDelta;
 		case EGridWorkshopFinishField::Engraving: return &FGridWeaponFinish::EngravingHighlight;
 		case EGridWorkshopFinishField::Gold: return &FGridWeaponFinish::EngravingGoldAmount;
+		case EGridWorkshopFinishField::Guard:
+			return &FGridWeaponFinish::GuardFinish;
+		case EGridWorkshopFinishField::Grip:
+			return &FGridWeaponFinish::GripFinish;
+		case EGridWorkshopFinishField::Pommel:
+			return &FGridWeaponFinish::PommelFinish;
 		default: return nullptr;
 		}
 	}
@@ -29,6 +35,12 @@ FName FGridWorkshopFinishTrial::Parameter(EGridWorkshopFinishField Field)
 	case EGridWorkshopFinishField::BladeRoughness: return TEXT("Blade_RoughnessDelta");
 	case EGridWorkshopFinishField::Engraving: return TEXT("EngravingHighlight");
 	case EGridWorkshopFinishField::Gold: return TEXT("EngravingGoldAmount");
+	case EGridWorkshopFinishField::Guard:
+		return TEXT("GuardFinish");
+	case EGridWorkshopFinishField::Grip:
+		return TEXT("GripFinish");
+	case EGridWorkshopFinishField::Pommel:
+		return TEXT("PommelFinish");
 	default: return NAME_None;
 	}
 }

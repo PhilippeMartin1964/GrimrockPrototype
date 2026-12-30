@@ -346,3 +346,32 @@ Comparaison RGB des pixels visibles au même cadrage, par bandes à distance des
 Les très petites variations hors cuir (12 pixels garde et 5 pommeau) proviennent des transitions du masque. Elles restent à observer en recette artistique. Aux angles 0°, 90°, 180°, 270°, y compris avec déplacement conjoint de la caméra et de l’objet, le RGB de la bande de lame sondée est strictement identique (27 000, 12 862, 27 000 et 12 862 pixels respectivement, maximum d’écart 0). N1 avant/après et N5 historique avant/après à trois intensités nulles : écart RGB nul dans les quatre bandes, sur 42 844 pixels à chaque comparaison. Les captures éclairées de la scène de contrôle montrent également la variation de reflets ; elles ne représentent pas les éclairages officiels de l’atelier et ne constituent pas une recette PIE.
 
 **Validation locale** : compilation Development Editor UE 5.5.4 via `ValidateUE.ps1`, filtre `Grimrock.Items.Inspection+Grimrock.Editor.Items.Inspection+Grimrock.UI.Items.Inspection+Grimrock.RPG.ARMEMENT.FX01.LevelFinishes`, 34/34 réussis sans avertissement. L’acceptation artistique et les endpoints N5 définitifs restent ouverts. Prochaine étape ARM014.09.2 : raccordement des trois intensités au catalogue, au résolveur et à l’atelier, avant activation native et comparaison des cinq niveaux. Aucun changement de rareté, pierre, enchantement ou aura.
+
+### ARM014.09.2 — Raccordement C++, catalogue, MID et atelier (30.12.2026)
+
+Le matériau réalisé en ARM014.09.1 reste inchangé. Trois bornes N5 facultatives sont ajoutées au profil visuel; les intensités effectives correspondantes sont transitoires, calculées par le lecteur canonique.
+
+| Propriété authorée dans le catalogue | Valeur résolue / paramètre scalaire du MID | N1 par construction |
+|---|---|---:|
+| `GuardFinishN5` | `GuardFinish` | 0 |
+| `GripFinishN5` | `GripFinish` | 0 |
+| `PommelFinishN5` | `PommelFinish` | 0 |
+
+Chaque borne est finie, appartient à [0,1] et vaut 0 par défaut. Aucune nouvelle valeur n'est enregistrée dans `DA_WeaponVisualCatalogue` lors de ce lot : ARM014 garde donc la progression de lame/gravures/dorure validée. Aucune modification de mesh, texture, matériau, sauvegarde, combat, son ou impact. L'activation définitive de la monture est réservée à ARM014.09.3.
+
+Le résolveur `ResolveEffectiveFinish` multiplie chaque borne par `GridItemLevel::Progress(N)`, une fois seulement (0 %, 25 %, 50 %, 75 %, 100 %). Les trois valeurs entrent dans l'égalité de `FGridWeaponFinish`, notamment pour la détection d'une proposition périmée. Le même `FGridItemMeshPresentation` applique les six paramètres scalaires à tous les lecteurs de présentation. Le MID n'est créé que si une finition localisée est active et tous les paramètres actifs existent; les valeurs neutres des paramètres pris en charge sont explicitement posées. Le retour au N1 supprime uniquement les MID détenus par la présentation et restitue le matériau original du slot; une surcharge externe reste prioritaire. Chaque exemplaire possède ses propres MID. Un profil sans progression localisée conserve son chemin de finition habituel.
+
+Dans l'atelier, les trois curseurs indépendants (0–1) rejoignent les essais locaux existants. Ils sont disponibles uniquement si le matériau de progression et le slot déclarés exposent le paramètre concerné. La source canonique, la proposition et le diagnostic du MID restent distincts; B reste la référence canonique en comparaison A/B. Les essais peuvent être restaurés par champ ou globalement; ils n'écrivent aucun asset. Le transfert existant prévisualise les différences, exige une confirmation, contrôle l'absence de changement de la source et modifie le profil natif seulement depuis N5. Il ne sauvegarde pas automatiquement le package. Les autres bornes restent inchangées si elles ne sont pas retouchées.
+
+**Contrôles automatiques** : `Grimrock.Items.Inspection.FittingsProgression` utilise une copie transitoire du catalogue natif, exerce chaque zone seule, puis les trois combinées N1–N5, les valeurs hors bornes/non finies, le retour au matériau de base, l'absence de paramètre actif, les overrides et la parité lecteur/aperçu/acteur monde. Les 21 autres ARM sont comparées au catalogue de production. Le test existant `Grimrock.Editor.Items.Inspection.Trial.LocalFinish` vérifie aussi les nouveaux essais, le MID A/B, la restauration individuelle et le transfert N5 (différences, protection de la lame et de la source, rejet des essais périmés, neutres ou N1–N4). Les assets de production restent intacts pendant ces tests.
+
+**Validation locale** : compilation Development Editor UE 5.5.4 via `ValidateUE.ps1`; filtre `Grimrock.Items.Inspection+Grimrock.Editor.Items.Inspection+Grimrock.UI.Items.Inspection+Grimrock.RPG.ARMEMENT.FX01.LevelFinishes`, 35/35 réussis, 0 avertissement, 0 échec, 0 non exécuté, code de sortie 0 (rapport local TD04-20261230-112221). Isolation des sauvegardes confirmée. Les statuts de publication Windows sont à contrôler sur le SHA du lot. Le test artistique du propriétaire n'est pas remplacé par ces tests NullRHI.
+
+**Recette manuelle à réaliser** (préparation de ARM014.09.3) :
+
+- Sélectionner ARM014 dans l'atelier; choisir N5 et activer la comparaison A/B. Dans « Essais de finition — vue A, contexte Examen », utiliser « B = référence au même niveau » et tester garde, poignée et pommeau séparément puis ensemble; garder les anciennes valeurs de lame, gravures et dorure.
+- Rétablir chaque champ séparément puis toutes les finitions; vérifier que B et les autres paramètres n'ont pas changé. Sélectionner N1 pour confirmer la référence initiale.
+- À N5, examiner le récapitulatif du transfert, puis l'annuler tant que les valeurs cibles n'ont pas été choisies. Vérifier que le transfert de finition n'est pas proposé aux niveaux intermédiaires.
+- Les nouveaux libellés relèvent du Slate éditeur (LOCTEXT en français), non de l'UMG runtime. Aucune régénération des traductions de l'atelier dans ce lot.
+
+La recette artistique de production, les éclairages Studio/Torche/Donjon, les comparaisons adjacentes, la rotation complète et le contrôle du rendu des nouvelles intensités en PIE restent à effectuer après activation (ARM014.09.3–4); aucune nouvelle validation artistique propriétaire n'est enregistrée.

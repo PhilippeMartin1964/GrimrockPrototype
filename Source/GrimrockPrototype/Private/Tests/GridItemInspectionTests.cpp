@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include <limits>
+#include "Runtime/Inspection/GridItemMeshPresentation.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -336,6 +338,197 @@ bool FGridItemInspectionPresentationTest::RunTest(const FString&)
 	TestTrue(TEXT("Missing mesh gives explicit fallback"), First->ApplyPreview(View) == EGridItemPreviewResult::MissingMesh);
 	TestNull(TEXT("Missing mesh clears the prior image"), First->GetPreviewMesh()->GetStaticMesh());
 	TestTrue(TEXT("Invalid selection clears safely"), First->ApplyPreview(FGridItemInspectionView()) == EGridItemPreviewResult::InvalidSelection);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FGridFittingsProgressionTest, "Grimrock.Items.Inspection.FittingsProgression", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridFittingsProgressionTest::RunTest(const FString&)
+{
+	const FGridCanonicalRegistryFixture Production;
+	auto* Source = GetDefault<UGridItemSubsystem>()->LoadConfiguredItemSystemForPreview();
+	if (!TestTrue(TEXT("Native registry available"), Production.bReady && Source && Source->WeaponVisualCatalogue))
+	{
+		return false;
+	}
+	TStrongObjectPtr<UGridItemSystemAsset> Root(DuplicateObject<UGridItemSystemAsset>(Source, GetTransientPackage()));
+	Root->WeaponVisualCatalogue = DuplicateObject<UGridWeaponVisualCatalogueAsset>(Source->WeaponVisualCatalogue.Get(), Root.Get());
+	auto* Catalogue = Root->WeaponVisualCatalogue.Get();
+	auto* Profile = Catalogue->VisualProfiles.FindByPredicate(
+		[](const FGridWeaponVisual& Entry)
+		{
+			return Entry.VisualId == FName(TEXT("VIS_StraightSword_01"));
+		});
+	if (!TestNotNull(TEXT("Transient ARM014 profile"), Profile))
+	{
+		return false;
+	}
+	const FGridWeaponVisual Original = *Profile;
+	UStaticMesh* Mesh = Profile->WorldMesh.LoadSynchronous();
+	UMaterialInterface* Material = Profile->ProgressionMaterial.LoadSynchronous();
+	if (!TestNotNull(TEXT("Native mesh"), Mesh) || !TestNotNull(TEXT("Native progression material"), Material))
+	{
+		return false;
+	}
+	struct FChannel
+	{
+		FName Name;
+		float FGridWeaponVisual::* Endpoint;
+		float FGridWeaponFinish::* Value;
+		float Target;
+	};
+	const FChannel Channels[] = { { TEXT("GuardFinish"), &FGridWeaponVisual::GuardFinishN5, &FGridWeaponFinish::GuardFinish, .8f },
+		{ TEXT("GripFinish"), &FGridWeaponVisual::GripFinishN5, &FGridWeaponFinish::GripFinish, .6f },
+		{ TEXT("PommelFinish"), &FGridWeaponVisual::PommelFinishN5, &FGridWeaponFinish::PommelFinish, 1.f } };
+	FGridWeaponVisual Neutral = Original;
+	Neutral.BladeRoughnessDeltaN5 = 0.f;
+	Neutral.EngravingHighlightN5 = 1.f;
+	Neutral.EngravingGoldAmountN5 = 0.f;
+	for (const auto& Channel : Channels)
+	{
+		Neutral.*Channel.Endpoint = 0.f;
+		Profile->*Channel.Endpoint = Channel.Target;
+	}
+
+	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>();
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> Owned;
+	Component->SetStaticMesh(Mesh);
+	const int32 Slot = Component->GetMaterialIndex(Profile->ProgressionMaterialSlot);
+	if (!TestTrue(TEXT("Native slot"), Slot >= 0))
+	{
+		return false;
+	}
+	for (const auto& Channel : Channels)
+	{
+		float Native = -1.f;
+		TestTrue(TEXT("Native scalar supported"), Material->GetScalarParameterValue(FMaterialParameterInfo(Channel.Name), Native));
+		TestEqual(TEXT("Material default neutral"), Native, 0.f);
+		FGridWeaponVisual Unconfigured;
+		Unconfigured.*Channel.Endpoint = 1.f;
+		TestTrue(TEXT("Channel requires opt-in"), Unconfigured.HasLocalizedProgression());
+		TestFalse(TEXT("No material or slot rejected"), Unconfigured.IsLocalizedProgressionValid());
+		for (float Invalid : { -.01f, 1.01f, std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+		{
+			FGridWeaponVisual Bad = Neutral;
+			Bad.*Channel.Endpoint = Invalid;
+			TestFalse(TEXT("Invalid strength rejected"), Bad.IsLocalizedProgressionValid());
+		}
+		FGridWeaponVisual Isolated = Neutral;
+		Isolated.*Channel.Endpoint = 1.f;
+		TestTrue(TEXT("Isolated maximum valid"), Isolated.IsLocalizedProgressionValid());
+		for (int32 Level = 1; Level <= 5; ++Level)
+		{
+			const FGridWeaponFinish Finish = Catalogue->ResolveEffectiveFinish(Isolated, Level);
+			const float Alpha = (Level - 1) / 4.f;
+			TestEqual(TEXT("Independent linear resolution"), Finish.*Channel.Value, Alpha);
+			if (Level > 1)
+			{
+				TestFalse(TEXT("Channel contributes to finish equality"), Finish == Catalogue->ResolveEffectiveFinish(Neutral, Level));
+			}
+			FGridItemMeshPresentation::SetMesh(Component, Mesh, Finish, Owned);
+			if (Level == 1)
+			{
+				TestEqual(TEXT("Exact N1 material"), Component->GetMaterial(Slot), Mesh->GetMaterial(Slot));
+				continue;
+			}
+			auto* MID = Cast<UMaterialInstanceDynamic>(Component->GetMaterial(Slot));
+			if (!TestNotNull(TEXT("Isolated channel creates MID"), MID))
+			{
+				return false;
+			}
+			for (const auto& Other : Channels)
+			{
+				TestEqual(TEXT("No cross-channel state"), MID->K2_GetScalarParameterValue(Other.Name), Other.Name == Channel.Name ? Alpha : 0.f);
+			}
+			TestEqual(TEXT("Blade remains neutral"), MID->K2_GetScalarParameterValue(TEXT("Blade_RoughnessDelta")), 0.f);
+			TestEqual(TEXT("Engraving remains neutral"), MID->K2_GetScalarParameterValue(TEXT("EngravingHighlight")), 1.f);
+			TestEqual(TEXT("Gold remains neutral"), MID->K2_GetScalarParameterValue(TEXT("EngravingGoldAmount")), 0.f);
+		}
+		FGridWeaponFinish Unsupported = Catalogue->ResolveEffectiveFinish(Isolated, 5);
+		Unsupported.ProgressionMaterial = Mesh->GetMaterial(Slot);
+		FGridItemMeshPresentation::SetMesh(Component, Mesh, Unsupported, Owned);
+		TestEqual(TEXT("Missing active parameter keeps base material"), Component->GetMaterial(Slot), Mesh->GetMaterial(Slot));
+		TestTrue(TEXT("No partial MID"), Owned.IsEmpty());
+	}
+	TestTrue(TEXT("Combined profile valid"), Profile->IsLocalizedProgressionValid());
+
+	// The canonical reader receives a copy of the catalogue only; never mutate a native asset.
+	TStrongObjectPtr<UGameInstance> GI(NewObject<UGameInstance>());
+	TStrongObjectPtr<UGridItemSubsystem> Registry(NewObject<UGridItemSubsystem>(GI.Get()));
+	TArray<FString> Errors;
+	if (!TestTrue(TEXT("Transient catalogue registered"), Registry->RegisterItemSystem(Root.Get(), Errors)))
+	{
+		for (const auto& Error : Errors)
+		{
+			AddError(Error);
+		}
+		return false;
+	}
+	FInspectionTestWorld Host;
+	if (!TestNotNull(TEXT("Preview world"), Host.World))
+	{
+		return false;
+	}
+	auto* Preview = Host.World->SpawnActor<AGridItemPreviewActor>();
+	auto* Runtime = NewObject<AGridItemActor>();
+	if (!TestNotNull(TEXT("Preview actor"), Preview) || !TestNotNull(TEXT("Runtime actor"), Runtime))
+	{
+		return false;
+	}
+	const FName Sword(TEXT("Weapon_StraightSword_01"));
+	for (int32 Level : { 2, 3, 4, 5, 1 })
+	{
+		FGridItemInspectionView View;
+		if (!TestTrue(TEXT("Exact inspection resolved"), FGridItemInspectionReadModel::ResolveExact(Registry.Get(), Sword, Level, View)) ||
+			!TestTrue(TEXT("Preview ready"), Preview->ApplyPreview(View) == EGridItemPreviewResult::Ready) ||
+			!TestTrue(TEXT("Runtime item initialized"), Runtime->InitializeFromItemInstance(MakePhysicalItem(Sword, Level), Registry.Get())))
+		{
+			return false;
+		}
+		if (Level == 1)
+		{
+			TestEqual(TEXT("Preview restores original N1"), Preview->GetPreviewMesh()->GetMaterial(Slot), Mesh->GetMaterial(Slot));
+			TestEqual(TEXT("Runtime restores original N1"), Runtime->MeshComponent->GetMaterial(Slot), Mesh->GetMaterial(Slot));
+			continue;
+		}
+		auto* PreviewMID = Cast<UMaterialInstanceDynamic>(Preview->GetPreviewMesh()->GetMaterial(Slot));
+		auto* RuntimeMID = Cast<UMaterialInstanceDynamic>(Runtime->MeshComponent->GetMaterial(Slot));
+		if (!TestNotNull(TEXT("Preview MID"), PreviewMID) || !TestNotNull(TEXT("Runtime MID"), RuntimeMID))
+		{
+			return false;
+		}
+		TestTrue(TEXT("Independent preview and runtime MIDs"), PreviewMID != RuntimeMID);
+		for (const auto& Channel : Channels)
+		{
+			const float Expected = Channel.Target * ((Level - 1) / 4.f);
+			TestEqual(TEXT("Canonical resolved strength"), View.Item.WeaponFinish.*Channel.Value, Expected);
+			TestEqual(TEXT("Preview MID strength"), PreviewMID->K2_GetScalarParameterValue(Channel.Name), Expected);
+			TestEqual(TEXT("Runtime MID strength"), RuntimeMID->K2_GetScalarParameterValue(Channel.Name), Expected);
+			PreviewMID->SetScalarParameterValue(Channel.Name, 0.f);
+			TestEqual(TEXT("Runtime isolated from preview"), RuntimeMID->K2_GetScalarParameterValue(Channel.Name), Expected);
+		}
+	}
+	FGridWeaponFinish Combined = Catalogue->ResolveEffectiveFinish(*Profile, 5);
+	Component->SetMaterial(Slot, Mesh->GetMaterial(Slot));
+	FGridItemMeshPresentation::SetMesh(Component, Mesh, Combined, Owned);
+	TestEqual(TEXT("External override protected"), Component->GetMaterial(Slot), Mesh->GetMaterial(Slot));
+	TestTrue(TEXT("External override has no owned MID"), Owned.IsEmpty());
+
+	TArray<FName> ItemIds;
+	Production.Registry->GetItemIds(ItemIds);
+	int32 OtherArmaments = 0;
+	for (FName Id : ItemIds)
+	{
+		FGridResolvedItem Before;
+		FGridResolvedItem After;
+		if (Id != Sword && Production.Resolve(Id, 5, Before) && Before.bIsArmament)
+		{
+			++OtherArmaments;
+			TestTrue(TEXT("Other armament unaffected"), Registry->ResolveItem(Id, 5, After) && Before.WeaponFinish == After.WeaponFinish);
+		}
+	}
+	TestEqual(TEXT("Other armaments compared"), OtherArmaments, 21);
 	return !HasAnyErrors();
 }
 

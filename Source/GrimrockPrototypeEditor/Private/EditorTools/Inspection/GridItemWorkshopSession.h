@@ -30,7 +30,16 @@ struct FGridWorkshopEntry
 	bool bResolved = false;
 };
 
-enum class EGridWorkshopFinishField : uint8 { BladeRoughness, Engraving, Gold, Count };
+enum class EGridWorkshopFinishField : uint8
+{
+	BladeRoughness,
+	Engraving,
+	Gold,
+	Guard,
+	Grip,
+	Pommel,
+	Count
+};
 
 /** Copy of a resolved local finish, bound to one canonical item and exact level.
  * Only supported scalar channels may be changed. No asset writes. */
