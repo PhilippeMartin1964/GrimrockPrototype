@@ -1284,9 +1284,18 @@ bool FGridEditorPrestigeTrial::RunTest(const FString&)
 		if (Level > 1 && !A.Item.VisualEffects.Effects.IsEmpty())
 			TestEqual(TEXT("A local strength"), A.Item.VisualEffects.Effects[0].PrestigeStrength, GridItemLevel::Progress(Level));
 		TestTrue(TEXT("B same finish without aura"), B.Item.VisualEffects.Effects.IsEmpty() && B.Item.WeaponFinish == A.Item.WeaponFinish);
-		TestTrue(TEXT("Canonical source not modified"), Source.Item.VisualEffects.Effects.IsEmpty() && Source.Item.PhysicalPrestige.StrengthN5 == 0.f);
+		const auto Half = FGridWorkshopPrestigeTrial::Project(Source, .5f, true);
+		TestEqual(TEXT("Canonical endpoint active"), Source.Item.PhysicalPrestige.StrengthN5, 1.f);
+		TestEqual(TEXT("Canonical effect count not modified"), Source.Item.VisualEffects.Effects.Num(), Level == 1 ? 0 : 1);
 		const auto Invalid = FGridWorkshopPrestigeTrial::Project(Source, 2.f, true);
-		TestTrue(TEXT("Invalid intensity does not project"), Invalid.Item.VisualEffects.Effects.IsEmpty());
+		TestEqual(TEXT("Invalid intensity retains canonical count"), Invalid.Item.VisualEffects.Effects.Num(), Source.Item.VisualEffects.Effects.Num());
+		if (Level > 1 && Source.Item.VisualEffects.Effects.Num() == 1 && Half.Item.VisualEffects.Effects.Num() == 1 &&
+			Invalid.Item.VisualEffects.Effects.Num() == 1)
+		{
+			TestEqual(TEXT("Canonical strength retained"), Source.Item.VisualEffects.Effects[0].PrestigeStrength, GridItemLevel::Progress(Level));
+			TestEqual(TEXT("Invalid strength retains canonical"), Invalid.Item.VisualEffects.Effects[0].PrestigeStrength, GridItemLevel::Progress(Level));
+			TestEqual(TEXT("Half local strength"), Half.Item.VisualEffects.Effects[0].PrestigeStrength, .5f * GridItemLevel::Progress(Level));
+		}
 	}
 	if (TestTrue(TEXT("Catalyst select"), Session.Select(TEXT("Weapon_FireWand_01"))) && Session.SelectLevel(5))
 	{

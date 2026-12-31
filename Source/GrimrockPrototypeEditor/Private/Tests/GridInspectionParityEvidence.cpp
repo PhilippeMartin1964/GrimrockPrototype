@@ -6,6 +6,10 @@
 #include "NiagaraSystemInstanceController.h"
 #include "NiagaraEmitterInstance.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
+#include "Runtime/GridItemActor.h"
+#include "DynamicRHI.h"
+#include "Engine/PointLight.h"
+#include "Components/PointLightComponent.h"
 #include "ImageUtils.h"
 #include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
@@ -75,6 +79,52 @@ namespace
 				Test.TestEqual(*Parameter.ToString(), MID->K2_GetScalarParameterValue(Parameter), Strength);
 			}
 		}
+	}
+
+	// Evidence only: no force-solo or trial projection in the gameplay worlds.
+	void CheckProductionPrestige(FAutomationTestBase& Test, UStaticMeshComponent* Mesh,
+		UGridItemVisualEffectsComponent* Effects, int32 Level, bool bCheckSimulation = false)
+	{
+		CheckARM014Fittings(Test, Mesh, Level);
+		if (!Test.TestNotNull(TEXT("Prestige executor"), Effects)) return;
+		Test.TestEqual(TEXT("Production aura count"), Effects->GetConfiguredEffectCount(), Level > 1 ? 1 : 0);
+		UNiagaraComponent* Effect = Effects->GetEffectComponent(0);
+		if (Level == 1) { Test.TestNull(TEXT("N1 has no component"), Effect); return; }
+		if (!Test.TestNotNull(TEXT("Production Niagara component"), Effect)) return;
+		Test.TestTrue(TEXT("Direct attachment"), Effect->GetAttachParent() == Mesh);
+		Test.TestEqual(TEXT("Production strength"), Effect->GetOverrideParameters().GetParameterValue<float>(
+			FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter())), GridItemLevel::Progress(Level));
+		if (!bCheckSimulation) return;
+		const auto Controller = Effect->GetSystemInstanceController();
+		if (Test.TestTrue(TEXT("Game Niagara running"), Effect->IsActive() && Controller.IsValid() && Controller->IsValid() &&
+			Controller->GetActualExecutionState() == ENiagaraExecutionState::Active))
+		{
+			Test.TestFalse(TEXT("Gameplay uses normal batched Niagara"), Controller->IsSolo());
+			// Synchronize before reading emitter internals on the game thread.
+			Controller->WaitForConcurrentTickAndFinalize();
+			const FNiagaraSystemInstance* Instance = Controller->GetSystemInstance_Unsafe();
+			if (Test.TestNotNull(TEXT("Game instance"), Instance))
+			{
+				uint32 Spawned = 0;
+				for (const auto& Emitter : Instance->GetEmitters()) Spawned += Emitter->GetTotalSpawnedParticles();
+				Test.AddInfo(FString::Printf(TEXT("AURA013 game simulation N%d: age %.2f, spawned %u"), Level, Instance->GetAge(), Spawned));
+				Test.TestTrue(TEXT("Actual game particle emission"), Spawned > 0);
+			}
+		}
+	}
+
+	void CapturePrestigePIE(FAutomationTestBase& Test, FViewport* Viewport, const TCHAR* Name)
+	{
+		TArray<FColor> Pixels;
+		if (!Test.TestTrue(TEXT("PIE native readback"), Viewport && Viewport->ReadPixels(Pixels) && !Pixels.IsEmpty())) return;
+		const FIntPoint Size = Viewport->GetSizeXY();
+		// Scene backbuffers can carry zero alpha. Preserve the RGB evidence.
+		for (FColor& Pixel : Pixels) Pixel.A = 255;
+		TArray64<uint8> PNG;
+		FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
+		const FString Dir = FPaths::ProjectSavedDir() / TEXT("DevTemp/AURA013");
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		Test.TestTrue(TEXT("PIE evidence written"), FFileHelper::SaveArrayToFile(PNG, *(Dir / Name)));
 	}
 
 	struct FWorkshopEvidence
@@ -256,12 +306,13 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					Party->PartyInventoryComponent->HasCompletedInitialCharacterCreation())) return true;
 
 				const TCHAR* Items[] = { TEXT("Weapon_LongSword_01"), TEXT("Weapon_HolyAegis_01"), TEXT("Weapon_ArcaneOrb_01"),
-					TEXT("Item_Torch"), TEXT("Item_Potion_Healing_01"), TEXT("EmptyVial") };
+					TEXT("Item_Torch"), TEXT("Item_Potion_Healing_01"), TEXT("EmptyVial"),
+					TEXT("Weapon_StraightSword_01"), TEXT("Weapon_StraightSword_01") };
 				for (int32 Index = 0; Index < UE_ARRAY_COUNT(Items); ++Index)
 				{
 					FGridItemInstance Item;
 					Item.ItemDefinitionId = Items[Index];
-					Item.ItemLevel = Index < 3 ? 1 : 0;
+					Item.ItemLevel = Index < 3 || Index == 6 ? 1 : Index == 7 ? 5 : 0;
 					Item.bLightsEnabled = Index == 3;
 					Item.RuntimeObjectId = FGuid::NewGuid();
 					if (!TestTrue(Items[Index], Party->AddItemInstanceToSelectedCharacterInventory(Item))) return true;
@@ -575,8 +626,8 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				Navigation.Close();
 				TestTrue(TEXT("View restored after navigation fixture"), PC->GetViewTarget() == OriginalView.Get());
 			}
-			// Exercise the physical ARM014 at the two endpoints in the same real PIE room.
-			for (int32 Level : { 5, 1 })
+			// Exercise every canonical level in the same real PIE room.
+			for (int32 Level = 1; Level <= 5; ++Level)
 			{
 				Item.ItemDefinitionId = TEXT("Weapon_StraightSword_01");
 				Item.ItemLevel = Level;
@@ -585,8 +636,7 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				{
 					if (auto* Object = Navigation.GetPreviewActor())
 					{
-						CheckARM014Fittings(*this, Object->GetPreviewMesh(), Level);
-						TestEqual(TEXT("Production Examiner prestige neutral"), Object->GetPreviewEffects()->GetConfiguredEffectCount(), 0);
+						CheckProductionPrestige(*this, Object->GetPreviewMesh(), Object->GetPreviewEffects(), Level);
 					}
 					else
 					{
@@ -596,29 +646,180 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					TestTrue(TEXT("ARM014 close restores camera"), PC->GetViewTarget() == OriginalView.Get());
 				}
 			}
-			// Exercise the real Examiner presentation using a positive transient
-			// projection, never an asset edit or a persisted production activation.
-			Item.ItemLevel = 5;
-			if (TestTrue(TEXT("Resolve physical ARM014 for prestige"), FGridItemInspectionReadModel::ResolvePhysical(Registry, Item, View)))
-			{
-				FGridWeaponPrestige Trial = View.Item.PhysicalPrestige;
-				Trial.StrengthN5 = 1.f;
-				Trial.Project(5, View.Item.VisualEffects);
-				if (TestTrue(TEXT("Open transient prestige in Examiner"), Navigation.OpenDungeon(PC, View)))
-				{
-					AGridItemPreviewActor* Object = Navigation.GetPreviewActor();
-					UNiagaraComponent* Effect = Object ? Object->GetPreviewEffects()->GetEffectComponent(0) : nullptr;
-					if (TestNotNull(TEXT("Native Examiner prestige component"), Effect))
-					{
-						TestTrue(TEXT("Direct attachment in Examiner"), Effect->GetAttachParent() == Object->GetPreviewMesh());
-						TestEqual(TEXT("Examiner strength"), Effect->GetOverrideParameters().GetParameterValue<float>(
-							FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter())), 1.f);
-					}
-					Navigation.Close();
-					TestNull(TEXT("Close removes prestige preview"), Navigation.GetPreviewActor());
-				}
-			}
 			return true;
+		}));
+	// Real inventory actions, with the exact production catalogue. Wait for
+	// Niagara and the viewport, rather than inspecting activation on the same tick.
+	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+		[this, Deadline = FPlatformTime::Seconds() + 180.0, Step = 0, Frame = 0,
+			Original = TWeakObjectPtr<AActor>(), Dropped = TArray<FGuid>()]() mutable
+		{
+			if (FPlatformTime::Seconds() >= Deadline) { AddError(TEXT("Prestige PIE actions timed out")); return true; }
+			UWorld* World = GEditor ? GEditor->PlayWorld : nullptr;
+			APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+			AGrimrockPartyPawn* Party = PC ? Cast<AGrimrockPartyPawn>(PC->GetPawn()) : nullptr;
+			UGridInventoryWidget* Inventory = Party ? Party->GetInventoryWidget() : nullptr;
+			if (!TestNotNull(TEXT("Prestige PIE inventory"), Inventory)) return true;
+			auto Execute = [&](int32 Level, EGridItemActionType Action)
+			{
+				for (int32 Slot = 0; Slot < 100; ++Slot)
+				{
+					FGridFacingTargetContext Target;
+					TArray<FGridItemContextAction> Actions;
+					if (!Inventory->BuildContextActionsForSlot(EGridInventoryUiSlotType::Inventory, Slot, Target, Actions) ||
+						Inventory->LastContextItem.ItemDefinitionId != TEXT("Weapon_StraightSword_01") ||
+						Inventory->LastContextItem.ItemLevel != Level) continue;
+					if (Action == EGridItemActionType::DropToGround) Dropped.Add(Inventory->LastContextItem.RuntimeObjectId);
+					return Inventory->ExecuteInventoryContextAction(Action, EGridInventoryUiSlotType::Inventory, Slot);
+				}
+				return false;
+			};
+			if (Step == 0 || Step == 2)
+			{
+				if (Step == 0) Original = PC->GetViewTarget();
+				if (!TestTrue(TEXT("ARM014 inventory Examine"), Execute(Step == 0 ? 5 : 1, EGridItemActionType::Examine) &&
+					Inventory->IsItemExaminationOpen())) return true;
+				++Step; Frame = 0; return false;
+			}
+			if (Step == 1 || Step == 3)
+			{
+				if (++Frame < 120) return false;
+				AGridItemPreviewActor* Object = nullptr;
+				for (TActorIterator<AGridItemPreviewActor> It(World); It; ++It) { Object = *It; break; }
+				if (TestNotNull(TEXT("Actual inventory preview"), Object))
+				{
+					CheckProductionPrestige(*this, Object->GetPreviewMesh(), Object->GetPreviewEffects(), Step == 1 ? 5 : 1, true);
+					CapturePrestigePIE(*this, World->GetGameViewport()->Viewport, Step == 1 ? TEXT("Examiner_N5.png") : TEXT("Examiner_N1.png"));
+				}
+				Inventory->CloseItemExamination();
+				TestFalse(TEXT("Examine closes"), Inventory->IsItemExaminationOpen());
+				TestTrue(TEXT("Player camera restored"), PC->GetViewTarget() == Original.Get());
+				TestFalse(TEXT("Preview destroyed"), IsValid(Object));
+				++Step; Frame = 0; return false;
+			}
+			if (Step == 4)
+			{
+				if (!TestTrue(TEXT("Drop N5 through inventory"), Execute(5, EGridItemActionType::DropToGround)) ||
+					!TestTrue(TEXT("Drop N1 through inventory"), Execute(1, EGridItemActionType::DropToGround))) return true;
+				Party->ToggleInventoryWidget();
+				++Step; Frame = 0; return false;
+			}
+			if (++Frame < 150) return false;
+			int32 Found = 0;
+			for (TActorIterator<AGridItemActor> It(World); It; ++It)
+			{
+				if (!Dropped.Contains(It->RuntimeObjectId)) continue;
+				++Found;
+				CheckProductionPrestige(*this, It->MeshComponent, It->VisualEffectsComponent, It->WorldItemLevel, true);
+			}
+			TestEqual(TEXT("Both actual dropped items in dungeon"), Found, 2);
+			CapturePrestigePIE(*this, World->GetGameViewport()->Viewport, TEXT("Dungeon_Dropped.png"));
+			return true;
+		}));
+	// Controlled A/B in the actual PIE world: identical canonical N5 mesh/MID,
+	// camera, lighting and actors. Only the presentation executor is toggled.
+	// Off-dungeon transient stage avoids comparing different geometry or shadows.
+	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+		[this, Deadline = 0., Pass = 0, Frame = 0, Camera = TWeakObjectPtr<ACameraActor>(),
+			Actors = TArray<TWeakObjectPtr<AGridItemActor>>(), Samples = TArray<float>()]() mutable
+		{
+			UWorld* World = GEditor ? GEditor->PlayWorld : nullptr;
+			APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+			if (!TestNotNull(TEXT("Prestige benchmark player"), PC)) return true;
+			if (Deadline == 0.)
+			{
+				Deadline = FPlatformTime::Seconds() + 120.;
+				const auto* Registry = World->GetGameInstance()->GetSubsystem<UGridItemSubsystem>();
+				FActorSpawnParameters Params;
+				Params.ObjectFlags |= RF_Transient;
+				Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+				const FVector Eye(100000., 100000., 5000.);
+				Camera = World->SpawnActor<ACameraActor>(Eye, FRotator::ZeroRotator, Params);
+				if (!TestTrue(TEXT("Benchmark camera"), Camera.IsValid())) return true;
+				auto* CameraComponent = Camera->GetCameraComponent();
+				CameraComponent->SetFieldOfView(65.f);
+				CameraComponent->bConstrainAspectRatio = false;
+				// Eliminate eye-adaptation drift between the off/on passes.
+				auto& Exposure = CameraComponent->PostProcessSettings;
+				Exposure.bOverride_AutoExposureMinBrightness = true;
+				Exposure.bOverride_AutoExposureMaxBrightness = true;
+				Exposure.AutoExposureMinBrightness = Exposure.AutoExposureMaxBrightness = 3.f;
+				CameraComponent->PostProcessBlendWeight = 1.f;
+				APointLight* Light = World->SpawnActor<APointLight>(Eye + FVector(0., 0., 200.), FRotator::ZeroRotator, Params);
+				if (!TestNotNull(TEXT("Benchmark light"), Light)) return true;
+				Light->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+				Light->PointLightComponent->SetIntensity(35000.f);
+				Light->PointLightComponent->SetAttenuationRadius(2000.f);
+				int32 SizeX = 0, SizeY = 0;
+				PC->GetViewportSize(SizeX, SizeY);
+				const double Aspect = SizeY > 0 ? double(SizeX) / SizeY : 1.777;
+				double SpacingY = 0., SpacingZ = 0., Distance = 0.;
+				for (int32 Index = 0; Index < 16; ++Index)
+				{
+					FGridItemInstance Item;
+					Item.ItemDefinitionId = TEXT("Weapon_StraightSword_01");
+					Item.ItemLevel = 5;
+					Item.RuntimeObjectId = FGuid::NewGuid();
+					auto* Actor = World->SpawnActor<AGridItemActor>(Eye, FRotator::ZeroRotator, Params);
+					if (!TestNotNull(TEXT("Benchmark world actor"), Actor) ||
+						!TestTrue(TEXT("Benchmark canonical world initialization"), Actor->InitializeFromItemInstance(Item, Registry))) return true;
+					Actor->SetActorEnableCollision(false);
+					Actor->SetActorRotation(FRotator(0., 90., 0.).Quaternion() * Actor->MeshComponent->GetRelativeRotation().Quaternion().Inverse());
+					const FVector Extent = Actor->MeshComponent->Bounds.BoxExtent;
+					if (Index == 0)
+					{
+						SpacingY = FMath::Max(40., Extent.Y * 3.0);
+						SpacingZ = FMath::Max(80., Extent.Z * 2.8);
+						Distance = 1.25 * FMath::Max(4. * SpacingY, Aspect * SpacingZ) / FMath::Tan(FMath::DegreesToRadians(32.5));
+					}
+					const FVector Center = Eye + FVector(Distance, (Index % 8 - 3.5) * SpacingY, (Index / 8 - .5) * SpacingZ);
+					Actor->SetActorLocation(Actor->GetActorLocation() + Center - Actor->MeshComponent->Bounds.Origin);
+					Actor->VisualEffectsComponent->SetPresentationEnabled(false);
+					Actors.Add(Actor);
+				}
+				PC->SetViewTarget(Camera.Get());
+			}
+			if (FPlatformTime::Seconds() >= Deadline) { AddError(TEXT("Prestige GPU benchmark timed out")); return true; }
+			const bool bAura = Pass == 1 || Pass == 2; // ABBA mitigates drift.
+			if (Frame == 0)
+			{
+				Samples.Reset();
+				for (auto Actor : Actors)
+					if (Actor.IsValid()) Actor->VisualEffectsComponent->SetPresentationEnabled(bAura);
+			}
+			++Frame;
+			if (Frame <= 120) return false; // settling, including delayed GPU timestamps
+			const uint32 Cycles = RHIGetGPUFrameCycles(0);
+			if (Cycles > 0) Samples.Add(FPlatformTime::ToMilliseconds(Cycles));
+			if (Frame < 240) return false;
+			TestTrue(TEXT("Benchmark camera is the current view"), PC->GetViewTarget() == Camera.Get());
+			int32 Rendered = 0;
+			int32 Active = 0;
+			for (auto Actor : Actors)
+			{
+				if (!Actor.IsValid()) continue;
+				FVector2D Screen;
+				int32 Width = 0, Height = 0;
+				PC->GetViewportSize(Width, Height);
+				if (PC->ProjectWorldLocationToScreen(Actor->MeshComponent->Bounds.Origin, Screen) &&
+					Screen.X >= 0 && Screen.X < Width && Screen.Y >= 0 && Screen.Y < Height &&
+					Actor->MeshComponent->WasRecentlyRendered()) ++Rendered;
+				if (auto* Niagara = Actor->VisualEffectsComponent->GetEffectComponent(0))
+					if (Niagara->IsVisible() && Niagara->IsActive() && Niagara->WasRecentlyRendered()) ++Active;
+			}
+			TestEqual(TEXT("All 16 benchmark world meshes rendered on-screen"), Rendered, 16);
+			TestEqual(TEXT("Benchmark aura state and visibility"), Active, bAura ? 16 : 0);
+			if (TestTrue(TEXT("GPU timings available"), Samples.Num() >= 90))
+			{
+				Samples.Sort();
+				AddInfo(FString::Printf(TEXT("AURA013 GPU pass %d aura=%d meshes=%d samples=%d median=%.4f ms p95=%.4f ms"),
+					Pass, bAura, Rendered, Samples.Num(), Samples[Samples.Num() / 2],
+					Samples[FMath::CeilToInt(.95 * Samples.Num()) - 1]));
+			}
+			if (Pass == 0 || Pass == 1)
+				CapturePrestigePIE(*this, World->GetGameViewport()->Viewport, bAura ? TEXT("Benchmark_16_On.png") : TEXT("Benchmark_16_Off.png"));
+			Frame = 0;
+			return ++Pass == 4;
 		}));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
@@ -655,7 +856,8 @@ bool FGridInspectionPrestigeGPU::RunTest(const FString&)
 			{
 				if (!TestTrue(TEXT("Resolve exact ARM014"), FGridItemInspectionReadModel::ResolveExact(State->Registry.Registry.Get(),
 					TEXT("Weapon_StraightSword_01"), Levels[State->Index], State->View))) return true;
-				State->View = FGridWorkshopPrestigeTrial::Project(State->View, State->Index == 0 ? 0.f : 1.f, true);
+				// Only the A/B reference is a trial; N5 and N1 use the persisted production profile.
+				if (State->Index == 0) State->View = FGridWorkshopPrestigeTrial::Project(State->View, 0.f, false);
 				if (!TestTrue(TEXT("Workshop displays trial"), State->Workshop->Display(State->View, true) == EGridItemPreviewResult::Ready)) return true;
 				State->Workshop->SetLighting(EGridWorkshopLighting::Studio);
 				State->Workshop->Frame(FRotator(-10.0, 75.0, 0.0));
@@ -711,9 +913,10 @@ bool FGridInspectionPrestigeGPU::RunTest(const FString&)
 			if (TestTrue(TEXT("Rendered workshop pixels"), Viewport.IsValid() && Viewport->ReadPixels(Pixels) && !Pixels.IsEmpty()))
 			{
 				const FIntPoint Size = Viewport->GetSizeXY();
+				for (FColor& Pixel : Pixels) Pixel.A = 255;
 				TArray64<uint8> PNG;
 				FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
-				const FString Dir = FPaths::ProjectSavedDir() / TEXT("DevTemp/AURA012");
+				const FString Dir = FPaths::ProjectSavedDir() / TEXT("DevTemp/AURA013");
 				IFileManager::Get().MakeDirectory(*Dir, true);
 				TestTrue(TEXT("Native screenshot written"), FFileHelper::SaveArrayToFile(PNG, *(Dir / FString::Printf(TEXT("Workshop_%d_%d.png"), State->Index, State->Captures))));
 			}

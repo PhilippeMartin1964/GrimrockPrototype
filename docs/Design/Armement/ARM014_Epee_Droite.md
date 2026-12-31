@@ -429,3 +429,8 @@ ARM014.09 est clos. Le prochain jalon, [ARMEMENT-AURA01](ARMEMENT_AURA01_SPECIFI
 ### ARMEMENT-AURA01.2 — Réception de l'aura de prestige (31.12.2026)
 
 Le propriétaire valide les huit critères de recette artistique de l'aura dans l'atelier, dont les quatre transitions adjacentes, les trois éclairages, la rotation complète et la disparition à N1. Voir la [recette détaillée ARMEMENT-AURA01.2](ARMEMENT_AURA01_SPECIFICATION.md#réception-manuelle-du-propriétaire-31122026). Le raccordement technique est validé sur `8c6fbdd2`. La recette ARM014.09 reste acquise ; l'aura demeure neutre dans le catalogue de production jusqu'au jalon ARMEMENT-AURA01.3.
+
+
+### ARMEMENT-AURA01.3 — Activation de l'aura de prestige (31.12.2026)
+
+ARM014 est le premier pilote de production. Le profil `VIS_StraightSword_01` utilise la borne de prestige N5 = 1,00 ; N1 est neutre et N2–N5 reçoivent la progression 0,25 / 0,50 / 0,75 / 1,00. Le matériel, le mesh et les finitions ARM014.09 demeurent inchangés. Validation UE 5.5.4 locale : tests de projection/atelier, RHI et Examiner depuis l'inventaire, dépôt N1/N5 dans le donjon, banc comparatif à 16 armes N5. Voir les [résultats, captures et limites du banc GPU](ARMEMENT_AURA01_SPECIFICATION.md#8-armement-aura013--activation-définitive-sur-arm014-31122026). La recette artistique de l'atelier 8/8 est acquise ; la réception manuelle spécifique en jeu reste à consigner sans réouvrir les acquis ARM014.09. Aucun autre ARM n'est activé.

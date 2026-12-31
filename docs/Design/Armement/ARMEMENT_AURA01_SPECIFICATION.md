@@ -178,3 +178,58 @@ Le SHA de référence `8c6fbdd2140e219f9de0e18505e0e586850d87c2` a obtenu SUCCES
 La direction artistique et la progression N1–N5 du candidat sont acceptées dans l'atelier ; la recette manuelle ne constitue pas encore une validation du catalogue activé en production. Aucune valeur nouvelle de force N5 n'a été explicitement communiquée. Le catalogue reste neutre (StrengthN5 = 0) à ce stade. ARMEMENT-AURA01.3 doit formaliser la borne retenue, activer uniquement ARM014, vérifier le rendu canonique dans les contextes prévus et mesurer le coût GPU avec plusieurs armes visibles.
 
 Aucune activation des autres profils, aucune pierre, rareté, aura magique ni modification de combat, sauvegarde, sons, impacts, spatial ou finitions PBR dans ce lot de réception documentaire.
+
+
+## 8. ARMEMENT-AURA01.3 — Activation définitive sur ARM014 (31.12.2026)
+
+**Décision :** borne N5 = 1,00, correspondant à la pleine force du candidat B accepté lors de la recette 8/8. Le seul changement de données de production est `VIS_StraightSword_01.PhysicalPrestige.StrengthN5` (0 → 1) dans le DataAsset natif `DA_WeaponVisualCatalogue`. L'écriture a été effectuée par l'API Unreal, puis la résolution a été vérifiée dans des processus indépendants sur le vrai catalogue. Les 22 profils sont toujours présents ; seule ARM014 référence et active ce système de prestige. Les autres systèmes Niagara, les finitions PBR et les références existantes ne sont pas modifiés.
+
+| Niveau | Force canonique | Composant de prestige |
+|---|---:|---|
+| N1 | 0,00 | Absent (matériau source exact) |
+| N2 | 0,25 | Présent |
+| N3 | 0,50 | Présent |
+| N4 | 0,75 | Présent |
+| N5 | 1,00 | Présent, taux nominal de 16 particules/s |
+
+Le lecteur C++ et le chemin déjà raccordé en .2 restent l'autorité ; aucune nouvelle courbe, aucun code de production supplémentaire, ni duplication de mesh/texture/Niagara. L'atelier conserve les essais A/B sans modification du catalogue. Examiner et les objets du monde utilisent automatiquement la valeur persistée. Il n'y a ni aura de rareté, pierre, enchantement, lumière de gameplay, ni effet sur le combat, les sauvegardes, les sons, les impacts ou les conventions spatiales. Le N1 conserve le matériau d'origine et n'instancie aucune aura.
+
+### Validation technique locale UE 5.5.4
+
+- `TD04-20261231-081147` : Development Editor OK, `Grimrock.RPG.ARMEMENT.Aura01+Grimrock.Editor.Items.Inspection.PrestigeTrial` 2/2 réussis, zéro avertissement. Tous les niveaux armement du registre sont contrôlés, y compris l'absence de prestige sur les autres ARM. Les tests isolés de transition, restauration, indépendance des instances et A/B restent actifs.
+- `TD04-20261231-081420` : Development Editor OK, `Game.UI.Items.Inspection.PrestigeGPU+Game.UI.Items.Inspection.PIEEvidence`, RHI DX12 réel, 2/2 réussis dont un avec avertissements. Le viewport de l'atelier utilise directement le catalogue N5 actif, N1 absent, et uniquement le témoin N5 sans aura est projeté localement. Émission cumulée vérifiée (32, 41 et 51 particules à 2,02 / 2,62 / 3,22 secondes).
+- `TD04-20261231-081552` : Development Editor OK, `Game.UI.Items.Inspection.PIEEvidence`, RHI réel, 1/1 réussi avec cinq avertissements intentionnels de refus d'ouverture (classe, salle ou mesh manquant), zéro échec et aucun test non exécuté. Vérification de la force et du MID à chaque N1–N5 dans la salle native ; deux exemplaires N5/N1 introduits automatiquement dans l'inventaire isolé, examen et fermeture par les vraies actions d'inventaire, puis dépôt des deux objets dans le donjon et vérification de leur identité physique. Le Niagara de jeu reste groupé, non solo ; au N5, 19 particules cumulées en 1,31 s dans Examiner et 25 en 1,72 s après dépôt. N1 : absence du composant et identité du matériau d'origine. La caméra est restaurée à la fermeture ; la preview est détruite. Le banc de test, les objets ajoutés et la sauvegarde de recette sont transitoires. L'isolation des sauvegardes est confirmée par le harnais.
+- Le contrôle Windows InspectionGPU inclut dorénavant aussi `PrestigeGPU` dans un processus séparé ; InspectionPIE couvre la recette canonique, le dépôt et le banc comparatif.
+
+Captures natives de la scène d'examen en PIE par l'action d'inventaire (recadrage/réduction, aucun changement de couleurs ou de rendu) :
+
+| N1 — sans aura | N5 — aura de prestige active |
+|---|---|
+| ![Examiner N1](AURA01_3_Examiner_N1.png) | ![Examiner N5](AURA01_3_Examiner_N5.png) |
+
+Les micro-éclats N5 sont visibles notamment autour du pommeau et de la poignée. La salle utilise son exposition et son éclairage dynamiques normaux ; la réflexion PBR du N1 peut être très lumineuse. Ces captures ne constituent pas une comparaison photométrique des finitions, ni une preuve de disparition de tout reflet au N1 : c'est l'absence du composant Niagara et l'identité de matériau qui établissent la neutralité. Le rendu scène est capturé avant l'interface Slate. La capture de dépôt dans le donjon, naturellement brumeux, ne permet pas à elle seule d'isoler visuellement les micro-éclats ; la simulation et les identités des deux objets déposés sont contrôlées automatiquement. Les captures originales se trouvent dans `Saved/DevTemp/AURA013` (hors Git).
+
+### Coût GPU indicatif avec 16 armes simultanées
+
+Radeon RX 9070 XT, DX12, viewport PIE 3345 × 1405. Dans le monde PIE de L_Dungeon, le test crée un banc transitoire hors de la géométrie du donjon : 16 acteurs `AGridItemActor` N5 canoniques (8 × 2) visibles, caméra et lumière identiques, exposition fixée à EV100 3, supervision de la visibilité à chaque passe. Seule l'activation du composant de prestige change ; les matériaux N5 restent identiques. Mesure de la durée GPU de la frame par `RHIGetGPUFrameCycles(0)`, séquence ABBA, 120 frames de stabilisation puis 120 mesures par passe, sans readback pendant les mesures.
+
+| Passe | Aura | Médiane (ms) | P95 (ms) |
+|---:|---|---:|---:|
+| 1 | Désactivée | 4,6013 | 4,6999 |
+| 2 | Active | 4,6930 | 4,7801 |
+| 3 | Active | 4,6882 | 4,7490 |
+| 4 | Désactivée | 4,4014 | 4,4619 |
+
+Moyenne des deux médianes : 4,501 ms sans aura, 4,691 ms avec aura, soit un écart indicatif de +0,189 ms (+4,2 %) pour 16 armes. La dérive entre les deux témoins (0,200 ms) est du même ordre que l'écart : ne pas déduire un coût exact par arme ni extrapoler à une autre machine. C'est la durée GPU de la frame entière, pas le coût isolé du Niagara ni un benchmark complet du donjon. Aucun signe de surcoût majeur dans cette expérience ; aucun seuil de performance général n'est imposé. La simulation est activée sur les 16 exemplaires et les meshes sont vérifiés à l'écran.
+
+![Banc GPU de 16 épées N5 dans PIE](AURA01_3_Benchmark_16.png)
+
+### Recette propriétaire et périmètre
+
+La recette artistique de l'atelier 8/8 du 31.12.2026 reste acquise. L'activation technique est livrée ; le contrôle manuel de l'apparence en jeu (si souhaité) reste à consigner, sans en inventer le résultat. Aucun assemblage manuel dans l'Outliner n'est requis : le test PIE effectue automatiquement les manipulations d'inventaire, d'examen et de dépôt. Pour reproduire le test sur le projet compilé, éditeur fermé :
+
+```powershell
+.\Scripts\ValidateUE.ps1 -EngineRoot D:\UE_5.5 -SkipBuild -AutomationFilter 'Game.UI.Items.Inspection.PIEEvidence' -UseRHI
+```
+
+Les cinq modifications locales préexistantes du propriétaire (trois textures LongSword, son Static Mesh et L_Dungeon) ont été exclues du lot et leurs empreintes SHA-256 vérifiées. La recette artistique ARM014.09 demeure acceptée ; aucune activation généralisée des autres ARM. La rareté, les pierres et les enchantements restent des chantiers distincts.

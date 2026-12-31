@@ -369,11 +369,21 @@ bool FGridArmamentPhysicalPrestige::RunTest(const FString&)
 		FGridResolvedItem Resolved;
 		int32 Level = INDEX_NONE;
 		if (!Production.Registry->TryGetDefaultItemLevel(Id, Level)) continue;
-		if (!Production.Resolve(Id, Level == 1 ? 5 : Level, Resolved)) continue;
-		TestEqual(TEXT("All canonical prestige endpoints neutral"), Resolved.PhysicalPrestige.StrengthN5, 0.f);
-		TestEqual(TEXT("Only ARM014 has candidate reference"), !Resolved.PhysicalPrestige.System.IsNull(), Id == Sword);
-		TestFalse(TEXT("Production has no prestige effect"), Resolved.VisualEffects.Effects.ContainsByPredicate(
-			[](const FGridItemNiagaraEffectConfig& E) { return E.IsPhysicalPrestige(); }));
+		for (int32 PhysicalLevel = Level > 0 ? 1 : 0; PhysicalLevel <= (Level > 0 ? 5 : 0); ++PhysicalLevel)
+		{
+			if (!TestTrue(*FString::Printf(TEXT("Canonical %s N%d resolves"), *Id.ToString(), PhysicalLevel),
+				Production.Resolve(Id, PhysicalLevel, Resolved))) continue;
+			TestEqual(TEXT("Only ARM014 has an active prestige endpoint"), Resolved.PhysicalPrestige.StrengthN5, Id == Sword ? 1.f : 0.f);
+			TestEqual(TEXT("Only ARM014 has a prestige system"), !Resolved.PhysicalPrestige.System.IsNull(), Id == Sword);
+			int32 PrestigeCount = 0;
+			for (const auto& Effect : Resolved.VisualEffects.Effects)
+			{
+				if (!Effect.IsPhysicalPrestige()) continue;
+				++PrestigeCount;
+				TestEqual(TEXT("Canonical prestige strength"), Effect.PrestigeStrength, GridItemLevel::Progress(PhysicalLevel));
+			}
+			TestEqual(TEXT("Canonical prestige only ARM014 N2-N5"), PrestigeCount, Id == Sword && PhysicalLevel > 1 ? 1 : 0);
+		}
 	}
 	FGridResolvedItem Pilot;
 	if (!TestTrue(TEXT("ARM014 resolves"), Production.Resolve(Sword, 5, Pilot))) return false;

@@ -32,6 +32,7 @@ public class GrimrockPrototypeEditor : ModuleRules
             "Json",
             "AssetTools",
             "Niagara",
+            "RHI",
             "EditorFramework",
             "BlueprintGraph",
             "UMG",

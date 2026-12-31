@@ -893,7 +893,7 @@ try {
             Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionGPU' -Description 'Tests studio 3D sur RHI reel en cours'
             # Separate fresh processes: a failure must identify one fixed test,
             # without sharing a view state, Slate window or Niagara world.
-            $GpuTests = @('Game.UI.Items.Inspection.WorkshopGPU')
+            $GpuTests = @('Game.UI.Items.Inspection.WorkshopGPU', 'Game.UI.Items.Inspection.PrestigeGPU')
             foreach ($GpuFilter in $GpuTests) {
                 $GpuTestName = $GpuFilter.Substring('Game.UI.Items.Inspection.'.Length)
                 $ReportRoot = Join-Path (Join-Path $RunDir 'InspectionGPU') $GpuTestName
@@ -926,7 +926,7 @@ try {
             if ($GpuHead.Count -ne 1 -or $GpuHead[0] -cne $Sha -or $GpuChanges.Count -ne 0) {
                 throw 'Le worktree GPU a change pendant la validation.'
             }
-            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionGPU' -Description 'Atelier 3D : rendu RHI des 5 objets OK'
+            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionGPU' -Description 'Atelier 3D : rendu RHI et prestige physique OK'
             $InspectionGpuCompleted = $true
 
             # A separate real-PIE gate exercises the production inventory action,
@@ -964,7 +964,7 @@ try {
             if ($PieHead.Count -ne 1 -or $PieHead[0] -cne $Sha -or $PieChanges.Count -ne 0) {
                 throw 'Le worktree PIE a change pendant la validation.'
             }
-            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionPIE' -Description 'PIE Examiner : salle native, navigation et restauration OK'
+            Publish-CommitStatus -Sha $Sha -State 'success' -Context 'UE5.5.4/InspectionPIE' -Description 'PIE Examiner, prestige physique, depot et restauration OK'
             $InspectionPIECompleted = $true
         }
         # Run the expensive full package gate when its explicit contract changes.
