@@ -437,4 +437,4 @@ ARM014 est le premier pilote de production. Le profil `VIS_StraightSword_01` uti
 
 ## ARMEMENT-EDITOR01 — Présentation dans le donjon en édition
 
-Le lecteur de placement de l’éditeur utilise désormais les finitions et l’aura canoniques ARM014 N1–N5, via les mêmes composants C++ que le pickup en jeu. La case **Show item effects** masque uniquement les effets Niagara pendant l’édition. Voir la [recette ARMEMENT-EDITOR01](ARMEMENT_EDITOR01_SPECIFICATION.md) ; réception artistique en édition ouverte, sans rouvrir les recettes ARM014.09 et ARMEMENT-AURA01.2.
+Le lecteur de placement de l’éditeur utilise désormais les finitions et l’aura canoniques ARM014 N1–N5, via les mêmes composants C++ que le pickup en jeu. La case **Show item effects** masque uniquement les effets Niagara pendant l’édition. Voir la [recette ARMEMENT-EDITOR01](ARMEMENT_EDITOR01_SPECIFICATION.md) ; réception manuelle en édition et PIE validée par le propriétaire le 31.12.2026 (8/8), sans rouvrir les recettes ARM014.09 et ARMEMENT-AURA01.2. ARMEMENT-EDITOR01 est clos.

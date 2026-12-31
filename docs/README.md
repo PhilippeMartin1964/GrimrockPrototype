@@ -11,7 +11,7 @@ Les références ci-dessous décrivent le projet après la [recette intégrée e
 | Préparer le poste, compiler ou profiler | [Environnement](Design/DEVELOPMENT_ENVIRONMENT_SETUP.md), [scripts](SCRIPTS_REFERENCE.md), [agent Windows](Architecture/VALIDATION_AUTO01_WINDOWS_UE_AGENT.md), [Unreal Insights](Design/PERF_PROFILE01_UNREAL_INSIGHTS_CAPTURE.md) |
 | Armements à cinq niveaux | [ARMEMENT-LEVEL05 — contrat et bascule](Design/Armement/ARMEMENT_LEVEL05_SPECIFICATION.md) |
 | Aura de prestige (pilote ARM014 validé en atelier) | [ARMEMENT-AURA01 — étude et recette pilote](Design/Armement/ARMEMENT_AURA01_SPECIFICATION.md) |
-| Parité artistique dans l’éditeur de donjon | [ARMEMENT-EDITOR01 — raccordement et recette](Design/Armement/ARMEMENT_EDITOR01_SPECIFICATION.md) |
+| Parité artistique dans l’éditeur de donjon | [ARMEMENT-EDITOR01 — raccordement et recette validée 8/8](Design/Armement/ARMEMENT_EDITOR01_SPECIFICATION.md) |
 | Choisir un jalon | [Roadmap](Design/PROJECT_COMPLETION_ROADMAP.md), [dette technique](Architecture/TECHNICAL_DEBT_REGISTER.md), [consolidation](Technical/Consolidation.md) |
 | Recette et règles | [Smoke test donjon](Tests/TEST_DUNGEON_PASS_CHECKLIST.md), [réceptacles](Tests/RECEPTACLE_RUNTIME_TESTS.md), [interaction grille](Runtime_EdgeInteractionRules.md) et [ramassage](Runtime_ItemPickupRules.md) |
 | Art et licences | [Pipeline matériaux](00_README_Art_Materials_Textures.md), [meshes Blender](05_Static_Mesh_Blender_UE5_5_4_Pipeline.md), [licences des polices](FONT_LICENCES.md) et [ArtBook](ArtBook/) |

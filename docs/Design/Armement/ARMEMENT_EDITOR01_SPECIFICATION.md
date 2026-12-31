@@ -22,16 +22,23 @@ Tests ciblés : compilation Development Editor, `Grimrock.Editor.Items.ArmamentP
 
 Résultats locaux du 31.12.2026 : compilation Development Editor réussie ; 12 tests ciblés réussis sans avertissement ni échec (`Saved/Automation/TD04/TD04-20261231-091555`). RHI réel : 1/1 réussi, 31 particules émises en 2,00 s de simulation Editor (`TD04-20261231-091719`). Le premier banc RHI synchrone était erroné : il répétait le même compteur de frame moteur, et a été corrigé pour utiliser des frames distinctes. Les cinq fichiers natifs modifiés par le propriétaire gardent exactement leurs empreintes SHA-256 ; les trois suppressions locales de pièges sont également conservées.
 
-Recette propriétaire à effectuer directement dans l’éditeur de donjon (aucune manipulation Outliner) :
+### Réception manuelle du propriétaire — 31.12.2026
 
-- [ ] Dans L_Dungeon, placer ARM014 via Paint Object ; vérifier N1 texturé.
-- [ ] Sélectionner l’objet et modifier son niveau N1 → N2 → N3 → N4 → N5 : contrôler lame, gravures, garde, cuir et pommeau ; l’aura apparaît à N2 et monte jusqu’à N5.
-- [ ] Décocher puis recocher Show item effects à N5 : seuls les effets Niagara disparaissent et reviennent.
-- [ ] Revenir à N1 : aucun effet de prestige ; matériau initial restauré.
-- [ ] Vérifier la sélection, rotation/déplacement, effacement et reconstruction ; aucun effet orphelin.
-- [ ] Vérifier un autre armement sans aura et un objet non ARM.
-- [ ] Lancer PIE : même profil artistique canonique, aucun double aperçu et masque d’édition sans incidence sur le jeu.
+Recette ARMEMENT-EDITOR01 : **8/8 — acceptée**. Critères transmis par le propriétaire :
+
+- [x] Placer ARM014 au niveau N1 et vérifier son apparence texturée.
+- [x] Faire progresser ARM014 de N1 à N5 depuis l'inspecteur d'objet.
+- [x] Vérifier la progression des finitions et de l'aura.
+- [x] Désactiver puis réactiver Show item effects à N5.
+- [x] Revenir à N1 et vérifier la disparition complète de l'aura.
+- [x] Déplacer, sélectionner, orienter puis supprimer l'épée.
+- [x] Vérifier un autre armement.
+- [x] Lancer PIE et vérifier la cohérence de la présentation en jeu.
+
+La réception manuelle porte sur les huit critères ci-dessus ; elle ne constitue pas une nouvelle recette artistique de chacun des autres ARM ni un contrôle manuel distinct d'un objet non ARM. La couverture automatique de la parité et du cycle de vie des aperçus demeure acquise.
+
+Le commit d'implémentation `5c3b015578e7f6609e322b715e448d4d23b4e1c3` a obtenu les quatre statuts Windows SUCCESS (SilentTask, LocalAuto, InspectionGPU, InspectionPIE). Suite Grimrock : 2 067 réussis sans avertissement, 49 réussis avec avertissements, 0 échec, 0 non exécuté. RHI atelier, prestige et placement Editor : 3/3 sans avertissement ; PIE : 1/1 avec avertissement.
 
 Utiliser la vue Perspective en mode Lit et le viewport Realtime actif pour observer l’animation. Le test RHI vérifie la simulation dans un vrai monde de type Editor isolé ; il ne vaut pas acceptation visuelle dans la carte de travail du propriétaire.
 
-**État : réalisation technique ; réception artistique de l’éditeur ouverte.** La recette ARM014.09 et celle de l’atelier ARMEMENT-AURA01.2 demeurent acquises. Les modifications locales du propriétaire sont hors périmètre.
+**État : validé et clos — recette manuelle 8/8.** La recette ARM014.09 et celle de l’atelier ARMEMENT-AURA01.2 demeurent acquises. Les modifications locales du propriétaire sont hors périmètre.
