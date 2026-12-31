@@ -55,8 +55,11 @@ bool FGridArmamentFXFinishTest::RunTest(const FString&)
 	FGridItemInstance Second = First;
 	Second.RuntimeObjectId = FGuid::NewGuid();
 	Second.ItemLevel = 5;
-	auto* FirstActor = NewObject<AGridItemActor>();
-	auto* SecondActor = NewObject<AGridItemActor>();
+	FGridCanonicalWeightTestWorld World({});
+	if (!TestNotNull(TEXT("Isolated item world"), World.World)) return false;
+	auto* FirstActor = World.World->SpawnActor<AGridItemActor>();
+	auto* SecondActor = World.World->SpawnActor<AGridItemActor>();
+	if (!TestNotNull(TEXT("N2 actor"), FirstActor) || !TestNotNull(TEXT("N5 actor"), SecondActor)) return false;
 	if (!TestTrue(TEXT("Two physical swords initialize independently"),
 			FirstActor->InitializeFromItemInstance(First, Fixture.Registry.Get()) && SecondActor->InitializeFromItemInstance(Second, Fixture.Registry.Get())))
 	{

@@ -73,8 +73,10 @@ bool FGridEditorARMCLEAN064X37WorldPresentationProjection::RunTest(const FString
         TestTrue(TEXT("Light data belongs to unique visual source"),
             FGridLightEmitterConfig::StaticStruct()->CompareScriptStruct(
                 &N1.LightEmitter, &Visual->LightEmitter, 0));
-		TestTrue(TEXT("Niagara world presentation belongs to unique visual source"),
-			FGridItemVisualEffectsConfig::StaticStruct()->CompareScriptStruct(&N5.VisualEffects, &Visual->VisualEffects, 0));
+		FGridItemVisualEffectsConfig ExpectedN5 = Visual->VisualEffects;
+		Visual->PhysicalPrestige.Project(5, ExpectedN5);
+		TestTrue(TEXT("Niagara world presentation including derived prestige belongs to unique visual source"),
+			FGridItemVisualEffectsConfig::StaticStruct()->CompareScriptStruct(&N5.VisualEffects, &ExpectedN5, 0));
 		TestTrue(TEXT("N1 only projects the authored persistent Niagara threshold"),
 			Visual->VisualEffectsMinimumItemLevel == 1
 				? FGridItemVisualEffectsConfig::StaticStruct()->CompareScriptStruct(&N1.VisualEffects, &Visual->VisualEffects, 0)

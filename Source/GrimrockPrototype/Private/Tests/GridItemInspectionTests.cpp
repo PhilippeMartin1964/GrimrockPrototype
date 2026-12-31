@@ -255,13 +255,16 @@ bool FGridItemInspectionPresentationTest::RunTest(const FString&)
 {
 	const FGridCanonicalRegistryFixture Fixture;
 	FInspectionTestWorld Host;
-	if (!TestTrue(TEXT("Production registry is configured"), Fixture.bReady) || !TestNotNull(TEXT("Isolated preview world"), Host.World))
+	FInspectionTestWorld Game(EWorldType::Game);
+	if (!TestTrue(TEXT("Production registry is configured"), Fixture.bReady) ||
+		!TestNotNull(TEXT("Isolated preview world"), Host.World) ||
+		!TestNotNull(TEXT("Isolated game world"), Game.World))
 	{
 		return false;
 	}
 	AGridItemPreviewActor* First = Host.World->SpawnActor<AGridItemPreviewActor>();
 	AGridItemPreviewActor* Second = Host.World->SpawnActor<AGridItemPreviewActor>();
-	AGridItemActor* Runtime = NewObject<AGridItemActor>();
+	AGridItemActor* Runtime = Game.World->SpawnActor<AGridItemActor>();
 	if (!TestNotNull(TEXT("First preview"), First) || !TestNotNull(TEXT("Second preview"), Second) || !TestNotNull(TEXT("Runtime projection"), Runtime))
 	{
 		return false;
@@ -466,12 +469,13 @@ bool FGridFittingsProgressionTest::RunTest(const FString&)
 		return false;
 	}
 	FInspectionTestWorld Host;
-	if (!TestNotNull(TEXT("Preview world"), Host.World))
+	FInspectionTestWorld Game(EWorldType::Game);
+	if (!TestNotNull(TEXT("Preview world"), Host.World) || !TestNotNull(TEXT("Game world"), Game.World))
 	{
 		return false;
 	}
 	auto* Preview = Host.World->SpawnActor<AGridItemPreviewActor>();
-	auto* Runtime = NewObject<AGridItemActor>();
+	auto* Runtime = Game.World->SpawnActor<AGridItemActor>();
 	if (!TestNotNull(TEXT("Preview actor"), Preview) || !TestNotNull(TEXT("Runtime actor"), Runtime))
 	{
 		return false;
