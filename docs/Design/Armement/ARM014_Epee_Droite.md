@@ -425,3 +425,7 @@ Le propriétaire confirme explicitement « Validé. » après présentation de l
 Le SHA de production `0f35f3e564ae3dcc248f4f73d12cae7326118266` a obtenu les quatre statuts Windows SUCCESS (SilentTask, LocalAuto, InspectionGPU, InspectionPIE). Validation isolée : Development Editor et Shipping, suite Grimrock 2 064 réussis sans avertissement et 49 réussis avec avertissements, 0 échec, 0 non exécuté ; GPU atelier 1/1 ; PIE 1/1 avec avertissements intentionnels. Le registre récupère les validations rouvertes (PBR, atelier, PIE, documentation, N1–N5) et la décision Accepted. Le domaine Contexts, déjà Pending avant ARM014.09, n'est pas généralisé à l'ensemble des contextes non documentés. Les autres ARM restent inchangés.
 
 ARM014.09 est clos. Le prochain jalon, [ARMEMENT-AURA01](ARMEMENT_AURA01_SPECIFICATION.md), étudie une aura de prestige facultative, indépendante de la rareté, des pierres et des enchantements. Ce nouveau chantier ne remet pas en cause les finitions physiques acquises.
+
+### ARMEMENT-AURA01.2 — Réception de l'aura de prestige (31.12.2026)
+
+Le propriétaire valide les huit critères de recette artistique de l'aura dans l'atelier, dont les quatre transitions adjacentes, les trois éclairages, la rotation complète et la disparition à N1. Voir la [recette détaillée ARMEMENT-AURA01.2](ARMEMENT_AURA01_SPECIFICATION.md#réception-manuelle-du-propriétaire-31122026). Le raccordement technique est validé sur `8c6fbdd2`. La recette ARM014.09 reste acquise ; l'aura demeure neutre dans le catalogue de production jusqu'au jalon ARMEMENT-AURA01.3.

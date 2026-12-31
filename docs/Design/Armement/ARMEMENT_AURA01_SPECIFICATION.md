@@ -160,4 +160,21 @@ Le premier enregistrement Python de la référence native n'avait pas persisté 
 
 **Validation locale :** Development Editor UE 5.5.4 OK ; `Prestige` (+RHI) 2 réussis, 0 échec, rapport `TD04-20261230-163701`. `Grimrock.RPG.ARMEMENT.Aura01` : 1 réussi, 0 échec, rapport `TD04-20261230-163748`. `Game.UI.Items.Inspection.PIEEvidence` (+RHI) : 1 réussi avec avertissements, 0 échec, rapport `TD04-20261230-163802`. Isolation des sauvegardes confirmée à chaque exécution. Les contrôles PIE portent sur la salle d'examen et le raccordement positif transitoire ; la recette visuelle en jeu sur le catalogue activé sera effectuée en .3.
 
-**Réception artistique ouverte** : aucune activation automatique des autres profils, aucune pierre, rareté, aura magique ni modification de combat, sauvegarde, sons, impacts, spatial ou finitions PBR. Le coût GPU avec de nombreuses armes visibles reste à mesurer au lot .3.
+### Réception manuelle du propriétaire (31.12.2026)
+
+**ARMEMENT-AURA01.2 : validé — 8/8 critères acceptés.** Le propriétaire a transmis la recette détaillée suivante, réalisée dans l'atelier sur ARM014 :
+
+- [x] Comparer N5 avec aura / N5 sans aura.
+- [x] Comparer N1 / N2.
+- [x] Comparer N2 / N3.
+- [x] Comparer N3 / N4.
+- [x] Comparer N4 / N5.
+- [x] Vérifier les éclairages Studio, Torche et Donjon.
+- [x] Effectuer une rotation à 360°.
+- [x] Vérifier la disparition complète de l'aura à N1.
+
+Le SHA de référence `8c6fbdd2140e219f9de0e18505e0e586850d87c2` a obtenu SUCCESS pour `UE5.5.4/SilentTask`, `UE5.5.4/LocalAuto`, `UE5.5.4/InspectionGPU` et `UE5.5.4/InspectionPIE` : Development Editor et Shipping réussis, suite Grimrock 2 066 réussis sans avertissement et 49 avec avertissements, zéro échec et zéro non exécuté ; contrôles RHI atelier et Examiner en PIE réussis.
+
+La direction artistique et la progression N1–N5 du candidat sont acceptées dans l'atelier ; la recette manuelle ne constitue pas encore une validation du catalogue activé en production. Aucune valeur nouvelle de force N5 n'a été explicitement communiquée. Le catalogue reste neutre (StrengthN5 = 0) à ce stade. ARMEMENT-AURA01.3 doit formaliser la borne retenue, activer uniquement ARM014, vérifier le rendu canonique dans les contextes prévus et mesurer le coût GPU avec plusieurs armes visibles.
+
+Aucune activation des autres profils, aucune pierre, rareté, aura magique ni modification de combat, sauvegarde, sons, impacts, spatial ou finitions PBR dans ce lot de réception documentaire.
