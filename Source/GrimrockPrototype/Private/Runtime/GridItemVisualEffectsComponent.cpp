@@ -121,8 +121,10 @@ void UGridItemVisualEffectsComponent::RefreshEffects()
             if (Effect.IsPhysicalPrestige())
             {
                 // Like the native Niagara editor, use a solo simulation only in the
-                // isolated editor preview. Gameplay continues to batch emitters normally.
-                Niagara->SetForceSolo(GetWorld() && GetWorld()->WorldType == EWorldType::EditorPreview);
+                // editor worlds (workshop and placed dungeon preview). Gameplay stays batched.
+                const UWorld* World = GetWorld();
+                Niagara->SetForceSolo(World && (World->WorldType == EWorldType::EditorPreview ||
+                    World->WorldType == EWorldType::Editor));
                 Niagara->SetVariableFloat(FGridItemNiagaraEffectConfig::PrestigeParameter(), Effect.PrestigeStrength);
             }
             Niagara->SetRelativeTransform(Effect.RelativeTransform);

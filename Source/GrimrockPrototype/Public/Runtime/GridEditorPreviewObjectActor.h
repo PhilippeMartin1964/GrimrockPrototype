@@ -10,6 +10,10 @@ class UStaticMeshComponent;
 class USkeletalMeshComponent;
 class UGridMonsterDefinitionAsset;
 class UGridWorldObjectDefinitionAsset;
+class UGridItemVisualEffectsComponent;
+class UMaterialInstanceDynamic;
+struct FGridWeaponFinish;
+struct FGridItemVisualEffectsConfig;
 struct FGridMonsterSpawnInstance;
 struct FGridWorldObjectInstanceConfig;
 
@@ -43,6 +47,12 @@ public:
 	/** Initializes a standalone single-mesh preview from native typed placement identity. */
 	void InitializePreviewObject(FGuid InObjectId, EGridLevelObjectType InObjectType, UStaticMesh* Mesh);
 
+	/** Applies the canonical placed item's presentation, without gameplay state or collision. */
+	void InitializeItemPreview(FGuid InObjectId, UStaticMesh* Mesh, const FTransform& VisualTransform,
+		const FGridWeaponFinish& Finish, const FGridItemVisualEffectsConfig& Effects, bool bShowEffects);
+	void SetItemEffectsVisible(bool bVisible);
+	virtual void Destroyed() override;
+
 	/** Renders StaticPart + all resolved moving parts using the same sparse instance overrides as runtime. */
 	void InitializePreviewObjectFromDefinition(
 		FGuid InObjectId,
@@ -60,6 +70,12 @@ public:
 	void SetSelected(bool bSelected);
 
 private:
+	UPROPERTY(Transient)
+	TObjectPtr<UGridItemVisualEffectsComponent> ItemEffectsComponent;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> FinishMaterials;
+
 	void ResetStaticPreviewComponents();
 	void RefreshStencilState();
 

@@ -9,6 +9,8 @@
 #include "Core/GridWorldObjectDefinitionAsset.h"
 #include "Core/GridWorldObjectInstanceVisual.h"
 #include "Runtime/Monsters/GridMonsterDefinitionAsset.h"
+#include "Runtime/GridItemVisualEffectsComponent.h"
+#include "Runtime/Inspection/GridItemMeshPresentation.h"
 
 AGridEditorPreviewObjectActor::AGridEditorPreviewObjectActor()
 {
@@ -26,6 +28,9 @@ AGridEditorPreviewObjectActor::AGridEditorPreviewObjectActor()
 	MeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	MeshComponent->SetMobility(EComponentMobility::Movable);
 
+	ItemEffectsComponent = CreateDefaultSubobject<UGridItemVisualEffectsComponent>(TEXT("ItemEffects"));
+	ItemEffectsComponent->SetupAttachment(MeshComponent);
+
 	SkeletalMeshComponent = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("SkeletalMesh"));
 	SkeletalMeshComponent->SetupAttachment(SceneRoot);
 	SkeletalMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -36,6 +41,8 @@ AGridEditorPreviewObjectActor::AGridEditorPreviewObjectActor()
 
 void AGridEditorPreviewObjectActor::ResetStaticPreviewComponents()
 {
+	ItemEffectsComponent->ApplyConfig(FGridItemVisualEffectsConfig());
+	FGridItemMeshPresentation::ClearFinish(MeshComponent, FinishMaterials);
 	if (MeshComponent)
 	{
 		MeshComponent->SetStaticMesh(nullptr);
@@ -78,6 +85,40 @@ void AGridEditorPreviewObjectActor::InitializePreviewObject(FGuid InObjectId, EG
 	bIsHovered = false;
 	bIsSelected = false;
 	RefreshStencilState();
+}
+
+void AGridEditorPreviewObjectActor::InitializeItemPreview(FGuid InObjectId, UStaticMesh* Mesh,
+	const FTransform& VisualTransform, const FGridWeaponFinish& Finish,
+	const FGridItemVisualEffectsConfig& Effects, bool bShowEffects)
+{
+	InitializePreviewObject(InObjectId, EGridLevelObjectType::Item, Mesh);
+	if (!Mesh)
+	{
+		return;
+	}
+	FGridItemMeshPresentation::SetMesh(MeshComponent, Mesh, Finish, FinishMaterials);
+	MeshComponent->SetRelativeTransform(VisualTransform);
+	// A placed preview has no gameplay light state. Always-on effects, including prestige,
+	// use the same configuration as the initial world pickup.
+	ItemEffectsComponent->SetPresentationEnabled(bShowEffects);
+	ItemEffectsComponent->ApplyConfig(Effects);
+}
+
+void AGridEditorPreviewObjectActor::SetItemEffectsVisible(bool bVisible)
+{
+	if (ObjectType == EGridLevelObjectType::Item)
+	{
+		ItemEffectsComponent->SetPresentationEnabled(bVisible);
+	}
+}
+
+void AGridEditorPreviewObjectActor::Destroyed()
+{
+	if (ItemEffectsComponent)
+	{
+		ItemEffectsComponent->ApplyConfig(FGridItemVisualEffectsConfig());
+	}
+	Super::Destroyed();
 }
 
 void AGridEditorPreviewObjectActor::InitializePreviewObjectFromDefinition(

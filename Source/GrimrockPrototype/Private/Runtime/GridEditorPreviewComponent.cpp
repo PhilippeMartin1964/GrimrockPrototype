@@ -40,6 +40,18 @@ void UGridEditorPreviewComponent::ClearPreviewObjects()
 	CurrentHoveredObjectId.Invalidate();
 }
 
+void UGridEditorPreviewComponent::SetShowItemEffects(bool bShow)
+{
+	bShowItemEffects = bShow;
+	for (AGridEditorPreviewObjectActor* Actor : SpawnedPreviewObjects)
+	{
+		if (IsValid(Actor))
+		{
+			Actor->SetItemEffectsVisible(bShow);
+		}
+	}
+}
+
 void UGridEditorPreviewComponent::RebuildPreviewObjects()
 {
 	CleanupOrphanPreviewObjects();
@@ -199,11 +211,8 @@ void UGridEditorPreviewComponent::AddLooseItemPreview(const FGridLooseItemInstan
 		return;
 	}
 
-	PreviewActor->InitializePreviewObject(Instance.InstanceId, EGridLevelObjectType::Item, PreviewMesh);
-	if (PreviewActor->MeshComponent)
-	{
-		PreviewActor->MeshComponent->SetRelativeTransform(RelativeVisualTransform);
-	}
+	PreviewActor->InitializeItemPreview(Instance.InstanceId, PreviewMesh, RelativeVisualTransform,
+		Canonical.WeaponFinish, Canonical.VisualEffects, bShowItemEffects);
 	SpawnedPreviewObjects.Add(PreviewActor);
 }
 

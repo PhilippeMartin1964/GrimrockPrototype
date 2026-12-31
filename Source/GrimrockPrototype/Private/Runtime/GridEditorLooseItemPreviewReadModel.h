@@ -12,6 +12,8 @@ struct FGridEditorLooseItemPreviewReadView
 	FName VisualId = NAME_None;
 	TSoftObjectPtr<UStaticMesh> WorldMesh;
 	FTransform WorldTransform = FTransform::Identity;
+	FGridWeaponFinish WeaponFinish;
+	FGridItemVisualEffectsConfig VisualEffects;
 };
 
 /** The preview uses the same strictly physical identity as the native ItemSystem.
@@ -39,6 +41,8 @@ struct FGridEditorLooseItemPreviewReadModel
 		View.VisualId = Canonical.VisualId;
 		View.WorldMesh = Canonical.WorldMesh;
 		View.WorldTransform = Canonical.WorldVisualTransform;
+		View.WeaponFinish = Canonical.WeaponFinish;
+		View.VisualEffects = Canonical.VisualEffects;
 		return View;
 	}
 };

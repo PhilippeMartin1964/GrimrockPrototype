@@ -403,7 +403,7 @@ function Get-PublicSafeDiagnostics {
                         $TestPath = [string]$Test.fullTestPath
                         if ($State -match '^(?i:fail|failed|error)$' -and
                             ($TestPath -cmatch '^Grimrock\.[A-Za-z0-9_.]{1,180}$' -or
-                             $TestPath -cin @('Game.UI.Items.Inspection.WorkshopGPU','Game.UI.Items.Inspection.PIEEvidence'))) {
+                             $TestPath -cin @('Game.UI.Items.Inspection.WorkshopGPU','Game.UI.Items.Inspection.PrestigeGPU','Game.UI.Items.Inspection.EditorPlacementGPU','Game.UI.Items.Inspection.PIEEvidence'))) {
                             $Record = 'Test : ' + $TestPath
                             if (-not $Safe.Contains($Record)) { $Safe.Add($Record) }
                         }
@@ -548,10 +548,10 @@ function Get-PublicSafeDiagnostics {
                     $Site = [regex]::Match($Line, '(?i)(?<file>D3D12Query\.cpp|D3D12Viewport\.cpp|D3D12Util\.cpp|D3D12RHIPrivate\.h|D3D12Resources\.cpp|SlateRHIRenderer\.cpp|SlateApplication\.cpp|WindowsWindow\.cpp|SceneCaptureRendering\.cpp|RenderGraphValidation\.cpp|RenderGraphBuilder\.cpp|NiagaraWorldManager\.cpp|NiagaraSystemInstance\.cpp|GridInspectionParityEvidence\.cpp|GridItemInspectionTests\.cpp|GridItemRuntimePreview\.cpp)(?:\]|:|\()\s*(?:\[?Line:\s*)?(?<line>\d{1,6})')
                     if ($Site.Success) { [void]$CrashSites.Add($Site.Groups['file'].Value + ':' + $Site.Groups['line'].Value) }
                 }
-                $Started = [regex]::Match($Line, 'Test Started\.\s*Name=\{[^}]{1,128}\}\s*Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:WorkshopGPU|PIEEvidence))\}')
+                $Started = [regex]::Match($Line, 'Test Started\.\s*Name=\{[^}]{1,128}\}\s*Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:WorkshopGPU|PrestigeGPU|EditorPlacementGPU|PIEEvidence))\}')
                 if ($Started.Success) { $LastStarted = $Started.Groups['test'].Value }
                 $Finished = [regex]::Match($Line,
-                    'Test Completed\.\s*Result=\{(?<state>Success|Failed|Fail|Error|Passed|Aborted)\}.*?Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:WorkshopGPU|PIEEvidence))\}')
+                    'Test Completed\.\s*Result=\{(?<state>Success|Failed|Fail|Error|Passed|Aborted)\}.*?Path=\{(?<test>Grimrock\.[A-Za-z0-9_.]{1,180}|Game\.UI\.Items\.Inspection\.(?:WorkshopGPU|PrestigeGPU|EditorPlacementGPU|PIEEvidence))\}')
                 if ($Finished.Success) {
                     $LastFinished = $Finished.Groups['test'].Value
                     $LastFinishState = $Finished.Groups['state'].Value.ToUpperInvariant()
@@ -875,6 +875,7 @@ try {
             '--no-commit-id', '--name-only', '-r', $Sha))
         $NeedsInspectionGpu = @($InspectionPaths | Where-Object {
             $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/Runtime/Inspection/' -or
+            $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/Runtime/GridEditor(LooseItemPreviewReadModel|PreviewComponent|PreviewObjectActor)\.(cpp|h)$' -or
             $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/Runtime/(GrimrockPartyPawn|GrimrockPartyPawnSave|GrimrockPartyPawnUI|GridPartyInventoryComponent)\.(cpp|h)$' -or
             $_ -cmatch '^Source/GrimrockPrototype/(Private|Public)/UI/(GridItemExaminationWidget|GridInventoryWidget)\.(cpp|h)$' -or
             $_ -cmatch '^Source/GrimrockPrototype/Private/(Tests/GridItemInspectionTests|Runtime/GridItemVisualEffectsComponent)\.cpp$' -or
@@ -893,7 +894,7 @@ try {
             Publish-CommitStatus -Sha $Sha -State 'pending' -Context 'UE5.5.4/InspectionGPU' -Description 'Tests studio 3D sur RHI reel en cours'
             # Separate fresh processes: a failure must identify one fixed test,
             # without sharing a view state, Slate window or Niagara world.
-            $GpuTests = @('Game.UI.Items.Inspection.WorkshopGPU', 'Game.UI.Items.Inspection.PrestigeGPU')
+            $GpuTests = @('Game.UI.Items.Inspection.WorkshopGPU', 'Game.UI.Items.Inspection.PrestigeGPU', 'Game.UI.Items.Inspection.EditorPlacementGPU')
             foreach ($GpuFilter in $GpuTests) {
                 $GpuTestName = $GpuFilter.Substring('Game.UI.Items.Inspection.'.Length)
                 $ReportRoot = Join-Path (Join-Path $RunDir 'InspectionGPU') $GpuTestName

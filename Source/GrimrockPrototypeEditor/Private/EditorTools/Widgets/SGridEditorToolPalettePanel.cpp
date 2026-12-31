@@ -12,6 +12,9 @@
 #include "Engine/GameInstance.h"
 #include "GridEditorPaletteReadModel.h"
 #include "Runtime/GridPitTrapdoorActor.h"
+#include "Runtime/GridEditorPreviewComponent.h"
+#include "Runtime/GridLevelRuntimeActor.h"
+#include "Widgets/Input/SCheckBox.h"
 
 #include "Brushes/SlateImageBrush.h"
 #include "Engine/Texture2D.h"
@@ -261,6 +264,34 @@ TSharedRef<SWidget> SGridEditorToolPalettePanel::BuildToolPalettePanel()
 
 	Root->AddSlot().AutoHeight().Padding(
 		0.f, 0.f, 0.f, bShowPalette ? 6.f : 0.f)[GridEditorWidgetHelpers::BuildGridPanelSection(FText::FromString(TEXT("TOOLS")), BuildToolSection())];
+
+	const auto GetPreview = [this]() -> UGridEditorPreviewComponent*
+	{
+		const AGridLevelEditorActor* Actor = GetEditorActor();
+		return Actor && IsValid(Actor->PreviewRuntimeActor)
+			? Actor->PreviewRuntimeActor->FindComponentByClass<UGridEditorPreviewComponent>() : nullptr;
+	};
+	Root->AddSlot().AutoHeight().Padding(4.f, 4.f)
+	[
+		SNew(SCheckBox)
+		.IsEnabled_Lambda([GetPreview]() { return IsValid(GetPreview()); })
+		.IsChecked_Lambda([GetPreview]()
+		{
+			const UGridEditorPreviewComponent* Preview = GetPreview();
+			return !Preview || Preview->GetShowItemEffects() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+		})
+		.OnCheckStateChanged_Lambda([GetPreview](ECheckBoxState State)
+		{
+			if (UGridEditorPreviewComponent* Preview = GetPreview())
+			{
+				Preview->SetShowItemEffects(State == ECheckBoxState::Checked);
+			}
+		})
+		.ToolTipText(NSLOCTEXT("GridEditor", "ItemPreviewEffectsHint", "Show item Niagara effects in the dungeon preview. Materials and gameplay are unchanged."))
+		[
+			SNew(STextBlock).Text(NSLOCTEXT("GridEditor", "ItemPreviewEffects", "Show item effects"))
+		]
+	];
 
 	if (bShowPalette)
 	{

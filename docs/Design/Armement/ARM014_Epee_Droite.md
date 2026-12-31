@@ -434,3 +434,7 @@ Le propriétaire valide les huit critères de recette artistique de l'aura dans 
 ### ARMEMENT-AURA01.3 — Activation de l'aura de prestige (31.12.2026)
 
 ARM014 est le premier pilote de production. Le profil `VIS_StraightSword_01` utilise la borne de prestige N5 = 1,00 ; N1 est neutre et N2–N5 reçoivent la progression 0,25 / 0,50 / 0,75 / 1,00. Le matériel, le mesh et les finitions ARM014.09 demeurent inchangés. Validation UE 5.5.4 locale : tests de projection/atelier, RHI et Examiner depuis l'inventaire, dépôt N1/N5 dans le donjon, banc comparatif à 16 armes N5. Voir les [résultats, captures et limites du banc GPU](ARMEMENT_AURA01_SPECIFICATION.md#8-armement-aura013--activation-définitive-sur-arm014-31122026). La recette artistique de l'atelier 8/8 est acquise ; la réception manuelle spécifique en jeu reste à consigner sans réouvrir les acquis ARM014.09. Aucun autre ARM n'est activé.
+
+## ARMEMENT-EDITOR01 — Présentation dans le donjon en édition
+
+Le lecteur de placement de l’éditeur utilise désormais les finitions et l’aura canoniques ARM014 N1–N5, via les mêmes composants C++ que le pickup en jeu. La case **Show item effects** masque uniquement les effets Niagara pendant l’édition. Voir la [recette ARMEMENT-EDITOR01](ARMEMENT_EDITOR01_SPECIFICATION.md) ; réception artistique en édition ouverte, sans rouvrir les recettes ARM014.09 et ARMEMENT-AURA01.2.

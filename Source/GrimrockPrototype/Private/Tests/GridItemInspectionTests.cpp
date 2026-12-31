@@ -13,6 +13,13 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "NiagaraComponent.h"
 #include "Runtime/GridItemActor.h"
+#include "Runtime/GridEditorPreviewObjectActor.h"
+#include "Runtime/GridEditorPreviewComponent.h"
+#include "Runtime/GridLevelRuntimeActor.h"
+#include "Core/GridLevelAsset.h"
+#include "EngineUtils.h"
+#include "NiagaraSystemInstanceController.h"
+#include "NiagaraEmitterInstance.h"
 #include "Runtime/GridReadableContentAsset.h"
 #include "../Runtime/Combat/GridEquippedAttackReadModel.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
@@ -898,7 +905,214 @@ bool FGridItemExaminationRouteTest::RunTest(const FString&)
 	TestFalse(TEXT("Empty slot refused"), UGridInventoryWidget::IsSameExaminationSource(Original, FGridItemInstance()));
 	return !HasAnyErrors();
 }
-/** Explicit real-RHI gate, separate from the normal headless Grimrock suite.
- * Uses the same production mesh, lights, camera and render target as the WBP.
- */
+namespace
+{
+	struct FPlacedArmamentFixture
+	{
+		// Not EditorPreview: this is the same world type as dungeon editing.
+		FInspectionTestWorld Host{EWorldType::Editor};
+		AGridLevelRuntimeActor* Runtime = nullptr;
+		UGridLevelAsset* Level = nullptr;
+		UGridEditorPreviewComponent* Preview = nullptr;
+
+		FPlacedArmamentFixture()
+		{
+			if (!Host.World) return;
+			Runtime = Host.World->SpawnActor<AGridLevelRuntimeActor>();
+			if (!Runtime) return;
+			Level = NewObject<UGridLevelAsset>(Runtime);
+			Level->Width = 8;
+			Level->Height = 8;
+			Level->EnsureCellCount();
+			for (FGridLevelCellData& Cell : Level->Cells)
+			{
+				Cell.CellType = EGridCellType::Floor;
+				Cell.bBlocksOccupancy = false;
+			}
+			Runtime->LevelAsset = Level;
+			Preview = Runtime->FindComponentByClass<UGridEditorPreviewComponent>();
+			Preview->Initialize(Runtime);
+		}
+
+		~FPlacedArmamentFixture()
+		{
+			if (Preview) Preview->ClearPreviewObjects();
+		}
+
+		FGuid Add(FName Id, int32 ItemLevel, int32 X, int32 Y = 1)
+		{
+			FGridLooseItemInstance& Item = Level->LooseItemInstances.AddDefaulted_GetRef();
+			Item.InstanceId = FGuid::NewGuid();
+			Item.ItemId = Id;
+			Item.ItemLevel = ItemLevel;
+			Item.CellX = X;
+			Item.CellY = Y;
+			return Item.InstanceId;
+		}
+
+		AGridEditorPreviewObjectActor* Find(FGuid Id, int32* Count = nullptr) const
+		{
+			if (Count) *Count = 0;
+			AGridEditorPreviewObjectActor* Found = nullptr;
+			for (TActorIterator<AGridEditorPreviewObjectActor> It(Host.World); It; ++It)
+			{
+				if (IsValid(*It) && It->ObjectId == Id)
+				{
+					Found = *It;
+					if (Count) ++*Count;
+				}
+			}
+			return Found;
+		}
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorArmamentParity, "Grimrock.Editor.Items.ArmamentPreview",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridEditorArmamentParity::RunTest(const FString&)
+{
+	FPlacedArmamentFixture F;
+	const FGridCanonicalRegistryFixture Registry;
+	if (!TestNotNull(TEXT("Editor preview component"), F.Preview) ||
+		!TestTrue(TEXT("Configured canonical registry"), Registry.bReady)) return false;
+
+	const FName Sword(TEXT("Weapon_StraightSword_01"));
+	for (int32 N = 1; N <= 5; ++N) F.Add(Sword, N, N);
+	F.Add(TEXT("Weapon_Dagger_01"), 5, 0);
+	F.Add(TEXT("Item_Arrows_01"), 0, 0, 2);
+	F.Preview->RebuildPreviewObjects();
+	TSet<UMaterialInstanceDynamic*> IndependentMIDs;
+	for (const FGridLooseItemInstance& Placed : F.Level->LooseItemInstances)
+	{
+		FGridResolvedItem Canonical;
+		if (!TestTrue(TEXT("Canonical physical item"), Registry.Resolve(Placed.ItemId, Placed.ItemLevel, Canonical))) continue;
+		int32 Count = 0;
+		AGridEditorPreviewObjectActor* Actor = F.Find(Placed.InstanceId, &Count);
+		if (!TestNotNull(TEXT("Placed item exists"), Actor)) continue;
+		TestEqual(TEXT("Exactly one preview actor"), Count, 1);
+		UStaticMeshComponent* Mesh = Actor->MeshComponent;
+		TestEqual(TEXT("Exact world mesh"), Mesh->GetStaticMesh().Get(), Canonical.WorldMesh.LoadSynchronous());
+		TestTrue(TEXT("Canonical world transform"), Mesh->GetRelativeTransform().Equals(Canonical.WorldVisualTransform));
+		TestEqual(TEXT("Preview has no collision"), Mesh->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+		TestTrue(TEXT("Hidden in game"), Actor->IsHidden());
+		auto* Effects = Actor->FindComponentByClass<UGridItemVisualEffectsComponent>();
+		if (!TestNotNull(TEXT("Preview effect executor"), Effects)) continue;
+		TestEqual(TEXT("Canonical effects count"), Effects->GetConfiguredEffectCount(), Canonical.VisualEffects.Effects.Num());
+
+		if (Placed.ItemId != Sword) continue;
+		const int32 Slot = Mesh->GetMaterialIndex(Canonical.WeaponFinish.ProgressionMaterialSlot);
+		if (!TestTrue(TEXT("ARM014 progression slot"), Slot >= 0)) continue;
+		if (Placed.ItemLevel == 1)
+		{
+			TestEqual(TEXT("N1 keeps exact native material"), Mesh->GetMaterial(Slot), Mesh->GetStaticMesh()->GetMaterial(Slot));
+			TestNull(TEXT("N1 has no Niagara"), Effects->GetEffectComponent(0));
+			continue;
+		}
+		auto* MID = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
+		if (TestNotNull(TEXT("Progressive MID"), MID))
+		{
+			IndependentMIDs.Add(MID);
+			const FGridWeaponFinish& Finish = Canonical.WeaponFinish;
+			TestEqual(TEXT("Blade"), MID->K2_GetScalarParameterValue(TEXT("Blade_RoughnessDelta")), Finish.BladeRoughnessDelta);
+			TestEqual(TEXT("Engraving"), MID->K2_GetScalarParameterValue(TEXT("EngravingHighlight")), Finish.EngravingHighlight);
+			TestEqual(TEXT("Gold"), MID->K2_GetScalarParameterValue(TEXT("EngravingGoldAmount")), Finish.EngravingGoldAmount);
+			TestEqual(TEXT("Guard"), MID->K2_GetScalarParameterValue(TEXT("GuardFinish")), Finish.GuardFinish);
+			TestEqual(TEXT("Grip"), MID->K2_GetScalarParameterValue(TEXT("GripFinish")), Finish.GripFinish);
+			TestEqual(TEXT("Pommel"), MID->K2_GetScalarParameterValue(TEXT("PommelFinish")), Finish.PommelFinish);
+		}
+		if (UNiagaraComponent* Niagara = Effects->GetEffectComponent(0);
+			TestNotNull(TEXT("N2-N5 attached aura"), Niagara))
+		{
+			TestTrue(TEXT("Aura attaches directly to physical mesh"), Niagara->GetAttachParent() == Mesh);
+			TestEqual(TEXT("Aura strength"), Niagara->GetOverrideParameters().GetParameterValue<float>(
+				FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter())),
+				GridItemLevel::Progress(Placed.ItemLevel));
+		}
+	}
+	TestEqual(TEXT("Four independent MIDs"), IndependentMIDs.Num(), 4);
+
+	const FGuid HighId = F.Level->LooseItemInstances[4].InstanceId;
+	AGridEditorPreviewObjectActor* High = F.Find(HighId);
+	if (!TestNotNull(TEXT("N5 lifecycle fixture"), High)) return false;
+	auto* Effects = High->FindComponentByClass<UGridItemVisualEffectsComponent>();
+	if (!TestNotNull(TEXT("Effect executor"), Effects)) return false;
+	TWeakObjectPtr<UNiagaraComponent> Original(Effects->GetEffectComponent(0));
+	const int32 Slot = High->MeshComponent->GetMaterialIndex(TEXT("Material_001"));
+	UMaterialInterface* Material = High->MeshComponent->GetMaterial(Slot);
+	F.Preview->SetSelectedObject(HighId);
+	TestEqual(TEXT("Selection stencil preserved"), High->MeshComponent->CustomDepthStencilValue, 2);
+	F.Preview->SetShowItemEffects(false);
+	TestTrue(TEXT("Aura masked"), !Original.IsValid() || !Original->IsVisible());
+	TestEqual(TEXT("Mask never alters MID"), High->MeshComponent->GetMaterial(Slot), Material);
+	F.Preview->SetShowItemEffects(true);
+	TestTrue(TEXT("Aura visible without duplicating component"), Original.IsValid() &&
+		Original.Get() == Effects->GetEffectComponent(0) && Original->IsVisible());
+
+	F.Preview->SetShowItemEffects(false);
+	F.Preview->RebuildPreviewObjects();
+	TestFalse(TEXT("Global mask survives rebuild"), F.Preview->GetShowItemEffects());
+	TestTrue(TEXT("Previous particle component unregistered"), !Original.IsValid() || !Original->IsRegistered());
+	High = F.Find(HighId);
+	if (!TestNotNull(TEXT("Rebuilt N5"), High)) return false;
+	Effects = High->FindComponentByClass<UGridItemVisualEffectsComponent>();
+	TestNull(TEXT("Hidden rebuild does not allocate Niagara"), Effects->GetEffectComponent(0));
+	F.Preview->SetShowItemEffects(true);
+	TestNotNull(TEXT("Re-enable creates aura"), Effects->GetEffectComponent(0));
+	TWeakObjectPtr<UNiagaraComponent> Rebuilt(Effects->GetEffectComponent(0));
+	F.Level->LooseItemInstances[4].ItemLevel = 1;
+	F.Preview->RebuildPreviewObjects();
+	High = F.Find(HighId);
+	if (!TestNotNull(TEXT("Placement restored to N1"), High)) return false;
+	TestEqual(TEXT("Exact N1 restored"), High->MeshComponent->GetMaterial(Slot), High->MeshComponent->GetStaticMesh()->GetMaterial(Slot));
+	TestNull(TEXT("No N1 aura"), High->FindComponentByClass<UGridItemVisualEffectsComponent>()->GetEffectComponent(0));
+	TestTrue(TEXT("Replaced aura removed"), !Rebuilt.IsValid() || !Rebuilt->IsRegistered());
+	F.Level->LooseItemInstances.RemoveAt(4);
+	F.Preview->RebuildPreviewObjects();
+	TestNull(TEXT("Deleted placement has no actor"), F.Find(HighId));
+	F.Preview->ClearPreviewObjects();
+	TestNull(TEXT("Clear removes remaining placement"), F.Find(F.Level->LooseItemInstances[0].InstanceId));
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorArmamentGPU, "Game.UI.Items.Inspection.EditorPlacementGPU",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter | EAutomationTestFlags::NonNullRHI)
+
+bool FGridEditorArmamentGPU::RunTest(const FString&)
+{
+	const auto F = MakeShared<FPlacedArmamentFixture>();
+	if (!TestNotNull(TEXT("Actual Editor world preview"), F->Preview)) return false;
+	const FGuid Id = F->Add(TEXT("Weapon_StraightSword_01"), 5, 1);
+	F->Preview->RebuildPreviewObjects();
+	AGridEditorPreviewObjectActor* Actor = F->Find(Id);
+	if (!TestNotNull(TEXT("Placed ARM014"), Actor)) return false;
+	auto* Effects = Actor->FindComponentByClass<UGridItemVisualEffectsComponent>();
+	if (!TestNotNull(TEXT("Effect executor"), Effects)) return false;
+	UNiagaraComponent* Aura = Effects->GetEffectComponent(0);
+	if (!TestNotNull(TEXT("Production aura"), Aura)) return false;
+
+	// Niagara advances at most once per engine frame; a synchronous loop would
+	// repeatedly tick the same GFrameCounter and never emit the authored particles.
+	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+		[this, F, Aura = TWeakObjectPtr<UNiagaraComponent>(Aura), Frame = 0]() mutable
+		{
+			F->Host.World->Tick(LEVELTICK_ViewportsOnly, 1.f / 60.f);
+			if (++Frame < 120) return false;
+			if (!TestTrue(TEXT("Aura survives editor viewport simulation"), Aura.IsValid())) return true;
+			const auto Controller = Aura->GetSystemInstanceController();
+			if (!TestTrue(TEXT("Editor world has an active solo Niagara simulation"), Aura->IsActive() &&
+				Controller.IsValid() && Controller->IsValid() && Controller->IsSolo())) return true;
+			Controller->WaitForConcurrentTickAndFinalize();
+			const FNiagaraSystemInstance* Instance = Controller->GetSoloSystemInstance();
+			if (TestNotNull(TEXT("Editor world Niagara instance"), Instance))
+			{
+				uint32 Spawned = 0;
+				for (const auto& Emitter : Instance->GetEmitters()) Spawned += Emitter->GetTotalSpawnedParticles();
+				AddInfo(FString::Printf(TEXT("ARMEMENT-EDITOR01 N5: age %.2f, particles spawned %u"), Instance->GetAge(), Spawned));
+				TestTrue(TEXT("Actual particle emission in dungeon world type"), Spawned > 0);
+			}
+			return true;
+		}));
+	return true;
+}
 #endif

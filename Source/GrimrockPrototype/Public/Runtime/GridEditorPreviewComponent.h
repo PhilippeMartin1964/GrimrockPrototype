@@ -25,6 +25,10 @@ public:
 	void ClearPreviewObjects();
 	void RebuildPreviewObjects();
 
+	/** Editor session only; materials and authored data are unaffected. */
+	bool GetShowItemEffects() const { return bShowItemEffects; }
+	void SetShowItemEffects(bool bShow);
+
 	void SetHoveredObject(FGuid ObjectId);
 	void SetSelectedObject(FGuid ObjectId);
 	void CleanupOrphanPreviewObjects();
@@ -48,6 +52,9 @@ private:
 
 	UPROPERTY(Transient)
 	FGuid CurrentSelectedObjectId;
+
+	UPROPERTY(Transient)
+	bool bShowItemEffects = true;
 
 private:
 	bool IsPreviewableWorldObject(const FGridWorldObjectInstance& Instance) const;
