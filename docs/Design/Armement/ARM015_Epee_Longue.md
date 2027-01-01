@@ -52,7 +52,7 @@ Packages confirmés dans l'arbre, préfixe UE /Game/GrimrockPrototype/ :
 - Art/Textures/Final/Weapons/LongSword/T_LongSword_01_N
 - Art/Textures/Final/Weapons/LongSword/T_LongSword_01_ORM
 
-Vérifier liaisons effectives, parent/slots, sRGB BC oui / N et ORM non, compression, résolution et aspect réel de la lame, garde, poignée, pommeau. N1 conservé si satisfaisant. Le dépôt contient MI_StraightSword_Progression et les masques StraightSword ProgressionMask et EngravingMask, mais aucun équivalent nommé LongSword ; cela n'exclut pas un autre raccordement. Vérifier VIS_LongSword_01. Les masques ARM014 dépendent de sa géométrie et UV, ne pas les recopier. Réutiliser le master compatible et fabriquer uniquement les ressources spécifiques indispensables si le relevé le justifie. Aucun changement de master partagé sans contrôle des utilisateurs.
+Liaisons effectives, parent/slot, sRGB BC oui / N et ORM non, compression, résolution et aspect PBR de la lame, garde, poignée et pommeau validés (recette 8/8, 01.01.2027). Conserver la base PBR N1 : MI_LongSword et les trois textures actuelles, y compris AO neutre et BC/N 4K, ORM 2K. Le dépôt contient MI_StraightSword_Progression et les masques StraightSword ProgressionMask et EngravingMask, mais aucun équivalent nommé LongSword ; cela n'exclut pas un autre raccordement. Vérifier VIS_LongSword_01. Les masques ARM014 dépendent de sa géométrie et UV, ne pas les recopier. Réutiliser le master compatible et fabriquer uniquement les ressources spécifiques indispensables si le relevé le justifie. Aucun changement de master partagé sans contrôle des utilisateurs.
 
 ## 04 — Progression esthétique N1–N5 (ARM015.03)
 
@@ -114,15 +114,15 @@ DA_ItemSystem et ses quatre catalogues restent l'autorité de résolution. Défi
 |---|---|
 | ARM015.01 — fiche et relevé GitHub | Réalisé |
 | ARM015.01 — mesures et silhouette native | Validé 8/8 le 01.01.2027 ; prise de 16 cm, collision corrigée, mesh accepté |
-| ARM015.02 — PBR | Prochain jalon (à engager après validation Windows du commit ARM015.01) |
-| ARM015.03 — cinq niveaux | À traiter |
+| ARM015.02 — PBR | Validé 8/8 le 01.01.2027 ; MI_LongSword et les trois textures N1 conservés |
+| ARM015.03 — cinq niveaux | Prochain jalon, après validation Windows du commit ARM015.02 |
 | ARM015.04 — placement | À traiter |
 | ARM015.05 — SFX | À traiter |
 | ARM015.06 — VFX/mouvement | À traiter |
 | ARM015.07 — atelier/PIE | À traiter |
 | ARM015.08 — clôture | Pending |
 
-ARM015.01 est accepté dans son périmètre géométrique (8/8, voir clôture datée). La base N1 a passé le contrôle visuel de géométrie ; sa validation PBR détaillée et les recettes artistiques des étapes ultérieures ne sont pas anticipées. La décision globale du registre reste Pending.
+ARM015.01 (géométrie) et ARM015.02 (PBR) sont acceptés, chacun 8/8, voir clôtures datées. La base PBR N1 et la géométrie sont acquises ; la progression et les recettes artistiques intégrales des étapes ultérieures ne sont pas anticipées. La décision globale du registre reste Pending.
 
 ## Sources
 
@@ -269,3 +269,96 @@ Le registre passe Geometry et Placement à Validated pour la géométrie et les 
 Publication atomique autorisée sur master : les quatre assets ARM015, la fiche, le registre, les trois projections comparatives et la référence dans le contrat MESH01. La carte L_Dungeon et les trois suppressions de pièges restent strictement hors lot. Aucune mécanique, statistique, identité, pose de catalogue ni ressource partagée modifiée. La validation Windows du SHA publié reste régie par VALIDATION-AUTO01 (SilentTask et LocalAuto).
 
 Prochain jalon : **ARM015.02 — Validation PBR**, en conservant la géométrie acceptée. Examiner les canaux BC/N/ORM, les coutures et reflets sur la lame, la garde, la prise et le pommeau sous les éclairages de référence ; ne pas anticiper les matériaux de progression N1–N5.
+
+## 01.01.2027 — ARM015.02 : validation PBR de la base N1 (recette validée 8/8)
+
+Base Git contrôlée : `5b6746d31d5445202bc7854ac7d900967f19fbf5` sur master local et distant, deux statuts Windows SUCCESS (Development Editor, Shipping, Grimrock : 2 067 réussis, 49 réussis avec avertissements, zéro échec). Aucun changement natif depuis la réception de la géométrie : le Static Mesh, la prise de 16 cm, les 5 840 triangles, les quatre convexes et les trois textures du propriétaire sont conservés. Le SHA-256 de chacun des quatre assets ainsi que celui de L_Dungeon ont été revérifiés à la fin de l'audit. Les trois suppressions de pièges restent hors lot. Ni code, ni règle, ni ressource native durable modifiés.
+
+### Matériau et réglages natifs effectifs
+
+Le slot `Material_001` du mesh canonique résout `MI_LongSword`, parent `M_GrimrockSurface_Master`, comme ARM014 N1. Render Surface / Opaque / Default Lit, normal tangent-space, pas de double face ni de Material Attributes. Le graphe lu nativement confirme le raccordement BaseColorTexture, NormalTexture et ORMTexture ; les noms des sorties du sample ORM en amont des entrées du master sont **R vers Ambient Occlusion (Lerp), G vers Roughness (Multiply), B vers Metallic (Reroute/Multiply)**. Les switches et les valeurs effectives de l'instance sont :
+
+| Paramètre | ARM015 N1 | Conséquence |
+|---|---:|---|
+| UseORMTexture | true | Les trois canaux packés sont lus |
+| UseNormalTexture | true | La normal map est active |
+| UV_Tiling_U/V | 1 / 1 | Aucun tiling ajouté |
+| UV_Offset_U/V | 0 / 0 | Aucun décalage |
+| BaseColorStrength / BaseColorTint | 1 / blanc | Couleurs d'origine |
+| DesaturationAmount | 0 | Pas de désaturation globale |
+| NormalStrength / AO_Strength | 1 / 1 | Aucune atténuation |
+| RoughnessMultiplier / MetallicMultiplier | 1 / 1 | Valeurs ORM conservées |
+| UseRoughnessOverride / UseMetallicOverride | false / false | Overrides 0,8 et 1 non actifs |
+| UseEmissive | false | Aucun emissif ; intensités à 0 |
+
+Les mêmes paramètres sont retrouvés dans l'instance N1 ARM014. Aucune correction partagée et aucune activation de progression, aura, pierre ou enchantement. Les masques ARM014 n'ont pas été réutilisés.
+
+| Texture réellement liée | Taille | Format source exporté | sRGB | Compression UE / Groupe |
+|---|---:|---|---|---|
+| T_LongSword_01_BC | 4096 × 4096 | RGB 8 bits/canal | oui | Default / World |
+| T_LongSword_01_N | 4096 × 4096 | RGB 8 bits/canal | non | Normalmap / WorldNormalMap |
+| T_LongSword_01_ORM | 2048 × 2048 | RGB 8 bits/canal | non | Masks / World |
+
+Toutes les textures : mips FromTextureGroup, LODBias=0, MaxTextureSize=0 (aucune limite spécifique), NeverStream=false, VirtualTextureStreaming=false. Pour N, FlipGreenChannel=false. L'orientation DirectX de la source ne se déduit pas de ce seul réglage ; la carte exportée présente des normales orientées autour de R≈127/G≈127/B≈254, et aucun relief grossièrement inversé n'est observé dans les captures. À confirmer visuellement par rotation. Les données sont les exports natifs du niveau source, non la lecture des blocs BC compressés ou des mips GPU. ARM014 utilise trois textures 2048 ; la résolution 4K des BC/N d'ARM015 est un choix de conservation pour Examiner (quatre fois plus de texels par texture 4K que 2K), pas une exigence générale. Pas de mesure VRAM ni de décision de réduction.
+
+### Contrôle des canaux et cohérence des surfaces
+
+Export natif des trois Texture2D en TGA RGB 24 bits, puis échantillonnage déterministe de 250 000 points tirés proportionnellement à l'aire des triangles du LOD0 natif (UV0, texel le plus proche, sans mip). Le packing ORM du package est identique au PNG local pour les points échantillonnés : erreur absolue moyenne de 0,0 sur chacun des trois canaux. Le G est identique à la source roughness (corrélation 1,0, erreur moyenne 0) et le B à la source metallic (idem). Cela démontre l'ordre des canaux et l'absence de permutation G/B.
+
+Le canal R est entièrement blanc (255, sur les 4 194 304 texels de l'export) : AO neutre, pas d'occlusion peinte. Ce n'est ni un canal manquant ni une anomalie d'import. Le modèle N1 n'a pas d'AO de texture détaillée ; ne pas confondre occlusion du matériau et ombres/éclairage Unreal. L'effet d'une AO nouvelle et son autorisation seraient des décisions distinctes.
+
+Les zones sont approximées par bandes Z de la géométrie acceptée : lame sous 91,6 cm, garde 91,6–95,3, prise 95,3–111,3, pommeau au-dessus. Ces limites ne segmentent pas parfaitement les raccords décoratifs. Les valeurs sont normalisées de 0 à 1 à partir des bytes de source :
+
+| Zone | Points | Roughness médiane | Métal moyen | Lecture |
+|---|---:|---:|---:|---|
+| Lame | 130 843 | 0,451 | 0,835 | Acier modérément rugueux et majoritairement métallique |
+| Garde | 58 466 | 0,420 | 0,782 | Métal légèrement plus lisse |
+| Poignée | 29 479 | 0,561 | 0,008 | Cuir plus rugueux, pratiquement non métallique |
+| Pommeau | 31 212 | 0,431 | 0,727 | Métal nuancé/patiné |
+
+AO = 1 partout. Rugosité source complète comprise entre 83/255 et 159/255 ; metallic entre 0 et 240/255. La métallisation intermédiaire des surfaces métalliques est une caractéristique des textures actuelles, pas une mesure physique de leur alliage. Ne pas binariser le B, polir uniformément le G ni inventer un nouveau baked AO pour ce jalon : la distinction acier/laiton/cuir est perceptible et la progression sélective est réservée à ARM015.03. Les accents d'aspect laiton sont une lecture visuelle, non une identification de la composition du métal.
+
+### Preuves GPU N1 et avis artistique
+
+Treize captures du vrai viewport Slate de l'atelier avec le lecteur canonique et le matériau N1 identique à celui du mesh (assertion d'identité de l'objet UE). RHI réel, distance commune de 75 cm et rotations opposées ±90° pour les vues d'ensemble ; détails Studio à cadrages rapprochés. Les trois presets Studio, Torche et Donjon sont ceux de l'atelier, sans modification. Planches recadrées/réduites, pas de correction de l'exposition ni de la couleur.
+
+![Comparaison PBR N1 ARM014 et ARM015 dans les trois éclairages](ARM01502_PBR_LightPresets.png)
+
+![Détails de la garde, poignée, pommeau et lame sur les deux faces](ARM01502_PBR_Details.png)
+
+- Studio : acier gris texturé avec rayures et patine, reflets directionnels, gorge longitudinale lisible ; garde et bagues aux accents chauds, cuir à grain et spires lisibles malgré la prise raccourcie ; pommeau distinct. Les deux faces et jonctions observées ne montrent pas de couture/étirement grossier. Sur le revers, des reflets brillants localisés existent ; pas de polissage uniforme de la lame.
+- Torche : revers éclairé chaud, face opposée très sombre ; le matériau ne devient pas émissif. Donjon : métal lisible côté éclairé, très discret côté ombre, comportement également visible sur ARM014 face. Ne pas compenser cet éclairage directionnel en modifiant la BC ou le master commun. La lisibilité en rotation et dans Examiner reste à confirmer par le propriétaire.
+- Les captures sont des vues fixes de l'atelier (pas une rotation continue ni des captures PIE dédiées aux détails) ; la réception manuelle complète reste requise.
+
+**Avis retenu à la clôture : conserver MI_LongSword et les trois textures actuelles comme base N1, sans modification native.** Le niveau brut est artistiquement crédible et laisse de la marge à la progression. Conserver AO neutre et les deux 4K à ce stade.
+
+### Validation technique et limites de la recette
+
+- Relevé natif des paramètres, géométrie/UV et exports : Read2.log, code 0, 5 840 triangles UV exploitables. Premier essai arrêté faute d'activation de GeometryScripting, relancé sans changement de projet via option de lancement.
+- Une lecture supplémentaire des noms de sorties du graphe a provoqué une exception d'accès dans le processus Unreal de lecture (Graph.log, code 3, lecture d'adresse 0xB0 ; entrée non connectée non filtrée). Le script corrigé ignore les entrées nulles ; Graph2.log, code 0, confirme précisément les sorties R/G/B. Aucun package enregistré ; pas un défaut de rendu ou de l'asset.
+- Preuve GPU et WorkshopGPU : 2/2 réussis sans avertissement, code 0 (TD04-20270101-084528). Instrumentation transitoire dans le test de preuve existant, conservée en texte local pour la reproductibilité ; le fichier C++ a été restauré byte à byte, SHA-256 C32587C70609B187CE0660613404591B255D03114EB8B683EA24BE16F14B914A. Les binaires de l'éditeur ont ensuite été recompilés depuis le source original.
+- Validation habituelle UE 5.5.4 Development Editor + RHI, même filtre de 39 tests que ARM015.01 (Inspection, Editor.Items.Inspection, ArmamentPreview, UI.Items.Inspection, ProductionBindings, WorkshopGPU, PIEEvidence) : 38 réussis, 1 réussi avec avertissements, 0 échec, 0 non exécuté, code 0 (TD04-20270101-084621). Isolation des SaveGames confirmée. PIEEvidence exerce notamment Examiner depuis l'inventaire, et les avertissements des refus intentionnels ; ne constitue pas une inspection visuelle fine des textures en jeu.
+- Les preuves et scripts utiles restent dans `Saved/DevTemp/ARM01502_PBRAudit/` (pbr_native.json, native_graph_links.json, texture_sampling.json, native_uv_triangles.json, Workshop, scripts). Les TGA intermédiaires régénérables ont été retirés après l'échantillonnage et la conservation des rapports ; les sources et assets originaux restent intacts.
+
+### Recette propriétaire ARM015.02 — N1
+
+- [x] Lame : acier usé crédible, gorge, grain, rayures et reflets acceptés en Studio.
+- [x] Garde, bagues : distinction métal/accents chauds et jonction avec la lame acceptées.
+- [x] Poignée : cuir mat et grain/spires lisibles, pas d'étirement gênant après raccourcissement.
+- [x] Pommeau : métal et reflets acceptés, sans aspect plastique ni jonction visible gênante.
+- [x] Deux faces et rotation 360° en Studio, contrôle du relief (normal map), des coutures et des raccords.
+- [x] Torche et Donjon : variations directionnelles et face en ombre acceptables, sans émission artificielle.
+- [x] Examiner depuis l'inventaire en PIE à N1 : même aspect de base, sans anomalie PBR visible.
+- [x] Accepter la conservation des trois textures et de MI_LongSword, AO neutre et résolutions actuelles comprises, comme base définitive N1 avant progression ARM015.03.
+
+Le propriétaire confirme explicitement le 01.01.2027 : « Recette ARM015.02 validée : 8/8. Procéder à la clôture documentaire, au commit et au push sur master. » Cette décision accepte les huit critères ci-dessus, dont les deux faces/rotation 360°, les trois éclairages et Examiner en PIE. Il ne s'agit pas d'une nouvelle campagne automatisée ou d'un relevé quantitatif individuel de chaque manipulation.
+
+### ARM015.02 — Clôture (01.01.2027)
+
+**Décision : PBR N1 accepté et à conserver intégralement.** Le résultat natif et artistique validé correspond au Static Mesh ARM015 de 118,09 cm (prise 16 cm), au slot Material_001, à MI_LongSword et aux trois textures BC et N 4096², ORM 2048², canal AO neutre (1). Les SHA-256 des quatre assets et de L_Dungeon sont inchangés par rapport à la preuve GPU et à la validation du 31.12.2026/01.01.2027. L'absence de modifications locales ARM015 a été confirmée avant clôture. Le même master partagé reste en service sans nouvelle substitution, émission ou correction d'exposition.
+
+Le registre passe uniquement PBR à Validated ; Geometry et Placement restent Validated. La base physique PBR de N1 est acceptée, mais le champ N1 et les recettes Contexts/Workshop/PIE intégrales restent Pending (progression et autres domaines non encore recettés). N2–N5, Motion, Audio, Niagara, Documentation globale et décision artistique globale ne sont pas anticipés.
+
+Les deux planches, la fiche et le registre constituent le lot documentaire de clôture, sans aucun asset ni code modifié durablement. Les sources d'auteur, rapports, captures natives et scripts de preuve utiles restent locaux. Les quatre modifications utilisateur hors périmètre (L_Dungeon et trois suppressions de pièges) sont préservées. Les avertissements et limites historiques de l'audit sont conservés ; la réception manuelle n'implique pas une mesure VRAM ni une preuve automatique de toutes les manipulations.
+
+**Prochain jalon : ARM015.03 — progression artistique intégrale N1–N5**, après validation Windows du commit de clôture. Conserver N1, puis préparer des masques spécifiques des composants de l'épée longue en respectant ses UV ; examiner le raccordement compatible avec ARM014.09 et LEVEL05.4 sans copier les masques ARM014 ni imposer ses valeurs. Aucun nouveau matériau, masque ou effet n'est créé dans le présent lot.
