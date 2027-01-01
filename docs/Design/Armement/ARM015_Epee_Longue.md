@@ -121,10 +121,10 @@ DA_ItemSystem et ses quatre catalogues restent l'autorité de résolution. Défi
 | ARM015.04 — placement | Validée 8/8 le 01.01.2027 |
 | ARM015.05 — SFX | Validée 8/8 le 01.01.2027 |
 | ARM015.06 — VFX/mouvement | Validée 8/8 le 01.01.2027 |
-| ARM015.07 — atelier/PIE | À traiter |
+| ARM015.07 — atelier/PIE | Validée 8/8 le 01.01.2027 |
 | ARM015.08 — clôture | Pending |
 
-ARM015.01 (géométrie), ARM015.02 (PBR), ARM015.03 (progression physique N1–N5), ARM015.04 (contextes), ARM015.05 (SFX) et ARM015.06 (Niagara et mouvement) sont acceptés, chacun 8/8, voir clôtures datées. La recette intégrale ARM015.07 (atelier/PIE), la documentation globale et la décision artistique globale restent ouvertes.
+ARM015.01 (géométrie), ARM015.02 (PBR), ARM015.03 (progression physique N1–N5), ARM015.04 (contextes), ARM015.05 (SFX), ARM015.06 (Niagara et mouvement) et ARM015.07 (recette intégrée atelier/PIE) sont acceptés, chacun 8/8, voir clôtures datées. Seules la documentation globale et la décision artistique globale ARM015.08 restent ouvertes.
 
 ## Sources
 
@@ -632,3 +632,69 @@ Observations : aucune. Le propriétaire valide les huit points, confirme la coh�
 Le registre passe Niagara et Motion à Validated ; tous les acquis ARM015.01 à ARM015.05 sont préservés. Documentation et Decision restent Pending jusqu'à la clôture globale. Le commit atomique contient uniquement DA_ActionPresentationCatalogue, GridArmamentFXSwordsTests, GridEditorItemWorkshopTests, cette fiche et le registre. La carte L_Dungeon et les trois suppressions de pièges du propriétaire sont exclues ; les 66 empreintes protégées et sept sauvegardes ont été revérifiées sans différence avant publication. Les preuves et scripts reproductibles ARM015.06 restent sous Saved/DevTemp/ARM01506_VFX, hors Git ; les statuts Windows du SHA publié attestent séparément la validation technique.
 
 **Prochain jalon : ARM015.07 — Recette intégrée atelier et PIE.** Contrôler l'ensemble des acquisitions géométriques, PBR, N1–N5, représentation, SFX, effets et cadence dans les contextes pertinents, sans rouvrir les décisions déjà acceptées sauf anomalie démontrée, ni modifier les mécaniques de combat.
+
+## ARM015.07 — Recette intégrée atelier et PIE (01.01.2027)
+
+### Périmètre
+
+Base locale et distante : 1bd752ea5247191af94471fcc51ff965c7cf469f (ARM015.06 clos, UE5.5.4/SilentTask et UE5.5.4/LocalAuto SUCCESS ; 2 118/2 118 tests Automation, dont 49 avec avertissements). Ce jalon vérifie la cohérence globale de l'arme, et non la redéfinition de ses composants. Toutes les valeurs et recettes ARM015.01 à ARM015.06 sont acquises : géométrie 25 × 3,28 × 118,09 cm, prise 16 cm, PBR N1, progression des quatre zones N1–N5, placement, manipulation, 28 SFX, contact Niagara et cadence. Aucune ressource ni aucun code de production n'est modifié. Les contrôles existants et le véritable parcours PIE sont réexécutés sur le SHA publié, dans la copie locale et des UserDir isolés, sans relancer la suite intégrale qui régénérait les pièges supprimés par le propriétaire. Les décisions artistiques ne sont rouvertes qu'en cas d'anomalie démontrée.
+
+### Contrôles techniques intégrés
+
+| UE 5.5.4 | Rapport | Résultat |
+|---|---|---|
+| Development Editor + Inspection runtime/atelier, ArmamentPreview, FX01, SpatialRef01 | TD04-20270101-204704 | 42 succès + 1 avec avertissement connu NoValidDropCell |
+| Game.UI.Items.Inspection.WorkshopGPU | TD04-20270101-204728 | 1/1 ; 14 objets/niveaux dont ARM014 et ARM015 N1–N5, pixels visibles et paramètres natifs contrôlés |
+| Game.UI.Items.Inspection.LongSwordContextsGPU | TD04-20270101-204753 | 1/1 ; 20 captures des quatre contextes Examen, Sol, Décor, Vol × N1–N5 |
+| Game.UI.Items.Inspection.PIEEvidence | TD04-20270101-204820 | 1/1 avec avertissements intentionnels des chemins de refus d'Examiner |
+
+Total : 46/46 tests, 44 sans avertissement et 2 avec avertissements, 0 échec, 0 non exécuté. Les trois tests RHI ont été exécutés dans trois processus distincts. Le harness a vérifié l'isolation des sauvegardes à chaque passage. Les contrôles confirment les dimensions et axes, matériau N1 exact, paramètres N2–N5, résolveur et références canoniques, icône native carrée, comparateur/lecture de l'atelier, prévisualisation et manipulation de l'éditeur, absence de Main persistante et Vol générique existant. Les captures techniques à cadrage fixe sont des preuves de rendu, non une inspection rapprochée de la finition ; celle-ci reste comprise dans la recette propriétaire.
+
+Le parcours réel PIE ouvre Examiner depuis l'inventaire, revient à la caméra et à l'inventaire initiaux, équipe/déséquipe MainHand, dépose et ramasse chaque exemplaire au même GUID et au même niveau. Deux niveaux, N1 et N5, conservent l'échelle, la collision physique, les matériaux et la masse Chaos 0,577 kg. Le poids joueur 1,7 kg reste inchangé. La pose basculée et la vitesse linéaire inférieure à 10 cm/s sont contrôlées, sans exiger l'immobilité absolue de Chaos.
+
+| Niveau | Dimensions projetées au repos pratique (cm) | Vitesse (cm/s) |
+|---|---|---:|
+| N1 | 119,870 × 61,797 × 4,312 | 3,566 |
+| N5 | 119,095 × 29,654 × 11,436 | 9,546 |
+
+L'un des objets a roulé au-delà de la portée : la fixture temporaire s'est rapprochée avant le véritable ramassage, conformément au comportement déjà documenté en ARM015.04. Aucune modification de la portée ni de la physique. Huit captures de scène PIE et six captures UI sont produites (Inventaire, Examiner, Équipée et Sol, N1/N5, UI hors Sol). Les tests ARM014 et les effets de prestige de référence restent opérationnels.
+
+### Combat réel PIE D3D12
+
+Réexécution de la recette native ARM015.06 (même fixture transitoire, sans changement des mécaniques ni assets), arme MainHand et torche secondaire, dans quatre sessions PIE isolées sur L_Dungeon. Six frappes : quatre touchers mortels (dont un critique) et deux ratés. Le toucher non mortel déjà observé et accepté en ARM015.06 reste une preuve distincte ; il n'a pas été obtenu dans ce nouvel échantillon.
+
+| Orientation | Niveau | Cible | Résultat | Offset Contact (cm, arrondi) |
+|---|---|---|---|---:|
+| Est | N1 | RatGiant | Raté, mortel | 5,001 |
+| Ouest | N5 | RatGiant | Mortel | 4,989 |
+| Nord | N1 | GoblinThrower | Raté, mortel critique | 4,997 |
+| Sud | N5 | GoblinThrower | Mortel | 5,004 |
+
+Un seul NS_Impact_Generic_01 détaché et actif à chaque toucher, Physics Asset dans les quatre cas, vers la source ; aucun Niagara au raté ni au départ, aucun sillage ni acteur d'épée tenu. Les douze événements de présentation (six départs, six résolutions) sélectionnent un Swing Standard, puis Swing Fast au raté ou Impact Flesh/Critical Flesh au toucher, sans double impact. Les essais automatisés utilisent -NoSound : ils attestent le routage, pas l'écoute ni l'équilibre perceptif. Les recettes auditive ARM015.05 et audiovisuelle ARM015.06 sont acquises ; leur cohérence en conditions réelles est confirmée par la recette propriétaire ARM015.07 ci-dessous.
+
+### Conservation et preuves
+
+70 empreintes SHA-256 protégées revérifiées après l'ensemble des essais, dont les 66 ressources/cartes protégées en ARM015.06, DA_ActionPresentationCatalogue, les deux tests et le registre. Aucune différence. Les sept sauvegardes joueur et les quatre modifications locales (L_Dungeon et trois suppressions de pièges) sont strictement conservées. La copie PIE de combat est fermée sans sauvegarde d'asset ; seules les deux sauvegardes de fixture créées dans son UserDir isolé ont été retirées. Les essais et les captures restent dans Saved/DevTemp/ARM01507_Integrated (targeted, WorkshopGPU, ContextsGPU, PIEEvidence, Combat) ; les sorties des tests natifs conservent le sous-répertoire historique DevTemp/ARM01504_Contexts dans chaque UserDir. Les preuves ne sont pas versionnées.
+
+### Recette intégrée propriétaire — validée (8/8 le 01.01.2027)
+
+Dans Fenêtre > Atelier d'objets, sélectionner ARM015. Conserver Source et ne pas appliquer de proposition. Vérifier les acquisitions de façon intégrée, puis jouer une partie PIE de recette distincte. Ne pas modifier la carte ni écraser une sauvegarde personnelle.
+
+- [x] Atelier : géométrie, proportions, silhouette à une main, PBR N1 ; rotations et comparaison ARM014.
+- [x] Progression N1–N5 : lame, garde/bagues, cuir, pommeau ; Studio/Torche/Donjon, A/B et retour exact N1.
+- [x] Contextes : Examen, Sol, Décor, Vol générique, échelle/pose cohérentes ; Main persistante non applicable, manipulation dans l'éditeur de donjon sans altérer le profil.
+- [x] Lecture de frappe en atelier : départ/raté/impacts/critique, écoute équilibrée des variantes, un burst Contact sur toucher, pas de burst sur raté, pas de sillage ni d'épée flottante, cadence cohérente.
+- [x] PIE inventaire/Examiner : icône lisible, N1 et N5, rendu fidèle, navigation/rotation, fermeture et retour à l'inventaire et à la caméra.
+- [x] PIE équipement à une main, torche secondaire, déséquipement, dépôt et ramassage N1/N5 : objet unique, niveau et rendu conservés, physique et portée habituelles.
+- [x] PIE combat rat/gobelin : frappes normales, ratés, mortels et critique si obtenu ; impact sur la surface, cohérence audio-visuelle et cadence, aucune arme flottante ni régression de la torche.
+- [x] Synthèse : comparer ARM014, retour N1 et réouverture Examiner ; identité et qualité artistique globale ARM015 cohérentes avec toutes les acquisitions.
+
+Observations : aucune. Le propriétaire valide les huit points : géométrie et PBR, progression intégrale et comparaison A/B, quatre contextes et manipulation dans l'éditeur, lecture SFX/Niagara, parcours inventaire/Examiner, équipement et torche secondaire, dépôt/ramassage avec conservation de l'identité et du niveau, combat PIE rat/gobelin et cohérence artistique sans régression ARM014. Il demande la clôture documentaire, le commit et le push sur master.
+
+### Clôture ARM015.07 (01.01.2027)
+
+**Décision : recette intégrée atelier et PIE 8/8 acceptée, sans observation.** Conserver intégralement les acquisitions ARM015.01 à ARM015.06 ; aucune correction C++, ressource native ou mécanique de combat requise. Les 46 tests ciblés réussis (44 sans avertissement, 2 avec avertissements expliqués), les captures des quatre contextes × cinq niveaux, le parcours Examiner/équipement/dépôt/ramassage N1/N5 et les six frappes PIE contrôlées complètent la recette propriétaire. Le nouveau parcours de combat n'a pas produit de toucher non mortel ; celui d'ARM015.06 reste une preuve distincte. Le contrôle perceptif des sons relève du propriétaire, les essais isolés de combat étant exécutés sans son.
+
+Les champs Workshop et PIE du registre restent Validated et leur validation intégrée est désormais explicitement documentée. Documentation et Decision restent Pending jusqu'à ARM015.08. Le commit atomique ne porte que sur cette fiche et le registre, sans modification du code ni des assets. Avant cette écriture documentaire, les 70 empreintes protégées étaient identiques à celles du début d'ARM015.07 ; six des sept sauvegardes joueur étaient identiques et la version actuelle de GrimrockParty_AutoCombat.sav, modifiée depuis les essais techniques, est préservée. L_Dungeon et les trois suppressions locales de pièges sont exclues du commit. Les rapports, captures et preuves techniques utiles restent conservés hors Git sous Saved/DevTemp/ARM01507_Integrated ; deux sauvegardes de fixture isolées avaient été retirées après les essais. La validation intégrale du SHA publié est attestée séparément par les statuts Windows, dans le worktree isolé.
+
+**Prochain jalon : ARM015.08 — Clôture artistique globale.** Conclure le cycle ARM015.01 à ARM015.07, vérifier la cohérence de la documentation et du registre, prononcer la décision artistique globale et préserver tous les acquis.
