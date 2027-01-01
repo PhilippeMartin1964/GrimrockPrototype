@@ -1,6 +1,6 @@
 # ARM015 — Épée longue
 
-**ARM015.01 — géométrie et proportions : recette propriétaire validée 8/8 le 01.01.2027**
+**ARM015.08 — Acceptation artistique globale définitive le 01.01.2027.** Sept recettes propriétaire 8/8, soit 56/56 critères cumulés. Voir la clôture en fin de fiche pour les preuves et le contrôle distinct des justificatifs de licence avant une éventuelle diffusion commerciale.
 
 Base examinée : `962a713f6ace40145e03aa95707af4912b0608d3`. WORKSHOP-UI01 à UI09 clôturés. Référence [ARM014](ARM014_Epee_Droite.md), recette artistique 7/7, SHA SPATIAL-REF01 `0ec0ec0ee50a15aeef5bbec702ce1ac325580c05` : quatre statuts Windows SUCCESS vérifiés. Relevé documentaire initial du 12.12.2026 ; depuis, géométrie native révisée et acceptée (voir historique et clôture). Aucun code ni mécanique modifié.
 
@@ -19,11 +19,11 @@ Fiche structurée suivant les 12 rubriques de [DESIGN01](ARMEMENT_DESIGN01_FICHE
 | ClassId manifeste | Warrior | Warrior |
 | ActionId | Attack_StraightSword_01 | Attack_LongSword_01 |
 | MigrationPresentationId | PRES_ARM014 | PRES_ARM015 |
-| Acceptation artistique | Acquise | Pending |
+| Acceptation artistique | Acquise | Acquise (ARM015.08, 01.01.2027) |
 
-Source : manifeste de production et matrice FX01. Le test `Grimrock.RPG.ARMEMENT01.10.3.ProductionBindings` exerce les identités, la liaison MainHand, l'icône et le mesh. La clé MigrationPresentationId n'est pas une autorité runtime : vérifier l'action/présentation réellement résolue dans l'atelier. Les deux anciens chemins de définition sous Core/DataAssets/Weapons du manifeste ne figurent plus dans l'arbre ; les packages canoniques existent sous Core/DataAssets/Items/Definitions. Écart documentaire consigné, sans changement de manifeste ni restauration de package historique. Description FR/EN, nom EN, WeightKg et Tags : à relever dans la définition native. ClassId indique une orientation, pas une nouvelle restriction.
+Source : manifeste de production et matrice FX01. Le test `Grimrock.RPG.ARMEMENT01.10.3.ProductionBindings` exerce les identités, la liaison MainHand, l'icône et le mesh. La clé MigrationPresentationId n'est pas une autorité runtime : vérifier l'action/présentation réellement résolue dans l'atelier. Les deux anciens chemins de définition sous Core/DataAssets/Weapons du manifeste ne figurent plus dans l'arbre ; les packages canoniques existent sous Core/DataAssets/Items/Definitions. Écart documentaire consigné, sans changement de manifeste ni restauration de package historique. Poids déclaré : 1,7 kg (relevé natif). Le nom FR « Épée longue » est confirmé ; le nom EN, les descriptions FR/EN et les Tags restent des données de la définition canonique, sans nouvelle décision artistique ni écriture dans ce lot. ClassId indique une orientation, pas une nouvelle restriction.
 
-**Intention proposée** : lame plus longue et silhouette distincte de l'épée droite, acier travaillé, sensation de poids plus marquée, univers médiéval fantastique sobre. Conserver les formes et motifs réellement présents. Ne pas changer le maniement à une main, les statistiques ni imposer une longueur chiffrée arbitraire.
+**Intention artistique acceptée** : lame plus longue et silhouette distincte de l'épée droite, acier travaillé, sensation de poids plus marquée, univers médiéval fantastique sobre. Conserver les formes et motifs réellement présents. Ne pas changer le maniement à une main, les statistiques ni imposer une longueur chiffrée arbitraire.
 
 ## 02 — Géométrie, fabrication et import (ARM015.01)
 
@@ -34,10 +34,10 @@ Source : manifeste de production et matrice FX01. Le test `Grimrock.RPG.ARMEMENT
 | LOD0 | 30 493 triangles / 20 289 sommets | 5 840 triangles / 3 777 sommets |
 | UV / slots | UV0, Material_001 | UV0, Material_001 |
 | Origine | pointe Z=0, pommeau Z=90 cm | pointe à (0,0,0) à la précision utile, pommeau Z=118,09 cm |
-| Sockets | Motion_Grip (0,0,77) cm ; FX_BladeTip à l'origine | aucun ; besoin fonctionnel à vérifier |
+| Sockets | Motion_Grip (0,0,77) cm ; FX_BladeTip à l'origine | aucun ; aucun besoin fonctionnel démontré dans les recettes de présentation |
 | WorldMesh / EquippedMesh / transform | même mesh, transform local identité documenté | WorldMesh natif, EquippedMesh nul (repli WorldMesh), transform identité |
 | Matériau | MI_StraightSword | MI_LongSword ; M_GrimrockSurface_Master, Material_001 |
-| Source Blender/FBX et droits | voir fiche ARM014 | FBX local conservé ; variante ARM01501_Poignee16cm (voir ci-dessous) ; droits/source de création à renseigner |
+| Source Blender/FBX et droits | voir fiche ARM014 | Sources locales Meshy (12.12.2026), adaptation Blender ARM01501_Poignee16cm et textures conservées ; justificatifs de licence à contrôler avant diffusion commerciale (ARM015.08) |
 
 Contrôler les deux faces, silhouette, normales, échelle dans une cellule de 200 cm, contact et clipping en Sol/Décor. L'AABB affichée est celle du composant ; une pose tournée peut fausser la longueur intrinsèque. Noter les axes et la pose. Ne pas refabriquer le mesh si ces contrôles sont satisfaisants.
 
@@ -72,7 +72,7 @@ Réglage ARM015 accepté : bornes N5 delta rugosité lame −0,22 ; garde, cuir 
 
 ## 05 — Représentation, placement et manipulation (ARM015.04)
 
-Contrôler Examen, Sol, Décor, Main selon disponibilités réelles ; pas de projectile inventé. Pivot, axes, pose, collision, taille dans une cellule, clipping, icône lisible à 48 × 48, mesh équipé et rendu réel. La vue Main de l'atelier ne constitue pas une animation de bras. Réutiliser SPATIAL-REF01 et conserver les placements corrects. Ne pas modifier L_Dungeon.
+Recettes ARM015.04 et ARM015.07 acceptées. Examen, Sol, Décor et Vol générique contrôlés N1–N5 ; Main persistante non applicable. Pivot, axes, pose, collision, taille dans une cellule, icône à 48 × 48, équipement, déséquipement, dépôt et récupération N1/N5 sont acceptés. Conserver les placements et l'identité de l'objet ; pas de projectile spécifique inventé ni d'épée flottante. Réutiliser SPATIAL-REF01 ; aucune modification de L_Dungeon.
 
 ## 06 — Mécaniques et usage (lecture seule)
 
@@ -100,7 +100,7 @@ FX01 documente les deux épées pilotes : Standard au départ, Fast au raté, qu
 
 ## 09 — Mouvement et cadence (ARM015.06/07)
 
-**Mouvement et cadence validés 8/8 dans ARM015.06 le 01.01.2027.** MotionStyle=None, bAnimateHeldItem=false, MotionDurationSeconds=0,18, ImpactDelaySeconds=0,16, RecoveryDelaySeconds=0,18, offsets de mouvement nuls, FeedbackDurationSeconds=1,25. La présentation ne fait pas apparaître d'épée flottante, la torche secondaire reste stable. La séquence authorée se termine à 0,34 s ; une frappe simple réelle émet l'impact à la résolution. Ne modifier ni les délais ni les mécaniques. ARM015.07 vérifiera la cohérence intégrée des acquisitions dans l'atelier et en PIE.
+**Mouvement et cadence validés 8/8 dans ARM015.06 le 01.01.2027.** MotionStyle=None, bAnimateHeldItem=false, MotionDurationSeconds=0,18, ImpactDelaySeconds=0,16, RecoveryDelaySeconds=0,18, offsets de mouvement nuls, FeedbackDurationSeconds=1,25. La présentation ne fait pas apparaître d'épée flottante, la torche secondaire reste stable. La séquence authorée se termine à 0,34 s ; une frappe simple réelle émet l'impact à la résolution. Ne modifier ni les délais ni les mécaniques. ARM015.07 a confirmé 8/8 la cohérence intégrée des acquisitions dans l'atelier et en PIE.
 
 ## 10 — Examen 3D et atelier
 
@@ -122,9 +122,9 @@ DA_ItemSystem et ses quatre catalogues restent l'autorité de résolution. Défi
 | ARM015.05 — SFX | Validée 8/8 le 01.01.2027 |
 | ARM015.06 — VFX/mouvement | Validée 8/8 le 01.01.2027 |
 | ARM015.07 — atelier/PIE | Validée 8/8 le 01.01.2027 |
-| ARM015.08 — clôture | Pending |
+| ARM015.08 — clôture | Acceptation artistique globale définitive le 01.01.2027 ; contrôle de licence distinct avant diffusion commerciale |
 
-ARM015.01 (géométrie), ARM015.02 (PBR), ARM015.03 (progression physique N1–N5), ARM015.04 (contextes), ARM015.05 (SFX), ARM015.06 (Niagara et mouvement) et ARM015.07 (recette intégrée atelier/PIE) sont acceptés, chacun 8/8, voir clôtures datées. Seules la documentation globale et la décision artistique globale ARM015.08 restent ouvertes.
+ARM015.01 (géométrie), ARM015.02 (PBR), ARM015.03 (progression physique N1–N5), ARM015.04 (contextes), ARM015.05 (SFX), ARM015.06 (Niagara et mouvement) et ARM015.07 (recette intégrée atelier/PIE) sont acceptés, chacun 8/8, voir clôtures datées. La documentation du cycle artistique et la décision globale ARM015.08 sont clôturées ; le contrôle des justificatifs de licence avant une éventuelle diffusion commerciale ne constitue pas une réouverture artistique.
 
 ## Sources
 
@@ -698,3 +698,58 @@ Observations : aucune. Le propriétaire valide les huit points : géométrie et 
 Les champs Workshop et PIE du registre restent Validated et leur validation intégrée est désormais explicitement documentée. Documentation et Decision restent Pending jusqu'à ARM015.08. Le commit atomique ne porte que sur cette fiche et le registre, sans modification du code ni des assets. Avant cette écriture documentaire, les 70 empreintes protégées étaient identiques à celles du début d'ARM015.07 ; six des sept sauvegardes joueur étaient identiques et la version actuelle de GrimrockParty_AutoCombat.sav, modifiée depuis les essais techniques, est préservée. L_Dungeon et les trois suppressions locales de pièges sont exclues du commit. Les rapports, captures et preuves techniques utiles restent conservés hors Git sous Saved/DevTemp/ARM01507_Integrated ; deux sauvegardes de fixture isolées avaient été retirées après les essais. La validation intégrale du SHA publié est attestée séparément par les statuts Windows, dans le worktree isolé.
 
 **Prochain jalon : ARM015.08 — Clôture artistique globale.** Conclure le cycle ARM015.01 à ARM015.07, vérifier la cohérence de la documentation et du registre, prononcer la décision artistique globale et préserver tous les acquis.
+
+## ARM015.08 — Clôture artistique globale (01.01.2027)
+
+**Décision explicite du propriétaire : ARM015 définitivement accepté sur le plan artistique.** Le propriétaire confirme cette décision après les sept recettes individuelles sans observation et demande de vérifier les justificatifs de licence avant toute diffusion commerciale si nécessaire. La décision ne constitue ni une attestation de droits commerciaux ni une modification de l'arme.
+
+### Synthèse des recettes et références publiées
+
+| Jalon | Périmètre accepté | Recette | Commit master |
+|---|---|---:|---|
+| ARM015.01 | Géométrie, proportions à une main, collision et conservation du mesh | 8/8 | 5b6746d3 |
+| ARM015.02 | Base PBR N1, textures et matériaux | 8/8 | f8d7573e |
+| ARM015.03 | Progression intégrale N1–N5, quatre zones et trois éclairages | 8/8 | 3c4c7b85 |
+| ARM015.04 | Contextes, icône, équipement, placement et manipulation | 8/8 | e747f669 |
+| ARM015.05 | Souffles, ratés, impacts et critiques | 8/8 | 182bfce1 |
+| ARM015.06 | Niagara Contact, mouvement et cadence | 8/8 | 1bd752ea |
+| ARM015.07 | Recette intégrée atelier et PIE, non-régression ARM014 | 8/8 | 6e8fb3d3 |
+| **Total** | **Sept recettes acceptées, critères cumulés** | **56/56** | |
+
+Les deux statuts UE5.5.4/SilentTask et UE5.5.4/LocalAuto sont SUCCESS sur chacun de ces sept SHA (revérifiés lors de la clôture). La base artistique finale est 6e8fb3d306c2d559b22d5ddad03494d2a7cebbd9 : Development Editor et Shipping réussis ; 2 118/2 118 tests Grimrock, dont 2 069 sans avertissement et 49 avec avertissements, zéro échec et zéro non exécuté. Le rapport intégré ARM015.07 comporte également 46/46 tests ciblés (2 avec avertissements), preuves GPU et parcours en PIE. Les dix planches illustrant ARM015.01 à ARM015.04 référencées dans la fiche sont versionnées et présentes. La validation Windows du commit documentaire ARM015.08 sera attestée séparément sur son propre SHA.
+
+### Référence artistique à conserver
+
+| Domaine | Référence définitive |
+|---|---|
+| Identité | ARM015 / Weapon_LongSword_01 / VIS_LongSword_01 / Attack_LongSword_01 / PRES_ARM015 ; MeleeOneHand, MainHand ; poids joueur 1,7 kg |
+| Mesh | SM_Weapon_LongSword_01 ; X 25,00 cm, Y 3,28 cm, Z 118,09 cm ; prise 16,00 cm ; pointe à l'origine, pommeau +Z, quatre convexes simples, UV0 et slot Material_001 |
+| PBR N1 | MI_LongSword ; BC et normale 4096², ORM 2048² avec AO neutre ; conservation du master commun et des trois textures |
+| Finitions | MI_LongSword_Progression, masques propres à ARM015 ; delta roughness lame N5 −0,22, garde/cuir/pommeau 1,00 ; gravure ×1 et dorure 0 ; interpolation commune, N1 neutre |
+| Représentation | Examen, Sol, Décor et Vol générique N1–N5 ; pas de Main persistante ; icône lisible à 48 × 48 ; équipement/dépôt/ramassage N1 et N5 acceptés, tilt Chaos 2°, masse Chaos 0,577 kg, portée de ramassage 200 cm conservée |
+| Audio | 28 SoundWaves distinctes : sept familles × quatre variantes ; départ Standard, raté Fast, impact unique Generic/Flesh/Metal/Wood ou Critical Flesh selon le résultat |
+| Niagara | NS_Impact_Generic_01 partagé ; Contact +5 cm vers l'extérieur, échelle 1, non attaché ; aucun impact au raté, aucun sillage |
+| Mouvement | MotionStyle=None, bAnimateHeldItem=false ; 0,16 s avant contact puis 0,18 s de retour ; torche secondaire stable ; pas d'épée flottante |
+| Prestige et enchantement | Aucune aura ajoutée à ARM015 ; progression physique acceptée sans empiéter sur de futurs enchantements ou pierres. Ne pas étendre sans décision explicite l'aura pilote ARM014. |
+
+Les quatre catalogues natifs et DA_ItemSystem restent l'autorité ; ce tableau est un relevé documentaire des décisions, pas une table de configuration runtime. Les statistiques, dés, coûts, mains et règles de combat ne sont pas modifiés. La recette confirme les transferts au même GUID et au même niveau ; les relectures natives et les tests généraux Save/Continue relèvent de leurs preuves respectives, pas d'une nouvelle campagne de rechargement de chaque exemplaire ARM015 ni d'un nouveau packaging. Les essais PIE automatisés de combat, sans son, attestent le routage et non l'écoute ; la confirmation perceptive est celle du propriétaire. Aucun nouveau test de rendu n'est ajouté à ARM015.08.
+
+### Traçabilité des sources et contrôle avant diffusion
+
+| Ressource | Source/provenance établie | Contrôle documentaire restant |
+|---|---|---|
+| Mesh et PBR ARM015 | Export local Meshy du 12.12.2026, dossier Meshes/Swords/Meshy_AI_SM_Longsword_AI_Ready_20261212_texture_fbx : FBX, BC, normale, metallic, roughness ; ORM repackée et variante Blender ARM01501_Poignee16cm conservées | Conserver les justificatifs de création et de licence du compte utilisé, et confirmer les droits de diffusion selon les conditions applicables à la génération. |
+| Masques et progression | Relief et UV de l'arme conservés ; masques produits localement dans ARM015.03, gravure neutre | Aucun média tiers supplémentaire introduit par ce jalon. |
+| Icône | Ressource native T_Weapon_LongSword_01 ; icône existante conservée et expertisée en ARM015.04 | Compléter la provenance de l'image source si elle n'est pas déjà archivée par le propriétaire. |
+| SFX | [Manifeste ElevenLabs SFX01](../ARMEMENT_SFX01_ELEVENLABS_IMPORT_MANIFEST.md) et son CSV des exports ; 28 ressources natives existantes, dont quatre impacts Generic partagés (provenance précise à compléter si non retrouvée dans les sources de production) | Vérifier les justificatifs de création et les conditions/licences applicables aux sons effectivement utilisés avant diffusion commerciale. |
+| VFX et matériaux partagés | Système Niagara et master existants du projet, sans création ni import supplémentaire lors de la clôture | Vérifier les éventuels droits tiers dans le contrôle transversal de diffusion du projet. |
+
+Les sources Meshy et textures sont présentes sur le poste local ; les fichiers d'import source hors Git restent protégés et ne sont pas dupliqués. La fiche distingue le rendu artistique définitif, accepté, de l'autorisation de redistribution : aucun justificatif d'abonnement ou de licence commerciale n'a été vérifié lors de cette clôture. Conformément à la confirmation expresse du propriétaire, la vérification des droits avant une éventuelle diffusion commerciale est un contrôle distinct et ne bloque pas l'acceptation artistique du prototype. Ne pas présenter la licence comme acquise sans preuve.
+
+### Registre et conservation
+
+Documentation = Validated pour le dossier artistique consolidé ; Decision = Accepted, les neuf autres domaines et les cinq niveaux restent Validated. Le manifeste de production comporte 22 actifs et correspond exactement aux 22 identités du registre ; ARM014 et ARM015 forment désormais les deux acceptations artistiques globales (2/22). Les 20 autres décisions ne changent pas. L'écart historique des chemins de définition du manifeste reste signalé en §01 et ne justifie pas de migration dans ce jalon.
+
+Avant clôture, 69 empreintes des ressources, du code de test et de la carte protégés lors d'ARM015.07 concordent encore ; le 70e fichier (registre) ne change que pour cette décision documentaire. Les sept sauvegardes présentes au début de la clôture sont préservées ; les trois suppressions locales de pièges et L_Dungeon restent hors commit. Aucun code ni package Unreal modifié, aucune réimportation, aucun nouveau worktree ou projet temporaire ; les preuves uniques et scripts reproductibles des recettes précédentes demeurent hors Git sous Saved/DevTemp/ARM015*, les planches de référence sont conservées dans le dépôt. Aucune suppression de source utilisateur.
+
+**ARM015.01 à ARM015.08 : cycle artistique achevé.** ARM015 peut servir, avec ARM014, de référence pour le traitement des autres armes. Chaque nouvelle arme conserve sa géométrie propre, ses profils et sa recette individuelle ; aucune duplication automatique des proportions, masques ou choix de prestige.
