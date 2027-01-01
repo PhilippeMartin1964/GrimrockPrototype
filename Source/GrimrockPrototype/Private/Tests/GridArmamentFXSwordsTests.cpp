@@ -2,8 +2,12 @@
 
 #include "Misc/AutomationTest.h"
 
+#include "GridCanonicalWeightTestWorld.h"
 #include "NiagaraSystem.h"
 #include "Runtime/Combat/GridAttackPresentationReadModel.h"
+#include "Runtime/Combat/GridPlayerAttackPresentationComponent.h"
+#include "Runtime/Combat/GridTurnManagerComponent.h"
+#include "Runtime/Monsters/GridMonsterActor.h"
 #include "Runtime/Monsters/GridMonsterDefinitionAsset.h"
 #include "Sound/SoundBase.h"
 #include "Tests/GridCanonicalRegistryFixture.h"
@@ -71,6 +75,126 @@ bool FGridArmamentFXSwordsTest::RunTest(const FString&)
 		TestEqual(TEXT("Exposed rat body has an authored material"), Rat->BodyImpactSurface, EGridAttackImpactSurface::Flesh);
 	}
 	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FGridLongSwordSFXTest, "Grimrock.RPG.ARMEMENT.FX01.LongSwordSFX", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridLongSwordSFXTest::RunTest(const FString&)
+{
+	const FGridCanonicalWeightTestWorld Fixture({});
+	if (!TestTrue(TEXT("Isolated world with production registry"), Fixture.World && Fixture.Scope.Registry && Fixture.Scope.Registry->IsConfigured()))
+		return false;
+
+	AActor* Owner = Fixture.World->SpawnActor<AActor>();
+	AGridMonsterActor* Target = Fixture.World->SpawnActor<AGridMonsterActor>();
+	if (!TestNotNull(TEXT("Presentation owner"), Owner) || !TestNotNull(TEXT("Target fixture"), Target))
+		return false;
+	auto* TurnManager = NewObject<UGridTurnManagerComponent>(Owner);
+	auto* Presentation = NewObject<UGridPlayerAttackPresentationComponent>(Owner);
+	Presentation->bNativeAudioPlaybackEnabled = false;
+	Presentation->bNativeVFXSpawnEnabled = false;
+	Presentation->bNativeFeedbackEnabled = false;
+	if (!TestTrue(TEXT("Production presentation delegates connected"), Presentation->InitializePresentation(TurnManager)))
+		return false;
+
+	// Synthetic results exercise presentation only; no damage or combat mechanics are altered.
+	auto* Body = NewObject<UGridMonsterDefinitionAsset>(Target);
+	Target->MonsterDefinition = Body;
+	FGridPlayerAttackRequest Request;
+	Request.OffensiveItemDefinitionId = TEXT("Weapon_LongSword_01");
+	Request.OffensiveEquipmentSlot = EGridEquipmentSlot::MainHand;
+	Request.AttackId = TEXT("Attack_LongSword_01");
+	Request.PresentationSource.ActionId = Request.AttackId;
+	Request.PresentationSource.RuntimeObjectId = FGuid::NewGuid();
+
+	struct FCue
+	{
+		const TCHAR* Stem;
+		FGridPlayerAttackAudioDefinition FGridPlayerAttackPresentationProfile::* Channel;
+	};
+	const FCue Cues[] = { { TEXT("Swing_Standard"), &FGridPlayerAttackPresentationProfile::AttackAudio },
+		{ TEXT("Swing_Fast"), &FGridPlayerAttackPresentationProfile::ImpactMissAudio },
+		{ TEXT("Impact_Generic"), &FGridPlayerAttackPresentationProfile::ImpactHitAudio },
+		{ TEXT("Impact_Flesh"), &FGridPlayerAttackPresentationProfile::ImpactFleshAudio },
+		{ TEXT("Impact_Metal"), &FGridPlayerAttackPresentationProfile::ImpactMetalAudio },
+		{ TEXT("Impact_Wood"), &FGridPlayerAttackPresentationProfile::ImpactWoodAudio },
+		{ TEXT("Critical_Flesh"), &FGridPlayerAttackPresentationProfile::CriticalAudio } };
+
+	for (int32 Level = 1; Level <= 5; ++Level)
+	{
+		Request.PresentationSource.ItemLevel = Level;
+		FGridPlayerAttackPresentationProfile Profile;
+		if (!TestTrue(TEXT("ARM015 resolves from its physical action at every level"),
+				FGridAttackPresentationReadModel::TryResolve(Fixture.Scope.Registry, Request, Profile)))
+			return false;
+		TestEqual(TEXT("Critical replacement restricted to flesh"), Profile.CriticalAudioSurface, EGridAttackImpactSurface::Flesh);
+		for (const FCue& Cue : Cues)
+		{
+			const auto& Audio = Profile.*Cue.Channel;
+			if (!TestEqual(Cue.Stem, Audio.Sounds.Num(), 4))
+				return false;
+			for (int32 Variant = 0; Variant < 4; ++Variant)
+			{
+				const FString Expected = FString::Printf(TEXT("SFX_Sword_%s_%02d"), Cue.Stem, Variant + 1);
+				TestEqual(TEXT("Each distinct sound resolves"), GetNameSafe(Audio.Sounds[Variant].LoadSynchronous()), Expected);
+			}
+		}
+
+		struct FCase
+		{
+			bool bHit;
+			bool bCritical;
+			EGridAttackImpactSurface Surface;
+			int32 Health;
+			int32 Armor;
+			int32 MagicArmor;
+			int32 CueIndex;
+		};
+		const FCase Cases[] = { { false, false, EGridAttackImpactSurface::Flesh, 0, 0, 0, 1 }, { true, false, EGridAttackImpactSurface::Flesh, 2, 0, 0, 3 },
+			{ true, true, EGridAttackImpactSurface::Flesh, 4, 0, 0, 6 }, { true, false, EGridAttackImpactSurface::Metal, 2, 0, 0, 4 },
+			{ true, true, EGridAttackImpactSurface::Wood, 4, 0, 0, 5 }, { true, false, EGridAttackImpactSurface::Unknown, 2, 0, 0, 2 },
+			{ true, true, EGridAttackImpactSurface::Flesh, 1, 1, 0, 2 }, { true, false, EGridAttackImpactSurface::Metal, 0, 2, 0, 2 },
+			{ true, false, EGridAttackImpactSurface::Flesh, 0, 0, 2, 2 } };
+		for (const FCase& Case : Cases)
+		{
+			Body->BodyImpactSurface = Case.Surface;
+			Request.RequestId = FGuid::NewGuid();
+			const int32 Before = Presentation->AudioPlaybackRequestCount;
+			TurnManager->OnPlayerAttackRequested.Broadcast(Request);
+			const auto& Start = Presentation->LastPresentationRequest;
+			TestTrue(TEXT("Attack requests an authored swing"),
+				Start.Event == EGridPlayerAttackPresentationEvent::Attack &&
+					Profile.AttackAudio.Sounds.ContainsByPredicate(
+						[&Start](const auto& Sound)
+						{
+							return Sound.Get() == Start.ResolvedSound.Get();
+						}));
+			TestEqual(TEXT("One start audio request"), Presentation->AudioPlaybackRequestCount, Before + 1);
+
+			FGridAttackResult Result;
+			Result.bHit = Case.bHit;
+			Result.bCriticalHit = Case.bCritical;
+			Result.HealthDamage = Case.Health;
+			Result.PhysicalArmorDamage = Case.Armor;
+			Result.MagicalArmorDamage = Case.MagicArmor;
+			TurnManager->OnPlayerAttackResolved.Broadcast(Request, Target, Result);
+			const auto& Impact = Presentation->LastPresentationRequest;
+			const auto& Expected = Profile.*Cues[Case.CueIndex].Channel;
+			TestTrue(TEXT("Resolved outcome requests the correct mutually exclusive channel"),
+				Impact.Event == (Case.bHit ? EGridPlayerAttackPresentationEvent::ImpactHit : EGridPlayerAttackPresentationEvent::ImpactMiss) &&
+					Expected.Sounds.ContainsByPredicate(
+						[&Impact](const auto& Sound)
+						{
+							return Sound.Get() == Impact.ResolvedSound.Get();
+						}));
+			TestEqual(TEXT("One impact audio request"), Presentation->AudioPlaybackRequestCount, Before + 2);
+			TestEqual(TEXT("Impact uses configured channel volume"), Impact.VolumeMultiplier, Expected.VolumeMultiplier);
+			TestTrue(
+				TEXT("Impact pitch respects configured bounds"), Impact.PitchMultiplier >= Expected.PitchMin && Impact.PitchMultiplier <= Expected.PitchMax);
+		}
+	}
+	return !HasAnyErrors();
 }
 
 #endif

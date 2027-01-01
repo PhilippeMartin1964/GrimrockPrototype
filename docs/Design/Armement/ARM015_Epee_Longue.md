@@ -90,6 +90,8 @@ Protections physique et magique de l'oracle : 0 pour les deux à tous niveaux. P
 
 ## 07 — SFX (ARM015.05)
 
+**Recette auditive validée 8/8 le 01.01.2027 :** conserver les 28 références distinctes et les valeurs natives acceptées ; voir le relevé et la clôture en fin de fiche.
+
 FX01 documente les deux épées pilotes : Standard au départ, Fast au raté, quatre variantes chair, contacts métal/bois et quatre Critical Flesh. Vérifier les liaisons actuelles de PRES_ARM015, le fallback ImpactHitAudio, les variantes, volume et pitch. Réutiliser les ressources ElevenLabs déjà documentées et acceptées pour ARM014 si leur écoute convient ; ne pas générer de nouveaux sons sans besoin avéré. Intention : souffle légèrement plus ample, contact crédible, pas de matière inventée pour un contact inconnu. Respecter le routage critique chair et les résultats réels. Contrôler la séquence et les utilisateurs du profil avant changement, ne pas modifier les ressources partagées. Voir le manifeste SFX01 pour les sources et droits.
 
 ## 08 — VFX (ARM015.06)
@@ -119,12 +121,12 @@ DA_ItemSystem et ses quatre catalogues restent l'autorité de résolution. Défi
 | ARM015.02 — PBR | Validé 8/8 le 01.01.2027 ; MI_LongSword et les trois textures N1 conservés |
 | ARM015.03 — cinq niveaux | Validé 8/8 le 01.01.2027 ; progression intégrale lame, garde, poignée et pommeau |
 | ARM015.04 — placement | Validée 8/8 le 01.01.2027 |
-| ARM015.05 — SFX | À traiter |
+| ARM015.05 — SFX | Validée 8/8 le 01.01.2027 |
 | ARM015.06 — VFX/mouvement | À traiter |
 | ARM015.07 — atelier/PIE | À traiter |
 | ARM015.08 — clôture | Pending |
 
-ARM015.01 (géométrie), ARM015.02 (PBR) et ARM015.03 (progression physique N1–N5) sont acceptés, chacun 8/8, voir clôtures datées. Les recettes détaillées des contextes, du son, des effets et du mouvement restent ouvertes ; la décision globale du registre reste Pending.
+ARM015.01 (géométrie), ARM015.02 (PBR), ARM015.03 (progression physique N1–N5), ARM015.04 (contextes) et ARM015.05 (SFX) sont acceptés, chacun 8/8, voir clôtures datées. Les recettes des effets et du mouvement, la documentation globale et la décision artistique globale restent ouvertes.
 
 ## Sources
 
@@ -511,3 +513,60 @@ Après formatage ciblé clang-format 19.1.5, la compilation Development Editor e
 Le lot atomique contient le catalogue d'archétypes, les deux fichiers de tests C++, les trois planches natives, la présente fiche et le registre. Les quatre modifications locales du propriétaire (L_Dungeon et trois suppressions de pièges) sont exclues. Les tests locaux et la recette visualisée établissent les garanties décrites ci-dessus ; les statuts Windows du SHA publié restent la preuve séparée de la validation automatique. Les relevés avant/après/rechargé, les exports d'icônes, les scripts de relecture, empreintes et captures uniques demeurent sous Saved/DevTemp/ARM01504_Contexts.
 
 **Prochain jalon : ARM015.05 — SFX.** Examiner les sons existants et leur routage réel, sans réintroduire de modification artistique ou mécanique déjà acceptée.
+
+## ARM015.05 — SFX — contrôle natif et recette auditive (01.01.2027)
+
+Base : master local et distant synchronisés à e747f669. Lecture native de DA_ItemSystem, DA_WeaponCatalogue et DA_ActionPresentationCatalogue avec UE 5.5.4. PRES_ARM015 a un seul utilisateur dans les bindings du registre : ARM015 / Attack_LongSword_01 ; aucun utilisateur de défense. Le profil résolu par le runtime et l'atelier est indépendant du niveau physique N1–N5.
+
+### Relevé et correction minimale
+
+| Canal | ARM014 (avant, conservé) | ARM015 avant | ARM015 après | Volume × | Pitch min–max |
+|---|---:|---:|---:|---:|---|
+| AttackAudio — Swing_Standard | 4 | 4 | 4 | 1,00 | 0,97–1,03 |
+| ImpactMissAudio — Swing_Fast | 4 | 4 | 4 | 0,26 | 1,00–1,00 |
+| ImpactHitAudio — Impact_Generic | 4* | 0 | 4 | 1,00 | 1,00–1,00 |
+| ImpactFleshAudio — Impact_Flesh | 4 | 4 | 4 | 0,65 | 1,00–1,00 |
+| ImpactMetalAudio — Impact_Metal | 4 | 4 | 4 | 0,52 | 0,95–1,05 |
+| ImpactWoodAudio — Impact_Wood | 4 | 4 | 4 | 0,53 | 0,95–1,05 |
+| CriticalAudio — Critical_Flesh | 4 | 4 | 4 | 0,65 | 1,00–1,00 |
+
+* ARM014 a quatre entrées mais trois références distinctes dans ImpactHitAudio : 01, 02, 01, 04. Ne pas reproduire ce doublon ; ARM015 référence explicitement 01, 02, 03, 04. Anomalie ARM014 signalée, sans correction dans ce jalon.
+
+L'absence d'ImpactHitAudio sur ARM015 rendait silencieux l'impact d'arme lors d'un toucher de surface inconnue (départ et réactions de cible indépendants). Correction native : uniquement PRES_ARM015.ImpactHitAudio.Sounds[], quatre SoundWaves existantes /Game/GrimrockPrototype/Audio/Weapons/Sword/Impact/SFX_Sword_Impact_Generic_01..04. Aucune modification de volume/pitch, de ressources sonores, de délai, de VFX, de mouvement, de défense, d'identité, de géométrie, de PBR, de collision ou de progression. Les variantes Standard/Fast et les contacts restent partagés avec ARM014. Une distinction de timbre supplémentaire serait un choix artistique après écoute, pas un changement imposé.
+
+Les 28 SoundWaves ARM015 sont distinctes, 48 kHz stéréo, non bouclées, sans asset d'atténuation ni ensemble de concurrence spécifiques. Durées natives : Standard 0,97–1,31 s, Generic 1 s, Fast et Critical 2 s, Flesh/Metal/Wood 3 s (durée du fichier, pas durée perceptive du transitoire). Aucun export ni import supplémentaire, aucun générateur ni nouveau média.
+
+### Contrat de lecture
+
+- Départ : un Swing Standard. Raté : un Swing Fast de fin de mouvement, aucun contact. Toucher : exactement un impact, critique chair si le résultat est réellement critique et la surface chair établie ; sinon canal de surface connue ou Generic. Une absorption d'armure physique/magique ou un résultat mixte Santé/Armure devient Unknown, non un métal inventé. L'atelier simule explicitement ces résultats ; les différentes matières ne sont pas garanties présentes en combat réel.
+- Runtime : FGridAttackPresentationReadModel résout la main et le binding physiques ; SelectImpactAudio et GridPlayerAttackPresentationComponent appliquent le résultat. Le runtime sélectionne variante et pitch selon ses graines, puis PlaySoundAtLocation (départ près du joueur, impact à la cible) ou SpawnSound2D pour frappes séquencées. Le stéréo natif et l'absence d'atténuation dédiée ne constituent pas une preuve d'image spatiale audible. Atelier : écoute de prévisualisation UI, pitch médian, choix explicite de variante. Comparer en séquence et en PIE.
+- Parry, Block, MagicalBlock et Heavy vides/non applicables dans ce profil. La table de défense ne contient pas PRES_ARM015. Les deux canaux de projectile sont vides ; le lancer générique et les manipulations déjà validées ne sont pas étendus. L'audio physique/artistique ne progresse pas avec N : préserver l'identité et le retour N1.
+
+### Validation technique et conservation
+
+Sauvegarde native puis rechargement indépendant : 17 présentations relues, seul PRES_ARM015 diffère exactement par ImpactHitAudio.Sounds ; table de défense identique. 57 fichiers protégés vérifiés SHA-256 (sons d'épée, meshes, textures, matériaux, icônes, catalogues voisins et L_Dungeon). Les trois suppressions utilisateur de pièges restent intactes ; le niveau modifié est exclu du lot. Les preuves de relevé et d'authoring sont dans Saved/DevTemp/ARM01505_SFX.
+
+Validation UE 5.5.4 Development Editor, rapport TD04-20270101-153521 : 48 succès et 1 succès avec avertissement (fixture projectile FX01 : NoValidDropCell), 0 échec, 0 non exécuté, code 0 et isolation des sauvegardes confirmée. Le nouveau test Grimrock.RPG.ARMEMENT.FX01.LongSwordSFX charge les 28 ressources à chaque niveau N1–N5, puis traverse les delegates de présentation avec 45 résultats synthétiques : raté, chair, critique chair, métal, critique bois, inconnu, contribution mixte santé/armure, absorption physique et magique ; vérifie la sélection effective du son, un seul départ et un seul impact, volume et pitch dans les limites. Il n'active pas la lecture native et ne prétend pas vérifier l'audibilité. Le test MeleeN1Execution exerce en plus le véritable combat N1. Aucune mécanique de production modifiée ; la nouvelle couverture est uniquement un test.
+
+### Recette auditive propriétaire — validée (8/8)
+
+Dans Fenêtre > Atelier d'objets, sélectionner ARM015, N1, mode Examen. Choisir les canaux de PRES_ARM015, déplier Audio — écoute isolée, conserver les paramètres Source, écouter les quatre variantes de chaque famille (Écouter / rejouer). Pour les essais séquencés, déplier Lecture et Frappe simple, activer Audio, désactiver Niagara/mouvement si nécessaire ; sélectionner résultat/surface et Simuler / rejouer la frappe. Ne pas appliquer de proposition à l'asset pendant l'écoute.
+
+- [x] Attaque Standard : les quatre variantes correspondent à une épée longue à une main ; souffle crédible par rapport à ARM014.
+- [x] Raté Fast : absence de contact et fin de geste cohérente, quatre variantes.
+- [x] Toucher générique (Autre) : quatre variantes distinctes et contact neutre crédible.
+- [x] Toucher chair : quatre variantes, niveau sonore équilibré.
+- [x] Toucher métal et bois : quatre variantes de chaque, matières identifiables sans exagération.
+- [x] Critique chair : quatre variantes, accent perceptible sans double impact ; critique non-chair conserve le canal adéquat.
+- [x] Frappe simple, séquences et N1/N5 : départ/impact lisibles, pas de coupure, pas de saturation ou d'empilement gênant ; retour N1.
+- [x] PIE : véritables frappes ARM015 (touché/raté, critique si obtenu naturellement), cohérence avec l'atelier et absence de régression ARM014 ; aucune mécanique changée.
+
+Observations : aucune. Le propriétaire valide les huit points et demande la clôture documentaire, le commit et le push sur master.
+
+### Clôture ARM015.05 (01.01.2027)
+
+**Décision : recette auditive 8/8 acceptée.** Conserver les 28 références distinctes ARM015 et leurs volumes/pitches natifs, sans nouvelle ressource sonore ni variation liée au niveau. L'écoute en atelier et la cohérence sonore PIE sont confirmées par le propriétaire, y compris les frappes séquencées et la non-régression ARM014. Les 49 tests ciblés réussis du rapport TD04-20270101-153521 (48 sans avertissement, 1 avec avertissement connu NoValidDropCell) restent la preuve technique distincte. Les 57 empreintes SHA-256 protégées ont été revérifiées avant publication : aucune différence. Le doublon Generic 01 d'ARM014 reste documenté, hors périmètre, sans correction.
+
+Le registre passe Audio à Validated ; Geometry, PBR, Placement, Contexts, Workshop, PIE et N1–N5 restent Validated. Niagara, Motion, Documentation globale et Decision restent Pending. Le lot atomique comporte uniquement DA_ActionPresentationCatalogue, le test C++ GridArmamentFXSwordsTests, cette fiche et le registre. Les quatre modifications locales du propriétaire (L_Dungeon et trois suppressions de pièges) sont exclues. Les preuves natives avant/après/rechargement, scripts reproductibles et empreintes restent sous Saved/DevTemp/ARM01505_SFX ; le journal du premier essai de script interrompu avant toute écriture est retiré. Les statuts Windows du SHA publié constituent la preuve séparée de validation du lot.
+
+**Prochain jalon : ARM015.06 — VFX et mouvement.** Préserver les acquisitions géométriques, PBR, finitions N1–N5, contextes et SFX ; reprendre Niagara et la présentation du geste à partir du contrat ARM014, sans modifier les mécaniques de combat.
