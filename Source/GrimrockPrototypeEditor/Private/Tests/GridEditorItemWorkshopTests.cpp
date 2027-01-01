@@ -517,6 +517,26 @@ bool FGridEditorItemWorkshopStrikeTest::RunTest(const FString&)
 	TestTrue(TEXT("The grip follows only the authored translation"), Pivoted.TransformPosition(Grip).Equals(Initial.TransformPosition(Grip) + Peak));
 	TestTrue(TEXT("The tip travels relative to the grip"), !Pivoted.GetLocation().Equals(Initial.GetLocation() + Peak));
 	TestTrue(TEXT("Pivoted motion restores original pose"), GridAttackPresentationMotion::Evaluate(Initial, Peak, Rotation, 1.f, Grip).Equals(Initial));
+	const FName LongSwordAction(TEXT("Attack_LongSword_01"));
+	if (!TestTrue(TEXT("ARM015 workshop source"), Session.Select(TEXT("Weapon_LongSword_01"))))
+		return false;
+	for (int32 Level = 1; Level <= 5; ++Level)
+	{
+		if (!TestTrue(TEXT("ARM015 level selection"), Session.SelectLevel(Level)) ||
+			!TestTrue(TEXT("ARM015 workshop contact"), Session.ResolveStrike(LongSwordAction, true, false, EGridAttackImpactSurface::Flesh, true, Plan)))
+			return false;
+		TestEqual(TEXT("Canonical long sword presentation"), Plan.PresentationId, FName(TEXT("PRES_ARM015")));
+		TestEqual(TEXT("Workshop contact frame"), Plan.ImpactVFX.ReferenceFrame, EGridVFXReferenceFrame::Contact);
+		TestTrue(TEXT("Workshop contact position"), Plan.ImpactVFX.LocationOffset.Equals(FVector(5., 0., 0.)));
+		TestEqual(TEXT("Workshop contact variant count"), Plan.ImpactVFX.Systems.Num(), 1);
+		if (Plan.ImpactVFX.Systems.Num() == 1)
+			TestEqual(TEXT("Workshop canonical burst"), GetNameSafe(Plan.ImpactVFX.Systems[0].LoadSynchronous()), FString(TEXT("NS_Impact_Generic_01")));
+		TestTrue(TEXT("Workshop strike has no trail or motion"), Plan.AttackVFX.Systems.IsEmpty() && !Plan.Profile.bAnimateHeldItem);
+		TestTrue(TEXT("Workshop cadence unchanged"), FMath::IsNearlyEqual(Plan.ImpactSeconds, .16f) && FMath::IsNearlyEqual(Plan.EndSeconds, .34f));
+		if (!TestTrue(TEXT("ARM015 workshop miss"), Session.ResolveStrike(LongSwordAction, false, false, EGridAttackImpactSurface::Flesh, true, Plan)))
+			return false;
+		TestTrue(TEXT("Workshop miss has no burst"), Plan.ImpactVFX.Systems.IsEmpty());
+	}
 	TestFalse(TEXT("Unknown binding rejected"), Session.ResolveStrike(TEXT("Invalid"), true, false, EGridAttackImpactSurface::Flesh, true, Plan));
 	return !HasAnyErrors();
 }

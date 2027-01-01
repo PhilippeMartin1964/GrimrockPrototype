@@ -96,13 +96,11 @@ FX01 documente les deux épées pilotes : Standard au départ, Fast au raté, qu
 
 ## 08 — VFX (ARM015.06)
 
-La matrice historique FX01 prévoyait un sillage plus large. La direction ARM014.08.2 prévaut désormais : ni épée flottante, ni traînée systématique, impact discret visible sur toucher, aucun burst sur raté. SPATIAL-REF01 n'a migré que PRES_ARM014 ; ARM015 reste à relever, ne pas présumer CONTACT.
-
-Candidat à essayer : NS_Impact_Generic_01 existant inchangé, ImpactHitVFX.ReferenceFrame=Contact, LocationOffset=(5,0,0) cm dans la normale extérieure, RotationOffset identité, Scale=(1,1,1), non attaché, socket vide. Le système de référence conserve 8 sprites de 3–6 cm et 0,15–0,25 s. Référentiel et références à éditer nativement (UI07 ne les transfère pas). Vérifier AttackVFX et ImpactMissVFX, viser des canaux vides si sans usage propre. Pas d'effet persistant sans justification. Reprendre la preuve rat/gobelin, quatre orientations, mortel/raté et torche secondaire.
+**Recette visuelle validée 8/8 le 01.01.2027.** La direction ARM014.08.2 prévaut sur la matrice FX01 historique : aucun sillage ni épée flottante, impact discret et unique sur toucher, aucun burst sur raté. ARM015 reprend le système partagé NS_Impact_Generic_01 sans le modifier. ImpactHitVFX.ReferenceFrame=Contact, LocationOffset=(5,0,0) cm selon la normale sortante, rotation identité, échelle (1,1,1), non attaché, socket vide. AttackVFX et ImpactMissVFX restent vides. Les valeurs natives, la preuve sur rat/gobelin dans les quatre orientations et la recette acceptée sont détaillées en fin de fiche. Aucune évolution de l'aura de prestige.
 
 ## 09 — Mouvement et cadence (ARM015.06/07)
 
-Relever MotionStyle, bAnimateHeldItem, MotionDurationSeconds, ImpactDelaySeconds, RecoveryDelaySeconds, PeakLocationOffset/RotationOffset, FeedbackDurationSeconds. Cible proposée : aucune épée flottante ; bAnimateHeldItem=false si nécessaire. Ne pas copier les délais ARM014 sans recette. Ne pas modifier l'intervalle global de frappe multiple ou les règles de combat. Contrôler départ, impact, raté, critique et fin.
+**Mouvement et cadence validés 8/8 dans ARM015.06 le 01.01.2027.** MotionStyle=None, bAnimateHeldItem=false, MotionDurationSeconds=0,18, ImpactDelaySeconds=0,16, RecoveryDelaySeconds=0,18, offsets de mouvement nuls, FeedbackDurationSeconds=1,25. La présentation ne fait pas apparaître d'épée flottante, la torche secondaire reste stable. La séquence authorée se termine à 0,34 s ; une frappe simple réelle émet l'impact à la résolution. Ne modifier ni les délais ni les mécaniques. ARM015.07 vérifiera la cohérence intégrée des acquisitions dans l'atelier et en PIE.
 
 ## 10 — Examen 3D et atelier
 
@@ -122,11 +120,11 @@ DA_ItemSystem et ses quatre catalogues restent l'autorité de résolution. Défi
 | ARM015.03 — cinq niveaux | Validé 8/8 le 01.01.2027 ; progression intégrale lame, garde, poignée et pommeau |
 | ARM015.04 — placement | Validée 8/8 le 01.01.2027 |
 | ARM015.05 — SFX | Validée 8/8 le 01.01.2027 |
-| ARM015.06 — VFX/mouvement | À traiter |
+| ARM015.06 — VFX/mouvement | Validée 8/8 le 01.01.2027 |
 | ARM015.07 — atelier/PIE | À traiter |
 | ARM015.08 — clôture | Pending |
 
-ARM015.01 (géométrie), ARM015.02 (PBR), ARM015.03 (progression physique N1–N5), ARM015.04 (contextes) et ARM015.05 (SFX) sont acceptés, chacun 8/8, voir clôtures datées. Les recettes des effets et du mouvement, la documentation globale et la décision artistique globale restent ouvertes.
+ARM015.01 (géométrie), ARM015.02 (PBR), ARM015.03 (progression physique N1–N5), ARM015.04 (contextes), ARM015.05 (SFX) et ARM015.06 (Niagara et mouvement) sont acceptés, chacun 8/8, voir clôtures datées. La recette intégrale ARM015.07 (atelier/PIE), la documentation globale et la décision artistique globale restent ouvertes.
 
 ## Sources
 
@@ -570,3 +568,67 @@ Observations : aucune. Le propriétaire valide les huit points et demande la cl�
 Le registre passe Audio à Validated ; Geometry, PBR, Placement, Contexts, Workshop, PIE et N1–N5 restent Validated. Niagara, Motion, Documentation globale et Decision restent Pending. Le lot atomique comporte uniquement DA_ActionPresentationCatalogue, le test C++ GridArmamentFXSwordsTests, cette fiche et le registre. Les quatre modifications locales du propriétaire (L_Dungeon et trois suppressions de pièges) sont exclues. Les preuves natives avant/après/rechargement, scripts reproductibles et empreintes restent sous Saved/DevTemp/ARM01505_SFX ; le journal du premier essai de script interrompu avant toute écriture est retiré. Les statuts Windows du SHA publié constituent la preuve séparée de validation du lot.
 
 **Prochain jalon : ARM015.06 — VFX et mouvement.** Préserver les acquisitions géométriques, PBR, finitions N1–N5, contextes et SFX ; reprendre Niagara et la présentation du geste à partir du contrat ARM014, sans modifier les mécaniques de combat.
+
+## ARM015.06 — Niagara et mouvement (01.01.2027)
+
+### Relevé natif et décision de présentation
+
+Référence locale et distante : 182bfce1 (ARM015.05 clos). PRES_ARM015 est résolu uniquement par ARM015 / Attack_LongSword_01 ; aucune entrée de défense ne l'utilise. Le catalogue de présentation contient 17 profils. Les valeurs natives suivantes ont été relues avant authoring :
+
+| Canal / propriété | ARM015 avant | Candidat ARM015 |
+|---|---|---|
+| ImpactHitVFX.Systems | NS_Armament_Contact | NS_Impact_Generic_01 (référence ARM014 existante) |
+| Référentiel | Native | Contact |
+| LocationOffset (cm) | (0,0,60) | (5,0,0), +X = normale sortante |
+| RotationOffset | Identité | Identité |
+| Scale | (0,18 ; 0,18 ; 0,18) | (1,1,1) |
+| AttachToHeldItem / SocketName | true / None | false / None |
+| AttackVFX / ImpactMissVFX | vides | vides |
+| MotionStyle / AnimateHeldItem | None / false | None / false |
+| MotionDuration / ImpactDelay / RecoveryDelay (s) | 0,18 / 0,16 / 0,18 | Identiques |
+| PeakLocation / PeakRotation | zéro / zéro | Identiques |
+| FeedbackDuration (s) | 1,25 | Identique |
+
+Seul **PRES_ARM015.ImpactHitVFX** est remplacé par le canal Contact déjà approuvé sur ARM014, via l'API d'édition native Unreal. Aucun autre profil, ressource Niagara, socket, canal audio, réglage de mouvement ou règle de combat n'est modifié. Le repère Contact de SPATIAL-REF01 désigne le point sur la surface posée de la cible, indépendant des axes locaux du mesh d'arme (X largeur, Y épaisseur, Z longueur) ; le décalage physique de 5 cm expose le burst à la caméra. Le système partagé conserve ses 8 sprites de 3–6 cm, durée 0,15–0,25 s, alpha 0,60 à 0, vitesse radiale 30–60 cm/s. Pas de sillage, ni d'épée flottante, ni de nouvel effet persistant. L'aura de prestige et les finitions préexistantes ne sont pas retouchées. Le mouvement de présentation reste volontairement désactivé ; ne pas transposer les valeurs Swing/0,40 s d'ARM014.
+
+Le contrat distingue une frappe simple réelle (impact à la résolution) et la simulation à cadence authorée (départ, 0,16 s jusqu'au contact, 0,18 s de récupération, fin à 0,34 s). Le calcul des résultats, la périodicité globale, les dégâts, la portée et les règles de critique restent inchangés. En atelier, le contact est synthétique et ne prouve pas à lui seul le placement sur une cible réelle.
+
+### Preuves techniques locales
+
+- Sauvegarde native puis relecture dans un processus indépendant : 17 profils et table de défense conformes ; différence limitée exactement à PRES_ARM015.ImpactHitVFX. SHA-256 : 66 fichiers protégés inchangés (ressources des deux épées, SFX, VFX, catalogues voisins, L_Dungeon). Les trois suppressions de pièges du propriétaire restent exclues. Sept fichiers de sauvegarde joueur inchangés.
+- UE 5.5.4 Development Editor, FX01 : 7 réussites + 1 avec avertissement connu de fixture projectile NoValidDropCell, 0 échec. Rapport TD04-20270101-173427. Les tests SwordPilot et LongSwordSFX couvrent les deux épées et les cinq niveaux d'ARM015, le burst exact, le repère non attaché, le raté sans émission, les offsets et la cadence native ; les assertions audio de la recette précédente sont conservées.
+- UE 5.5.4 Development Editor, filtres FX01 + SpatialRef01 + Atelier Playback : 16 réussites + 1 avec le même avertissement, 0 échec. Rapport TD04-20270101-173731. Le test Playback.Sequence contrôle le plan ARM015 N1–N5, le contact et le raté, la cadence et l'absence de mouvement ; les tests ARM014 restent actifs. Les tests sans RHI ne prouvent pas à eux seuls la visibilité.
+- Suite complète locale Grimrock (rapport TD04-20270101-173808) : 2065 succès, 49 succès avec avertissements, 4 échecs, 0 non exécuté. Le test StarterPaletteAndPlacement a recréé les trois anciens assets de pièges absents dans la copie de travail du propriétaire et réécrit la palette. Les quatre audits suivants ont donc vu 47 définitions au lieu de 44 et des identifiants de pièges doublés. Après fermeture du processus, la palette initialement propre a été restaurée à HEAD et les trois suppressions utilisateur rétablies exactement ; 66 empreintes protégées et sept sauvegardes joueur identiques. Les quatre audits (RealAcceptanceDefinitionManifest, AuthoredSourceEvidence, PostNative63ReferenceBaseline, CurrentSchemaAssetAudit) ont tous réussi isolément après restauration (rapport TD04-20270101-174018 : 4/4 sans avertissement, code 0). La suite intégrale n'est pas un passage vert unique ; le SHA publié devra être contrôlé par le worktree de validation Windows, sans relancer la génération de pièges sur la copie locale.
+- PIE D3D12 sur L_Dungeon local, quatre sessions temporaires isolées : attaque via le véritable binding principal, torche équipée en seconde main, aucun asset enregistré. 7 attaques (4 touchers, dont 3 mortels et 1 normal ; 3 ratés). Un seul composant Niagara actif par toucher, détaché, aucun sur raté, aucun sillage ni acteur d'épée tenu. Les quatre points proviennent du Physics Asset et le burst se situe à 4,99–5,00 cm vers l'extérieur, plus près de la source. Aucun son n'est rejoué dans ce test isolé (-NoSound), mais les références et tests audio sont conservés.
+
+| Orientation | Arme | Cible | Résultat(s) |
+|---|---|---|---|
+| Est | N1 | RatGiant | Raté, mortel |
+| Ouest | N5 | RatGiant | Mortel |
+| Nord | N1 | GoblinThrower | Normal |
+| Sud | N5 | GoblinThrower | 2 ratés, mortel |
+
+Preuves : Saved/DevTemp/ARM01506_VFX/ (author_after.json, reload_ok.json, protected_before.json, recette.jsonl, pie_summary.json, PIE2.log, rapports Automation et quatre captures dans PIE-user2/Saved/Screenshots/WindowsEditor). Le premier lancement Python autonome se fermait avant PIE ; le second lancement par console Unreal est celui qui sert de preuve. La carte locale a conservé son empreinte après fermeture de l'éditeur.
+
+### Recette visuelle propriétaire — validée (8/8 le 01.01.2027)
+
+Dans Fenêtre > Atelier d'objets, sélectionner ARM015 N1, Examen, Studio, conserver les réglages Source. Choisir le canal ImpactHit de PRES_ARM015, déplier Niagara, vérifier le système et le référentiel Contact, puis rejouer la variante isolée. Dans Lecture et Frappe simple activer Audio, Niagara et Mouvement (le profil ne doit animer aucune épée), sélectionner le résultat, la surface et la cadence authorée ; Simuler / rejouer la frappe. Le contact dans l'atelier est un repère synthétique réglable, non une position de combat. Ne pas appliquer de proposition à l'asset.
+
+- [x] ImpactHit : unique NS_Impact_Generic_01, taille et durée discrètes, sans gerbe envahissante.
+- [x] Repère Contact : effet devant la surface, sans effet décalé au pivot, dans le décor ou enfoui dans la cible.
+- [x] Toucher normal et fatal : un seul burst lisible au contact, fin du geste cohérente.
+- [x] Raté : souffle Fast conservé, aucun burst ni contact visuel.
+- [x] Départ, contact et retour : aucun sillage ni épée flottante ; torche secondaire stable.
+- [x] Cadence authorée, frappe simple, critique si obtenu et frappes successives : pas de double impact, son et effet cohérents.
+- [x] N1/N5 et retour N1 : même effet de contact et même cadence ; finitions et PBR acquises conservées.
+- [x] PIE rat/gobelin et, si possible, quatre orientations : placement crédible, absence de régression ARM014 et des acquis ARM015.01 à ARM015.05.
+
+Observations : aucune. Le propriétaire valide les huit points, confirme la cohérence audiovisuelle de la cadence, des critiques et des frappes successives, le retour N1, le combat PIE rat/gobelin et l'absence de régression ARM014 ; il demande la clôture documentaire, le commit et le push sur master.
+
+### Clôture ARM015.06 (01.01.2027)
+
+**Décision : recette visuelle Niagara et mouvement 8/8 acceptée.** Conserver le canal Contact de PRES_ARM015, le système partagé NS_Impact_Generic_01 à échelle unitaire, le décalage sortant de 5 cm, sans attachement, sans traînée ni animation d'arme. Les timings, sons et mécaniques restent inchangés. L'acceptation confirme la lisibilité des touchers normaux/mortels, l'absence de burst au raté, la stabilité de la torche secondaire et la parité N1/N5. Elle complète les preuves techniques distinctes : 17 tests ciblés réussis (16 sans avertissement, 1 avec l'avertissement connu NoValidDropCell), 7 frappes PIE contrôlées, 4 audits relancés avec succès après restauration de l'état utilisateur. La suite locale intégrale avait 2 114 réussites sur 2 118, les quatre échecs interférant avec la régénération des pièges ; la validation intégrale du SHA publié dans le worktree Windows constitue une porte distincte.
+
+Le registre passe Niagara et Motion à Validated ; tous les acquis ARM015.01 à ARM015.05 sont préservés. Documentation et Decision restent Pending jusqu'à la clôture globale. Le commit atomique contient uniquement DA_ActionPresentationCatalogue, GridArmamentFXSwordsTests, GridEditorItemWorkshopTests, cette fiche et le registre. La carte L_Dungeon et les trois suppressions de pièges du propriétaire sont exclues ; les 66 empreintes protégées et sept sauvegardes ont été revérifiées sans différence avant publication. Les preuves et scripts reproductibles ARM015.06 restent sous Saved/DevTemp/ARM01506_VFX, hors Git ; les statuts Windows du SHA publié attestent séparément la validation technique.
+
+**Prochain jalon : ARM015.07 — Recette intégrée atelier et PIE.** Contrôler l'ensemble des acquisitions géométriques, PBR, N1–N5, représentation, SFX, effets et cadence dans les contextes pertinents, sans rouvrir les décisions déjà acceptées sauf anomalie démontrée, ni modifier les mécaniques de combat.

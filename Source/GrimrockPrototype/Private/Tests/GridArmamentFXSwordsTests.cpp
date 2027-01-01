@@ -53,18 +53,17 @@ bool FGridArmamentFXSwordsTest::RunTest(const FString&)
 			}
 		}
 		TestEqual(TEXT("One contact burst on a successful hit"), Presentation.ImpactHitVFX.Systems.Num(), 1);
-		TestEqual(TEXT("Only the straight sword opts into the contact frame"), Presentation.ImpactHitVFX.ReferenceFrame,
-			Index == 0 ? EGridVFXReferenceFrame::Contact : EGridVFXReferenceFrame::Native);
-		if (Index == 0)
-		{
-			TestTrue(TEXT("Pilot margin points away from the surface"), Presentation.ImpactHitVFX.LocationOffset.Equals(FVector(5., 0., 0.)));
-			TestTrue(TEXT("Impact is detached"), !Presentation.ImpactHitVFX.bAttachToHeldItem && Presentation.ImpactHitVFX.SocketName.IsNone());
-			TestTrue(TEXT("No attack trail"), Presentation.AttackVFX.Systems.IsEmpty());
-			TestFalse(TEXT("No transient sword"), Presentation.bAnimateHeldItem);
-		}
+		TestEqual(TEXT("Both pilot swords opt into the contact frame"), Presentation.ImpactHitVFX.ReferenceFrame, EGridVFXReferenceFrame::Contact);
+		TestTrue(TEXT("Pilot margin points away from the surface"), Presentation.ImpactHitVFX.LocationOffset.Equals(FVector(5., 0., 0.)));
+		TestTrue(TEXT("Contact uses the native unit scale and rotation"),
+			Presentation.ImpactHitVFX.Scale.Equals(FVector::OneVector) && Presentation.ImpactHitVFX.RotationOffset.IsZero());
+		TestTrue(TEXT("Impact is detached"), !Presentation.ImpactHitVFX.bAttachToHeldItem && Presentation.ImpactHitVFX.SocketName.IsNone());
+		TestTrue(TEXT("No attack trail"), Presentation.AttackVFX.Systems.IsEmpty());
+		TestFalse(TEXT("No transient sword"), Presentation.bAnimateHeldItem);
 		for (const TSoftObjectPtr<UNiagaraSystem>& System : Presentation.ImpactHitVFX.Systems)
 		{
-			TestNotNull(TEXT("Authored Niagara contact resolves"), System.LoadSynchronous());
+			TestEqual(TEXT("Authored Niagara contact resolves to the approved shared system"), GetNameSafe(System.LoadSynchronous()),
+				FString(TEXT("NS_Impact_Generic_01")));
 		}
 		TestTrue(TEXT("Miss does not emit a contact effect"), Presentation.ImpactMissVFX.Systems.IsEmpty());
 	}
@@ -128,6 +127,24 @@ bool FGridLongSwordSFXTest::RunTest(const FString&)
 		if (!TestTrue(TEXT("ARM015 resolves from its physical action at every level"),
 				FGridAttackPresentationReadModel::TryResolve(Fixture.Scope.Registry, Request, Profile)))
 			return false;
+		TestEqual(TEXT("ARM015 motion remains disabled"), Profile.MotionStyle, EGridPlayerAttackMotionStyle::None);
+		TestFalse(TEXT("ARM015 animates no physical mesh"), Profile.bAnimateHeldItem);
+		TestEqual(TEXT("ARM015 authored motion duration unchanged"), Profile.MotionDurationSeconds, .18f);
+		TestEqual(TEXT("ARM015 impact delay unchanged"), Profile.ImpactDelaySeconds, .16f);
+		TestEqual(TEXT("ARM015 recovery unchanged"), Profile.RecoveryDelaySeconds, .18f);
+		TestEqual(TEXT("ARM015 feedback duration unchanged"), Profile.FeedbackDurationSeconds, 1.25f);
+		TestTrue(TEXT("ARM015 has no motion offset"), Profile.PeakLocationOffset.IsZero() && Profile.PeakRotationOffset.IsZero());
+		TestTrue(TEXT("ARM015 attack and miss VFX stay empty"), Profile.AttackVFX.Systems.IsEmpty() && Profile.ImpactMissVFX.Systems.IsEmpty());
+		TestEqual(TEXT("ARM015 resolves one contact system at every level"), Profile.ImpactHitVFX.Systems.Num(), 1);
+		if (Profile.ImpactHitVFX.Systems.Num() == 1)
+		{
+			TestEqual(TEXT("ARM015 shared contact system at every level"), GetNameSafe(Profile.ImpactHitVFX.Systems[0].LoadSynchronous()),
+				FString(TEXT("NS_Impact_Generic_01")));
+		}
+		TestEqual(TEXT("ARM015 uses contact frame at every level"), Profile.ImpactHitVFX.ReferenceFrame, EGridVFXReferenceFrame::Contact);
+		TestTrue(TEXT("ARM015 contact offset is outward and independent of the held item"),
+			Profile.ImpactHitVFX.LocationOffset.Equals(FVector(5., 0., 0.)) && Profile.ImpactHitVFX.RotationOffset.IsZero() &&
+				Profile.ImpactHitVFX.Scale.Equals(FVector::OneVector) && !Profile.ImpactHitVFX.bAttachToHeldItem && Profile.ImpactHitVFX.SocketName.IsNone());
 		TestEqual(TEXT("Critical replacement restricted to flesh"), Profile.CriticalAudioSurface, EGridAttackImpactSurface::Flesh);
 		for (const FCue& Cue : Cues)
 		{
@@ -171,6 +188,7 @@ bool FGridLongSwordSFXTest::RunTest(const FString&)
 							return Sound.Get() == Start.ResolvedSound.Get();
 						}));
 			TestEqual(TEXT("One start audio request"), Presentation->AudioPlaybackRequestCount, Before + 1);
+			TestNull(TEXT("No attack-start VFX"), Start.ResolvedSystem.Get());
 
 			FGridAttackResult Result;
 			Result.bHit = Case.bHit;
@@ -189,6 +207,8 @@ bool FGridLongSwordSFXTest::RunTest(const FString&)
 							return Sound.Get() == Impact.ResolvedSound.Get();
 						}));
 			TestEqual(TEXT("One impact audio request"), Presentation->AudioPlaybackRequestCount, Before + 2);
+			if (!Case.bHit)
+				TestNull(TEXT("Miss never resolves a Niagara system"), Impact.ResolvedSystem.Get());
 			TestEqual(TEXT("Impact uses configured channel volume"), Impact.VolumeMultiplier, Expected.VolumeMultiplier);
 			TestTrue(
 				TEXT("Impact pitch respects configured bounds"), Impact.PitchMultiplier >= Expected.PitchMin && Impact.PitchMultiplier <= Expected.PitchMax);
