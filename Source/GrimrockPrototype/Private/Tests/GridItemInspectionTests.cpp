@@ -543,6 +543,79 @@ bool FGridFittingsProgressionTest::RunTest(const FString&)
 	return !HasAnyErrors();
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FGridLongSwordProgressionTest, "Grimrock.Items.Inspection.LongSwordProgression", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FGridLongSwordProgressionTest::RunTest(const FString&)
+{
+	const FGridCanonicalRegistryFixture Fixture;
+	if (!TestTrue(TEXT("Canonical registry"), Fixture.bReady))
+	{
+		return false;
+	}
+	const FName Sword(TEXT("Weapon_LongSword_01"));
+	FInspectionTestWorld Host;
+	FInspectionTestWorld Game(EWorldType::Game);
+	if (!TestNotNull(TEXT("Preview world"), Host.World) || !TestNotNull(TEXT("Runtime world"), Game.World))
+	{
+		return false;
+	}
+	auto* Preview = Host.World->SpawnActor<AGridItemPreviewActor>();
+	auto* Runtime = Game.World->SpawnActor<AGridItemActor>();
+	if (!TestNotNull(TEXT("Preview actor"), Preview) || !TestNotNull(TEXT("Runtime actor"), Runtime))
+	{
+		return false;
+	}
+	for (int32 Level : { 1, 2, 3, 4, 5, 1 })
+	{
+		FGridItemInspectionView View;
+		if (!TestTrue(TEXT("Resolve ARM015"), FGridItemInspectionReadModel::ResolveExact(Fixture.Registry.Get(), Sword, Level, View)) ||
+			!TestTrue(TEXT("Preview ARM015"), Preview->ApplyPreview(View) == EGridItemPreviewResult::Ready) ||
+			!TestTrue(TEXT("Runtime ARM015"), Runtime->InitializeFromItemInstance(MakePhysicalItem(Sword, Level), Fixture.Registry.Get())))
+		{
+			return false;
+		}
+		const float Alpha = GridItemLevel::Progress(Level);
+		const FGridWeaponFinish& Finish = View.Item.WeaponFinish;
+		TestEqual(TEXT("Blade response"), Finish.BladeRoughnessDelta, -.22f * Alpha);
+		TestEqual(TEXT("Guard response"), Finish.GuardFinish, Alpha);
+		TestEqual(TEXT("Grip response"), Finish.GripFinish, Alpha);
+		TestEqual(TEXT("Pommel response"), Finish.PommelFinish, Alpha);
+		TestEqual(TEXT("No engraving"), Finish.EngravingHighlight, 1.f);
+		TestEqual(TEXT("No engraving gold"), Finish.EngravingGoldAmount, 0.f);
+		UStaticMesh* Mesh = View.Item.WorldMesh.LoadSynchronous();
+		if (!TestNotNull(TEXT("ARM015 mesh"), Mesh))
+		{
+			return false;
+		}
+		TestEqual(TEXT("Preview canonical mesh"), Preview->GetPreviewMesh()->GetStaticMesh().Get(), Mesh);
+		TestEqual(TEXT("Runtime canonical mesh"), Runtime->MeshComponent->GetStaticMesh().Get(), Mesh);
+		if (Level == 1)
+		{
+			TestEqual(TEXT("Preview exact original N1 slot"), Preview->GetPreviewMesh()->GetMaterial(0), Mesh->GetMaterial(0));
+			TestEqual(TEXT("Runtime exact original N1 slot"), Runtime->MeshComponent->GetMaterial(0), Mesh->GetMaterial(0));
+			continue;
+		}
+		auto* A = Cast<UMaterialInstanceDynamic>(Preview->GetPreviewMesh()->GetMaterial(0));
+		auto* B = Cast<UMaterialInstanceDynamic>(Runtime->MeshComponent->GetMaterial(0));
+		if (!TestNotNull(TEXT("Preview MID"), A) || !TestNotNull(TEXT("Runtime MID"), B))
+		{
+			return false;
+		}
+		TestTrue(TEXT("Independent MIDs"), A != B);
+		for (const FName Param : { FName(TEXT("GuardFinish")), FName(TEXT("GripFinish")), FName(TEXT("PommelFinish")) })
+		{
+			TestEqual(TEXT("Preview localized response"), A->K2_GetScalarParameterValue(Param), Alpha);
+			TestEqual(TEXT("Runtime localized response"), B->K2_GetScalarParameterValue(Param), Alpha);
+		}
+		TestEqual(TEXT("Preview blade response"), A->K2_GetScalarParameterValue(TEXT("Blade_RoughnessDelta")), Finish.BladeRoughnessDelta);
+		TestEqual(TEXT("Runtime blade response"), B->K2_GetScalarParameterValue(TEXT("Blade_RoughnessDelta")), Finish.BladeRoughnessDelta);
+		A->SetScalarParameterValue(TEXT("GripFinish"), 0.f);
+		TestEqual(TEXT("Runtime grip unaffected"), B->K2_GetScalarParameterValue(TEXT("GripFinish")), Alpha);
+	}
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridItemInspectionLifecycleTest, "Grimrock.Items.Inspection.Lifecycle",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -974,22 +1047,28 @@ bool FGridEditorArmamentParity::RunTest(const FString&)
 {
 	FPlacedArmamentFixture F;
 	const FGridCanonicalRegistryFixture Registry;
-	if (!TestNotNull(TEXT("Editor preview component"), F.Preview) ||
-		!TestTrue(TEXT("Configured canonical registry"), Registry.bReady)) return false;
+	if (!TestNotNull(TEXT("Editor preview component"), F.Preview) || !TestTrue(TEXT("Configured canonical registry"), Registry.bReady))
+		return false;
 
 	const FName Sword(TEXT("Weapon_StraightSword_01"));
-	for (int32 N = 1; N <= 5; ++N) F.Add(Sword, N, N);
+	for (int32 N = 1; N <= 5; ++N)
+		F.Add(Sword, N, N);
 	F.Add(TEXT("Weapon_Dagger_01"), 5, 0);
 	F.Add(TEXT("Item_Arrows_01"), 0, 0, 2);
+	const FName LongSword(TEXT("Weapon_LongSword_01"));
+	for (int32 N = 1; N <= 5; ++N)
+		F.Add(LongSword, N, N, 3);
 	F.Preview->RebuildPreviewObjects();
 	TSet<UMaterialInstanceDynamic*> IndependentMIDs;
 	for (const FGridLooseItemInstance& Placed : F.Level->LooseItemInstances)
 	{
 		FGridResolvedItem Canonical;
-		if (!TestTrue(TEXT("Canonical physical item"), Registry.Resolve(Placed.ItemId, Placed.ItemLevel, Canonical))) continue;
+		if (!TestTrue(TEXT("Canonical physical item"), Registry.Resolve(Placed.ItemId, Placed.ItemLevel, Canonical)))
+			continue;
 		int32 Count = 0;
 		AGridEditorPreviewObjectActor* Actor = F.Find(Placed.InstanceId, &Count);
-		if (!TestNotNull(TEXT("Placed item exists"), Actor)) continue;
+		if (!TestNotNull(TEXT("Placed item exists"), Actor))
+			continue;
 		TestEqual(TEXT("Exactly one preview actor"), Count, 1);
 		UStaticMeshComponent* Mesh = Actor->MeshComponent;
 		TestEqual(TEXT("Exact world mesh"), Mesh->GetStaticMesh().Get(), Canonical.WorldMesh.LoadSynchronous());
@@ -997,16 +1076,20 @@ bool FGridEditorArmamentParity::RunTest(const FString&)
 		TestEqual(TEXT("Preview has no collision"), Mesh->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 		TestTrue(TEXT("Hidden in game"), Actor->IsHidden());
 		auto* Effects = Actor->FindComponentByClass<UGridItemVisualEffectsComponent>();
-		if (!TestNotNull(TEXT("Preview effect executor"), Effects)) continue;
+		if (!TestNotNull(TEXT("Preview effect executor"), Effects))
+			continue;
 		TestEqual(TEXT("Canonical effects count"), Effects->GetConfiguredEffectCount(), Canonical.VisualEffects.Effects.Num());
 
-		if (Placed.ItemId != Sword) continue;
+		if (Placed.ItemId != Sword && Placed.ItemId != LongSword)
+			continue;
 		const int32 Slot = Mesh->GetMaterialIndex(Canonical.WeaponFinish.ProgressionMaterialSlot);
-		if (!TestTrue(TEXT("ARM014 progression slot"), Slot >= 0)) continue;
+		if (!TestTrue(TEXT("Sword progression slot"), Slot >= 0))
+			continue;
 		if (Placed.ItemLevel == 1)
 		{
 			TestEqual(TEXT("N1 keeps exact native material"), Mesh->GetMaterial(Slot), Mesh->GetStaticMesh()->GetMaterial(Slot));
-			TestNull(TEXT("N1 has no Niagara"), Effects->GetEffectComponent(0));
+			if (Placed.ItemId == Sword)
+				TestNull(TEXT("N1 has no Niagara"), Effects->GetEffectComponent(0));
 			continue;
 		}
 		auto* MID = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
@@ -1021,16 +1104,18 @@ bool FGridEditorArmamentParity::RunTest(const FString&)
 			TestEqual(TEXT("Grip"), MID->K2_GetScalarParameterValue(TEXT("GripFinish")), Finish.GripFinish);
 			TestEqual(TEXT("Pommel"), MID->K2_GetScalarParameterValue(TEXT("PommelFinish")), Finish.PommelFinish);
 		}
-		if (UNiagaraComponent* Niagara = Effects->GetEffectComponent(0);
-			TestNotNull(TEXT("N2-N5 attached aura"), Niagara))
+		if (Placed.ItemId != Sword)
+			continue;
+		if (UNiagaraComponent* Niagara = Effects->GetEffectComponent(0); TestNotNull(TEXT("N2-N5 attached aura"), Niagara))
 		{
 			TestTrue(TEXT("Aura attaches directly to physical mesh"), Niagara->GetAttachParent() == Mesh);
-			TestEqual(TEXT("Aura strength"), Niagara->GetOverrideParameters().GetParameterValue<float>(
-				FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter())),
+			TestEqual(TEXT("Aura strength"),
+				Niagara->GetOverrideParameters().GetParameterValue<float>(
+					FNiagaraVariable(FNiagaraTypeDefinition::GetFloatDef(), FGridItemNiagaraEffectConfig::PrestigeParameter())),
 				GridItemLevel::Progress(Placed.ItemLevel));
 		}
 	}
-	TestEqual(TEXT("Four independent MIDs"), IndependentMIDs.Num(), 4);
+	TestEqual(TEXT("Eight independent sword MIDs"), IndependentMIDs.Num(), 8);
 
 	const FGuid HighId = F.Level->LooseItemInstances[4].InstanceId;
 	AGridEditorPreviewObjectActor* High = F.Find(HighId);

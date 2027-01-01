@@ -81,6 +81,31 @@ namespace
 		}
 	}
 
+	void CheckARM015Fittings(FAutomationTestBase& Test, const UStaticMeshComponent* Mesh, int32 Level)
+	{
+		if (!Test.TestTrue(TEXT("ARM015 mesh is present"), Mesh && Mesh->GetStaticMesh()))
+			return;
+		const int32 Slot = Mesh->GetMaterialIndex(TEXT("Material_001"));
+		if (!Test.TestTrue(TEXT("ARM015 slot exists"), Slot >= 0))
+			return;
+		if (Level == 1)
+		{
+			Test.TestEqual(TEXT("ARM015 exact native N1"), Mesh->GetMaterial(Slot), Mesh->GetStaticMesh()->GetMaterial(Slot));
+			return;
+		}
+		auto* MID = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(Slot));
+		if (!Test.TestNotNull(TEXT("ARM015 localized MID"), MID))
+			return;
+		const float Strength = GridItemLevel::Progress(Level);
+		for (const FName Parameter : { FName(TEXT("GuardFinish")), FName(TEXT("GripFinish")), FName(TEXT("PommelFinish")) })
+		{
+			Test.TestEqual(*Parameter.ToString(), MID->K2_GetScalarParameterValue(Parameter), Strength);
+		}
+		Test.TestEqual(TEXT("ARM015 blade"), MID->K2_GetScalarParameterValue(TEXT("Blade_RoughnessDelta")), -.22f * Strength);
+		Test.TestEqual(TEXT("ARM015 no engraving"), MID->K2_GetScalarParameterValue(TEXT("EngravingHighlight")), 1.f);
+		Test.TestEqual(TEXT("ARM015 no gold"), MID->K2_GetScalarParameterValue(TEXT("EngravingGoldAmount")), 0.f);
+	}
+
 	// Evidence only: no force-solo or trial projection in the gameplay worlds.
 	void CheckProductionPrestige(FAutomationTestBase& Test, UStaticMeshComponent* Mesh,
 		UGridItemVisualEffectsComponent* Effects, int32 Level, bool bCheckSimulation = false)
@@ -163,8 +188,9 @@ bool FGridInspectionWorkshopGPU::RunTest(const FString&)
 		{
 			const TCHAR* Items[] = { TEXT("Weapon_LongSword_01"), TEXT("Weapon_HolyAegis_01"), TEXT("Weapon_ArcaneOrb_01"), TEXT("Item_Torch"),
 				TEXT("Item_Potion_Healing_01"), TEXT("Weapon_StraightSword_01"), TEXT("Weapon_StraightSword_01"), TEXT("Weapon_StraightSword_01"),
-				TEXT("Weapon_StraightSword_01"), TEXT("Weapon_StraightSword_01") };
-			const int32 Levels[] = { 1, 1, 1, 0, 0, 1, 2, 3, 4, 5 };
+				TEXT("Weapon_StraightSword_01"), TEXT("Weapon_StraightSword_01"), TEXT("Weapon_LongSword_01"), TEXT("Weapon_LongSword_01"),
+				TEXT("Weapon_LongSword_01"), TEXT("Weapon_LongSword_01") };
+			const int32 Levels[] = { 1, 1, 1, 0, 0, 1, 2, 3, 4, 5, 2, 3, 4, 5 };
 			if (State->Index >= UE_ARRAY_COUNT(Items))
 			{
 				return true;
@@ -200,6 +226,10 @@ bool FGridInspectionWorkshopGPU::RunTest(const FString&)
 				if (Item.ItemDefinitionId == TEXT("Weapon_StraightSword_01"))
 				{
 					CheckARM014Fittings(*this, Mesh, Item.ItemLevel);
+				}
+				if (Item.ItemDefinitionId == TEXT("Weapon_LongSword_01"))
+				{
+					CheckARM015Fittings(*this, Mesh, Item.ItemLevel);
 				}
 				State->Frame = 1;
 			}
@@ -625,6 +655,26 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				TestTrue(TEXT("Reset restores initial pose"), Object->GetActorTransform().Equals(Initial, 0.1));
 				Navigation.Close();
 				TestTrue(TEXT("View restored after navigation fixture"), PC->GetViewTarget() == OriginalView.Get());
+			}
+			// The ARM015 physical progression uses the same native room, without any prestige activation.
+			for (int32 Level : { 1, 2, 3, 4, 5, 1 })
+			{
+				Item.ItemDefinitionId = TEXT("Weapon_LongSword_01");
+				Item.ItemLevel = Level;
+				if (TestTrue(TEXT("Resolve physical ARM015"), FGridItemInspectionReadModel::ResolvePhysical(Registry, Item, View)) &&
+					TestTrue(TEXT("Open ARM015 in native examination room"), Navigation.OpenDungeon(PC, View)))
+				{
+					if (auto* Object = Navigation.GetPreviewActor())
+					{
+						CheckARM015Fittings(*this, Object->GetPreviewMesh(), Level);
+					}
+					else
+					{
+						AddError(TEXT("ARM015 preview actor missing"));
+					}
+					Navigation.Close();
+					TestTrue(TEXT("ARM015 close restores camera"), PC->GetViewTarget() == OriginalView.Get());
+				}
 			}
 			// Exercise every canonical level in the same real PIE room.
 			for (int32 Level = 1; Level <= 5; ++Level)

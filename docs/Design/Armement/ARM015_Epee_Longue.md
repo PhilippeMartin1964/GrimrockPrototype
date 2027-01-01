@@ -52,9 +52,11 @@ Packages confirmés dans l'arbre, préfixe UE /Game/GrimrockPrototype/ :
 - Art/Textures/Final/Weapons/LongSword/T_LongSword_01_N
 - Art/Textures/Final/Weapons/LongSword/T_LongSword_01_ORM
 
-Liaisons effectives, parent/slot, sRGB BC oui / N et ORM non, compression, résolution et aspect PBR de la lame, garde, poignée et pommeau validés (recette 8/8, 01.01.2027). Conserver la base PBR N1 : MI_LongSword et les trois textures actuelles, y compris AO neutre et BC/N 4K, ORM 2K. Le dépôt contient MI_StraightSword_Progression et les masques StraightSword ProgressionMask et EngravingMask, mais aucun équivalent nommé LongSword ; cela n'exclut pas un autre raccordement. Vérifier VIS_LongSword_01. Les masques ARM014 dépendent de sa géométrie et UV, ne pas les recopier. Réutiliser le master compatible et fabriquer uniquement les ressources spécifiques indispensables si le relevé le justifie. Aucun changement de master partagé sans contrôle des utilisateurs.
+Liaisons effectives, parent/slot, sRGB BC oui / N et ORM non, compression, résolution et aspect PBR de la lame, garde, poignée et pommeau validés (recette 8/8, 01.01.2027). Conserver la base PBR N1 : MI_LongSword et les trois textures actuelles, y compris AO neutre et BC/N 4K, ORM 2K. ARM015.03 raccorde VIS_LongSword_01 à MI_LongSword_Progression et aux deux masques spécifiques LongSword (le masque de gravure est neutre). MI_LongSword, le master partagé et les trois textures N1 restent inchangés. Voir la recette ARM015.03 acceptée 8/8 en fin de fiche.
 
 ## 04 — Progression esthétique N1–N5 (ARM015.03)
+**Progression physique validée 8/8 le 01.01.2027 : voir ARM015.03 en fin de fiche.** Les valeurs ARM014 ci-dessous constituent la référence historique, pas les valeurs ARM015.
+
 
 Réutiliser LEVEL05.4, cinq finitions et MID indépendantes. Référence ARM014, calculée par interpolation des endpoints documentés (ce ne sont pas des valeurs ARM015) :
 
@@ -66,7 +68,7 @@ Réutiliser LEVEL05.4, cinq finitions et MID indépendantes. Référence ARM014,
 | 4 | -0,225 | 1,5625 | 0,75 |
 | 5 | -0,300 | 1,75 | 1 |
 
-Observer d'abord le rendu actuel ARM015, les quatre transitions et N1/N5 en Studio, Torche, Donjon. Si nécessaire, raccordement localisé : rugosité lame puis gravures/dorure selon motifs réellement présents. Ne pas imposer ces endpoints à ARM015, ne pas modifier les Finishes communes ni créer cinq meshes. UI07 transfère les endpoints uniquement en N5 pour les profils compatibles. Pas de halo physique systématique.
+Réglage ARM015 accepté : bornes N5 delta rugosité lame −0,22 ; garde, cuir et pommeau 1,00 ; gravure ×1 et dorure 0 (neutres). Les quatre transitions, trois éclairages et le retour N1 ont été acceptés. Les Finishes communes restent inchangées ; aucun nouveau mesh ni halo de prestige. UI07 transfère les endpoints uniquement en N5 pour les profils compatibles.
 
 ## 05 — Représentation, placement et manipulation (ARM015.04)
 
@@ -115,14 +117,14 @@ DA_ItemSystem et ses quatre catalogues restent l'autorité de résolution. Défi
 | ARM015.01 — fiche et relevé GitHub | Réalisé |
 | ARM015.01 — mesures et silhouette native | Validé 8/8 le 01.01.2027 ; prise de 16 cm, collision corrigée, mesh accepté |
 | ARM015.02 — PBR | Validé 8/8 le 01.01.2027 ; MI_LongSword et les trois textures N1 conservés |
-| ARM015.03 — cinq niveaux | Prochain jalon, après validation Windows du commit ARM015.02 |
+| ARM015.03 — cinq niveaux | Validé 8/8 le 01.01.2027 ; progression intégrale lame, garde, poignée et pommeau |
 | ARM015.04 — placement | À traiter |
 | ARM015.05 — SFX | À traiter |
 | ARM015.06 — VFX/mouvement | À traiter |
 | ARM015.07 — atelier/PIE | À traiter |
 | ARM015.08 — clôture | Pending |
 
-ARM015.01 (géométrie) et ARM015.02 (PBR) sont acceptés, chacun 8/8, voir clôtures datées. La base PBR N1 et la géométrie sont acquises ; la progression et les recettes artistiques intégrales des étapes ultérieures ne sont pas anticipées. La décision globale du registre reste Pending.
+ARM015.01 (géométrie), ARM015.02 (PBR) et ARM015.03 (progression physique N1–N5) sont acceptés, chacun 8/8, voir clôtures datées. Les recettes détaillées des contextes, du son, des effets et du mouvement restent ouvertes ; la décision globale du registre reste Pending.
 
 ## Sources
 
@@ -362,3 +364,80 @@ Le registre passe uniquement PBR à Validated ; Geometry et Placement restent Va
 Les deux planches, la fiche et le registre constituent le lot documentaire de clôture, sans aucun asset ni code modifié durablement. Les sources d'auteur, rapports, captures natives et scripts de preuve utiles restent locaux. Les quatre modifications utilisateur hors périmètre (L_Dungeon et trois suppressions de pièges) sont préservées. Les avertissements et limites historiques de l'audit sont conservés ; la réception manuelle n'implique pas une mesure VRAM ni une preuve automatique de toutes les manipulations.
 
 **Prochain jalon : ARM015.03 — progression artistique intégrale N1–N5**, après validation Windows du commit de clôture. Conserver N1, puis préparer des masques spécifiques des composants de l'épée longue en respectant ses UV ; examiner le raccordement compatible avec ARM014.09 et LEVEL05.4 sans copier les masques ARM014 ni imposer ses valeurs. Aucun nouveau matériau, masque ou effet n'est créé dans le présent lot.
+
+## ARM015.03 — Progression intégrale N1–N5 (01.01.2027)
+
+Base locale et distante identique avant intervention : `f8d7573e0fb63d0fdb4955429cd4b66bbfbc9b4f`, SilentTask et LocalAuto SUCCESS (Development Editor, Shipping et Grimrock : 2 067 réussis, 49 avec avertissements, aucun échec). Recettes ARM015.01 et ARM015.02 8/8 acquises. Le candidat natif a été présenté au propriétaire, qui l'a accepté 8/8 sans observation le 01.01.2027.
+
+### Réutilisation d'ARM014.09
+
+Le master `M_GrimrockSurface_WeaponProgression_Master` reste strictement inchangé. La MI de progression ARM015 est distincte de MI_LongSword (slot N1). Les six scalaires localisés existants sont compatibles avec le lecteur canonique, l'atelier et les MID indépendants. Seule la lame, la garde, la poignée et le pommeau ont ici une réponse artistique non neutre ; les gravures de lame d'ARM014 ne sont pas présentes sur ARM015. Le nom commun du niveau N3 (« Gravé ») n'implique pas la fabrication d'un nouveau motif sur cette arme. Aucun changement des noms de niveaux communs, finitions partagées, combat, rareté, effet de prestige, pierre, enchantement, impact, audio, géométrie, UV ou collision.
+
+### Masques spécifiques et authoring natif
+
+Création dans `Art/Textures/Final/Weapons/LongSword/` :
+- `T_LongSword_01_ProgressionMask`, 2048 × 2048, RGB/8, compression Masks, sRGB non. Rasterisation barycentrique des 5 840 triangles UV0 exportés nativement lors d'ARM015.02. R = lame (plein jusqu'à Z=91,15 cm, transition jusqu'à 91,6 cm), B = cuir (fenêtre Z 95,15–111,45 cm avec transitions 0,4/0,5 cm, pondération inverse de la métallisation ORM entre .10 et .35), G = complément ferrures. Les bagues métalliques sont rattachées à la garde ou au pommeau, non au cuir. L'ORM source employée a déjà été comparée à l'export natif sans différence aux points sondés (ARM015.02).
+- 707 966 texels couverts (16,88 % de la carte) ; marge de propagation jusqu'à 12 texels, 277 491 texels ajoutés. 128 recouvrements de centres échantillonnés, variation inter-triangles maximale 0/255. Échantillonnage surfacique indépendant de 180 000 points : erreur absolue moyenne de poids 0,000081 ; en cœur de chaque composant, 100 % des 93 232 points lame, 39 712 garde, 20 093 cuir et 20 655 pommeau ont le canal attendu à ≥ .90. Cette preuve source ne garantit pas le comportement des mips compressés ni des transitions de contours.
+- `T_LongSword_01_EngravingMask`, 16 × 16, noir, Masks, sRGB non. Entrée neutre explicite du master partagé, empêchant d'employer par inadvertance le masque ARM014 ; aucune gravure ni dorure ajoutée.
+
+Nouvelle instance `Art/Materials/Instances/Weapons/MI_LongSword_Progression` : même parent que la progression ARM014, mêmes valeurs et liaisons PBR que MI_LongSword, masques spécifiques, `FinishPommelAxis` = (0,0,1), `FinishPommelSplit` = 103 cm (milieu du cuir), `FinishPommelHalfWidth` = 0,25 cm, `FinishFittingsStart` = 91,6 cm. Tous les scalaires de progression sont neutres dans la MI (gravure ×1, autres 0) ; le catalogue porte uniquement les bornes N5. Premier essai d'authoring interrompu (retour faux du setter UV_Tiling_U déjà égal) sans package enregistré ; reprise avec comparaison de toutes les valeurs effectives, code 0. Les quatre packages natifs du candidat (les deux masques, la MI et le catalogue) sont écrits par API Unreal.
+
+### Réglage validé
+
+Bornes N5 choisies comme essai puis acceptées : delta lame −0,22 (N1 roughness médiane ≈ 0,45 ; réduction modérée, sans vitrification uniforme), garde/poignée/pommeau à 1,00. Les deux paramètres de gravure restent neutres. Interpolation commune existante `GridItemLevel::Progress(N)`, sans nouvelle table de cinq matériaux.
+
+| Niveau | Delta rugosité lame | Garde | Cuir | Pommeau | Gravure / dorure |
+|---|---:|---:|---:|---:|---|
+| N1 Brut | 0 | 0 | 0 | 0 | ×1 / 0 |
+| N2 Soigné | −0,055 | 0,25 | 0,25 | 0,25 | ×1 / 0 |
+| N3 Gravé | −0,110 | 0,50 | 0,50 | 0,50 | ×1 / 0 |
+| N4 Magistral | −0,165 | 0,75 | 0,75 | 0,75 | ×1 / 0 |
+| N5 Mythique | −0,220 | 1,00 | 1,00 | 1,00 | ×1 / 0 |
+
+Le profil `VIS_LongSword_01` reçoit uniquement le nouveau matériau, le slot Material_001 et les bornes artistiques décrites. Les 21 autres profils sont inchangés dans la comparaison textuelle native avant/après. Les SHA-256 du Static Mesh de 118,09 cm, de MI_LongSword, des trois textures originales, du master de progression et de L_Dungeon concordent avec la préintervention. Aucune réimportation de mesh ni d'une texture de base.
+
+### Preuve GPU de production locale
+
+46 captures du vrai viewport Slate de l'atelier (1000 × 1002), RHI réel : 30 vues d'ensemble (5 niveaux, 3 éclairages, 2 faces), 5 détails en Studio, 10 essais d'isolation temporaire des quatre paramètres et de leur état neutre sur deux faces, plus retour N1. Comparaison à cadrage fixe ; la preuve N1 est l'identité native du matériau du slot, pas l'identité numérique RGB entre images temporelles.
+
+![Progression intégrale ARM015 N1–N5](ARM01503_Progression.png)
+
+![Monture ARM015 N1–N5 en Studio](ARM01503_Fittings.png)
+
+Les reflets sur la lame deviennent plus directionnels, les contrastes de la garde et du pommeau évoluent, le cuir conserve son grain et devient plus chaud/ciré. Sous la Torche et le Donjon, les transitions sont discrètes ; un acier poli n'est pas nécessairement plus lumineux à un angle fixe. Les mesures des petites régions du revers des captures isolées montrent une variation dominante sur la garde (17,41 niveaux RGB en moyenne), le cuir (6,96), le pommeau (18,96) quand le canal local est activé seul à N5 ; les autres régions présentent néanmoins des écarts d'éclairage temporel. Même les vues neutre/N1 du détail présentent des écarts moyens RGB allant de 0,65 à 1,51 sur les régions sondées. Ces images éclairées ne constituent pas une mesure stricte d'isolation pixel à pixel des masques GPU ; les défauts de bord restent à rechercher sur le vrai mesh lors de la rotation manuelle. Aucun renforcement de l'éclairage, ajout d'émission ou modification de N1 pour améliorer artificiellement les différences. Les intensités retenues ont ensuite été acceptées sans observation par le propriétaire.
+
+Les captures source et scripts de reproduction sont conservés sous `Saved/DevTemp/ARM01503_Progression/` (notamment mask_report.json, catalogue_before/after.json, mi_params.json, gpu_diff.json et Workshop). Les deux planches sont uniquement assemblées et redimensionnées en conservant le rapport de proportions.
+
+### Validation technique locale UE 5.5.4
+
+- Development Editor : compilation réussie via ValidateUE.ps1, toolset 14.44.35207.
+- Preuve GPU dédiée 1/1, 0 avertissement, 0 échec (TD04-20270101-093815). Instrumentation de capture transitoire conservée en texte dans le dossier de preuve, retirée du source permanent.
+- Après extension des tests existants et formatage clang-format 19.1.5 : 40 réussis sans avertissement + 1 réussi avec avertissements, 0 échec, 0 non exécuté (TD04-20270101-094128, RHI réel). Filtre : Grimrock.Items.Inspection + Grimrock.Editor.Items.Inspection + Grimrock.Editor.Items.ArmamentPreview + Grimrock.UI.Items.Inspection + Grimrock.RPG.ARMEMENT.FX01.LevelFinishes + Grimrock.RPG.ARMEMENT01.10.3.ProductionBindings + Game.UI.Items.Inspection.WorkshopGPU + Game.UI.Items.Inspection.PIEEvidence.
+- Nouveau test LongSwordProgression : valeurs canoniques N1–N5, prévisualisation/acteur monde, MID indépendants, retour N1 exact. WorkshopGPU et PIEEvidence : cinq niveaux ARM015 et matériau de slot original à N1 ; PIE exerce la salle native, pas une nouvelle recette manuelle d'inventaire à tous les niveaux. ArmamentPreview : cinq exemplaires ARM015 et cinq ARM014, huit MID indépendants, parité des paramètres de production. Aucune mécanique de production modifiée. Isolation des SaveGames confirmée. La recette manuelle en jeu et en éditeur a ensuite été acceptée dans le périmètre de la progression physique.
+
+- Relecture native indépendante (Reload.log, code 0) : 22 profils, seul VIS_LongSword_01 diffère de la préintervention ; les deux masques relus sont TC_MASKS et sRGB=false, les paramètres de MI et le slot N1 concordent. Les cinq finitions communes et les 22 associations d'archétype sont identiques au relevé ARM014.09.3. Aucune réécriture suite à la relecture.
+
+### Recette propriétaire ARM015.03 — validée 8/8
+
+Le propriétaire confirme explicitement le 01.01.2027 :
+
+- [x] N1 identique à la référence validée en ARM015.01 et ARM015.02.
+- [x] Progression du polissage de la lame satisfaisante.
+- [x] Progression de la garde et des bagues satisfaisante.
+- [x] Progression du cuir de la poignée satisfaisante.
+- [x] Progression du pommeau satisfaisante.
+- [x] Cinq niveaux cohérents sous les éclairages Studio, Torche et Donjon.
+- [x] Rotation à 360°, transitions, comparaison A/B et retour N5 → N1 satisfaisants.
+- [x] Cohérence dans Examiner, au sol et dans l'éditeur de donjon ; ARM014 inchangée.
+
+Observations : aucune. Demande explicite de clôture documentaire, commit et push sur master. Les preuves automatiques de MID indépendants restent celles du lot technique ; la validation manuelle ne constitue pas une mesure individuelle de chaque pixel ou un test de chaque contexte possible.
+
+### Clôture ARM015.03 (01.01.2027)
+
+**Décision : progression artistique physique N1–N5 acceptée.** Conserver les bornes N5 de VIS_LongSword_01 (lame −0,22 ; garde/cuir/pommeau 1,00 ; gravure ×1, dorure 0). La conservation du Static Mesh, de MI_LongSword, des trois textures N1, du master partagé et de L_Dungeon est confirmée par SHA-256. Les quatre packages natifs du candidat demeurent inchangés depuis leur enregistrement et leur relecture indépendante ; les deux tests source et leurs extensions couvrent le résolveur canonique, les MID indépendants, l'atelier, Examiner et l'éditeur de donjon. Le rendu et les mécaniques de production ARM014 ne changent pas.
+
+Le registre marque N1 à N5, Workshop et PIE Validated pour la progression physique recettée. Geometry, PBR et Placement restent Validated. Contexts (revue détaillée de toutes les représentations), Audio, Niagara, Motion, Documentation globale et Decision restent Pending. Le statut global ne préjuge ni d'une aura de prestige ARM015 ni des jalons restants.
+
+Le lot atomique contient les quatre packages natifs (MI, deux masques et catalogue), deux fichiers de tests C++, les deux planches, la fiche et le registre. Les quatre modifications utilisateur hors périmètre sont exclues du commit. La validation Windows du SHA publié doit confirmer les deux statuts obligatoires ; les preuves locales 46 captures GPU, 1/1 test de preuve et 41/41 tests ciblés (dont un avec avertissements) restent acquises. Les sources PNG des masques, leurs scripts de génération, les relevés natifs avant/après et les 46 captures originales sont conservés pour reproductibilité dans Saved/DevTemp/ARM01503_Progression ; les copies de sauvegarde vérifiées identiques à la base Git et les doubles des planches sont supprimés.
+
+**Prochain jalon : ARM015.04 — représentation, placement et manipulation.** Consolider les différents contextes sans refaire la géométrie ni la progression déjà acceptées ; conserver l'arme et les mécaniques.
