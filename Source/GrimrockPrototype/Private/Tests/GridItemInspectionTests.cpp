@@ -1116,6 +1116,47 @@ bool FGridEditorArmamentParity::RunTest(const FString&)
 		}
 	}
 	TestEqual(TEXT("Eight independent sword MIDs"), IndependentMIDs.Num(), 8);
+	// ARM015 manipulation uses the editor's real placement data and preview rebuild.
+	FGridLooseItemInstance& LongPlacement = F.Level->LooseItemInstances.Last();
+	const FGuid LongId = LongPlacement.InstanceId;
+	AGridEditorPreviewObjectActor* LongActor = F.Find(LongId);
+	if (!TestNotNull(TEXT("ARM015 N5 placed"), LongActor))
+		return false;
+	UStaticMesh* LongMesh = LongActor->MeshComponent->GetStaticMesh();
+	F.Preview->SetSelectedObject(LongId);
+	TestEqual(TEXT("ARM015 selected stencil"), LongActor->MeshComponent->CustomDepthStencilValue, 2);
+	const FVector OriginalLocation = LongActor->GetActorLocation();
+	LongPlacement.CellX = 6;
+	LongPlacement.CellY = 4;
+	LongPlacement.LocalOffset = FVector(15., -10., 0.);
+	LongPlacement.LocalYaw = 90.f;
+	F.Preview->RebuildPreviewObjects();
+	LongActor = F.Find(LongId);
+	if (!TestNotNull(TEXT("ARM015 after move/rotation"), LongActor))
+		return false;
+	const FVector ExpectedLocation = F.Runtime->GetCellCenterWorld(6, 4, 12.f) + LongPlacement.LocalOffset;
+	TestTrue(TEXT("ARM015 moved to expected cell and offset"),
+		LongActor->GetActorLocation().Equals(ExpectedLocation) && !LongActor->GetActorLocation().Equals(OriginalLocation));
+	TestTrue(TEXT("ARM015 rotated without altering the local mesh"),
+		LongActor->GetActorQuat().Equals(FRotator(0., 90., 0.).Quaternion()) && LongActor->MeshComponent->GetStaticMesh() == LongMesh &&
+			LongActor->MeshComponent->GetRelativeTransform().Equals(FTransform::Identity));
+	const int32 LongSlot = LongActor->MeshComponent->GetMaterialIndex(TEXT("Material_001"));
+	if (!TestTrue(TEXT("ARM015 material slot"), LongSlot >= 0))
+		return false;
+	auto* LongMID = Cast<UMaterialInstanceDynamic>(LongActor->MeshComponent->GetMaterial(LongSlot));
+	if (!TestNotNull(TEXT("ARM015 moved N5 retains MID"), LongMID))
+		return false;
+	TestEqual(TEXT("ARM015 moved retains N5 blade"), LongMID->K2_GetScalarParameterValue(TEXT("Blade_RoughnessDelta")), -.22f);
+	TestEqual(TEXT("ARM015 moved retains N5 grip"), LongMID->K2_GetScalarParameterValue(TEXT("GripFinish")), 1.f);
+	LongPlacement.ItemLevel = 1;
+	F.Preview->RebuildPreviewObjects();
+	LongActor = F.Find(LongId);
+	if (!TestNotNull(TEXT("ARM015 after return to N1"), LongActor))
+		return false;
+	TestEqual(TEXT("ARM015 N1 material restored"), LongActor->MeshComponent->GetMaterial(LongSlot), LongMesh->GetMaterial(LongSlot));
+	F.Level->LooseItemInstances.Pop();
+	F.Preview->RebuildPreviewObjects();
+	TestNull(TEXT("ARM015 deleted preview"), F.Find(LongId));
 
 	const FGuid HighId = F.Level->LooseItemInstances[4].InstanceId;
 	AGridEditorPreviewObjectActor* High = F.Find(HighId);

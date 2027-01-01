@@ -118,7 +118,7 @@ DA_ItemSystem et ses quatre catalogues restent l'autorité de résolution. Défi
 | ARM015.01 — mesures et silhouette native | Validé 8/8 le 01.01.2027 ; prise de 16 cm, collision corrigée, mesh accepté |
 | ARM015.02 — PBR | Validé 8/8 le 01.01.2027 ; MI_LongSword et les trois textures N1 conservés |
 | ARM015.03 — cinq niveaux | Validé 8/8 le 01.01.2027 ; progression intégrale lame, garde, poignée et pommeau |
-| ARM015.04 — placement | À traiter |
+| ARM015.04 — placement | Validée 8/8 le 01.01.2027 |
 | ARM015.05 — SFX | À traiter |
 | ARM015.06 — VFX/mouvement | À traiter |
 | ARM015.07 — atelier/PIE | À traiter |
@@ -441,3 +441,73 @@ Le registre marque N1 à N5, Workshop et PIE Validated pour la progression physi
 Le lot atomique contient les quatre packages natifs (MI, deux masques et catalogue), deux fichiers de tests C++, les deux planches, la fiche et le registre. Les quatre modifications utilisateur hors périmètre sont exclues du commit. La validation Windows du SHA publié doit confirmer les deux statuts obligatoires ; les preuves locales 46 captures GPU, 1/1 test de preuve et 41/41 tests ciblés (dont un avec avertissements) restent acquises. Les sources PNG des masques, leurs scripts de génération, les relevés natifs avant/après et les 46 captures originales sont conservés pour reproductibilité dans Saved/DevTemp/ARM01503_Progression ; les copies de sauvegarde vérifiées identiques à la base Git et les doubles des planches sont supprimés.
 
 **Prochain jalon : ARM015.04 — représentation, placement et manipulation.** Consolider les différents contextes sans refaire la géométrie ni la progression déjà acceptées ; conserver l'arme et les mécaniques.
+
+---
+
+## ARM015.04 — Représentation, placement et manipulation — recette propriétaire validée (01.01.2027)
+
+**Base :** clôture ARM015.03, commit `3c4c7b85`. `master` synchronisée au départ. Aucun changement de la géométrie, de la PBR N1, de la progression N1–N5, des UV, des collisions, des sockets, de l'icône, des profils d'attaque ou du niveau de donjon. Les modifications locales du propriétaire (carte et trois suppressions de pièges) restent exclues du jalon.
+
+### Contrats et contexte réel
+
+| Contexte | Constat |
+|---|---|
+| Examen (atelier et Examiner en PIE) | Mesh canonique, transform local identité, N1 matériau natif exact ; MID physique N2–N5. Ouverture par l'inventaire et retour à la caméra initiale. |
+| Sol (atelier) | Plateau technique, arme verticale pointe en bas conformément à ARMEMENT-MESH01 ; ce n'est pas un dépôt Chaos. |
+| Décor (atelier) | Même mesh, sol et mur natifs, sans collision de l'aperçu. |
+| Main (mesh) | Indisponible dans l'atelier pour cette arme non lumineuse. `EquippedMesh` résout le WorldMesh faute de mesh séparé ; l'équipement réel dans MainHand conserve l'identité physique et le niveau, sans représentation permanente dans la caméra. Pas de socket ou de bras artificiel. Le mouvement d'attaque est hors de ce jalon. |
+| Vol (pose) | Disponible par le lancer générique déjà authoré (bGenericThrowAuthored) ; pas de ProjectileAppearance dédiée, pas de nouveau projectile ni de modification de trajectoire, de rotation ou de mécanique. Pose statique uniquement. |
+| Éditeur de donjon | Sélection, changement de cellule et d'offset, rotation 90°, retour N5 → N1 et suppression testés dans un niveau transitoire ; le mesh local, le MID et les identités restent canoniques. |
+| Icône et équipement | Texture native `T_Weapon_LongSword_01` importée et chargée à 512 × 512 après compilation asynchrone ; le 32 × 32 provisoire d'Unreal n'est pas la taille réelle. Lisibilité à 48 × 48 contrôlée sur le rendu natif réduit et comparé à ARM014. UI de production capturée en PIE. |
+
+![Atelier, contextes natifs N1 et N5](ARM01504_Contexts.png)
+
+![Comparatif des icônes ARM014 / ARM015 à 48 pixels](ARM01504_Icons.png)
+
+![Examen, équipement et dépôt physique réels en PIE](ARM01504_PIE.png)
+
+### Correction de la pose de dépôt dans le monde
+
+Le premier essai PIE a établi aux deux extrémités N1/N5 une pose de repos verticale de 118,09 cm de hauteur, en équilibre numérique sur la pointe, alors que le mesh bénéficie des quatre convexes précédemment validés. Le phénomène est celui déjà traité par [ITEM-PHYSICS01](../ITEM_PHYSICS01_WORLD_PICKUP_SETTLING.md). Le catalogue `DA_WeaponCatalogue` portait `WorldPhysicsInitialTiltDegrees=0` pour ARM015 comme pour ARM014.
+
+La correction est limitée au champ `WorldPhysicsInitialTiltDegrees` de l'archétype ARM015 : **0 → 2°** (nudge déterministe par GUID, nouvelle pose physique uniquement). Le code existant applique ce nudge aux objets libres placés et aux dépôts frais, jamais à la reprise d'une pose sauvegardée. La pose de référence dans l'atelier/éditeur demeure verticale ; les collisions restent inchangées. Le poids joueur reste 1,7 kg et la masse Chaos mesurée 0,577 kg, conformément à la politique opt-in existante laissée désactivée. Ce sont deux valeurs distinctes ; ne pas imposer le poids de l'inventaire comme masse physique sans recette spécifique.
+
+La sauvegarde native et le rechargement indépendant des 82 entrées du catalogue établissent **un seul champ modifié dans une seule entrée** ; toutes les autres entrées (dont ARM014), les valeurs numériques de combat et les profils visuels sont inchangés. 23 fichiers protégés contrôlés SHA-256, aucune différence. Après correction, les deux niveaux basculent au sol, restent dans l'emprise d'une cellule de 200 × 200 cm et sont récupérables au même GUID / même niveau. Les contacts entre objets physiques peuvent conserver un faible mouvement résiduel ; ce jalon ne modifie ni les réglages Chaos globaux ni les collisions pour l'éliminer. Une chute peut également faire rouler l'épée dans une cellule voisine : la portée de ramassage reste volontairement 200 cm. Un essai prolongé a bien refusé un ramassage à 277,6 cm ; le test doit rapprocher la fixture PIE dans une cellule jouable avant d'invoquer le véritable ramassage, sans téléporter l'objet ni modifier la portée.
+
+### Validation locale UE 5.5.4
+
+- `Grimrock.Editor.Items.ArmamentPreview` : ajoute la séquence sélection, déplacement, orientation, N5 → N1 et suppression d'ARM015 sur fixtures transitoires.
+- `Game.UI.Items.Inspection.LongSwordContextsGPU` : les quatre contextes disponibles × cinq niveaux (20 captures natives) ; contrôle des tailles X=25, Y=3,28, Z=118,09 cm, matériaux, références, icône et indisponibilité de Main.
+- `Game.UI.Items.Inspection.PIEEvidence` : examen réel via inventaire, équipements MainHand et retour à l'inventaire, dépôt et ramassage N1/N5, même GUID / niveau, collision et échelle, caméra restaurée. Captures réelles scène et UI. Les travaux existants d'ARM014 sont maintenus.
+- Compilation Development Editor OK. Suite ciblée élargie `Saved/Automation/TD04/TD04-20270101-101216` : 39 réussis + 4 avec avertissements = 43/43, zéro échec. Les avertissements proviennent des refus intentionnels de chemin invalide (examen sans classe/ancres/mesh, identité incohérente ou inconnue).
+- Premier contrôle du dépôt avant correction : `TD04-20270101-100656` ; après correction : `TD04-20270101-101024` puis `TD04-20270101-101216`. Les essais supplémentaires distinguent stabilisation pratique et immobilité angulaire stricte (non garantie en présence de contacts Chaos).
+- Contrôle supplémentaire `TD04-20270101-145656` : critère d'immobilité linéaire/angulaire trop strict pour les contacts Chaos ; `TD04-20270101-145856` : portée de ramassage correctement refusée à 277,6 cm. Le test final distingue une pose basculée à faible vitesse de l'immobilité absolue, rafraîchit la cellule réelle et, seulement si nécessaire, rapproche la fixture du pickup sans toucher au rayon de ramassage.
+- **Dernière compilation et recette PIE de contrôle : `TD04-20270101-150135`, 1/1 réussi avec avertissements intentionnels, zéro échec.** Dimensions projetées au repos pratique : N1 112,75 × 85,18 × 5,38 cm (vitesse 5,81 cm/s) ; N5 116,83 × 74,26 × 16,27 cm (vitesse 7,15 cm/s). Les deux objets ont été récupérés au GUID/niveau exact. Le seuil de contrôle de la vitesse linéaire est 10 cm/s, pas une garantie d'immobilité angulaire.
+- Sauvegardes de test isolées ; aucune modification de la carte ou de la sauvegarde joueur. Preuves brutes, exports natifs, catalogue avant/après/rechargé et empreintes : `Saved/DevTemp/ARM01504_Contexts`.
+
+### Recette propriétaire ARM015.04 — validée 8/8
+
+Le propriétaire confirme explicitement la recette le 01.01.2027 :
+
+- [x] Atelier : Examen, N1/N5, rotations et géométrie/PBR/progression intactes.
+- [x] Sol et Décor : taille et silhouette cohérentes, sans clipping indésirable dans la présentation technique.
+- [x] Main indisponible pour le mesh permanent non lumineux ; Vol montre uniquement la pose de lancer générique déjà prévue.
+- [x] Examiner réel depuis l'inventaire : niveaux N1/N5, cadrage, manipulation et fermeture avec retour caméra.
+- [x] Icône de l'épée longue identifiable à 48 × 48, notamment face à ARM014.
+- [x] Équiper/déséquiper en main principale, identité à une main, niveau et item conservés.
+- [x] Déposer N1 puis N5, laisser l'épée basculer sur le sol sans traverser le décor, puis ramasser les deux niveaux.
+- [x] Dans l'éditeur, placer, sélectionner, déplacer, orienter, changer le niveau et supprimer ; ARM014 inchangée.
+
+Observations : aucune. Demande explicite de clôture documentaire, commit et push sur master.
+
+### Clôture ARM015.04 (01.01.2027)
+
+**Décision : représentation, placement et manipulation acceptés.** Conserver la correction de la pose physique à 2° uniquement pour ARM015 (nudge déterministe existant), sans modification du poids d'inventaire, de la masse Chaos, des identités, des collisions ou de la portée de ramassage. La vue Main inapplicable reste conforme au contrat actuel ; aucun mesh permanent, socket, projectile ni mouvement d'attaque supplémentaire n'est créé. Les jalons ARM015.01–.03 restent acquis.
+
+Le registre marque Contexts = Validated et conserve Geometry, PBR, Placement, Workshop, PIE et N1–N5 à Validated. Audio, Niagara, Motion, Documentation globale et Decision restent Pending. Cette validation individuelle n'est pas une décision artistique globale.
+
+Après formatage ciblé clang-format 19.1.5, la compilation Development Editor et la suite complète ciblée RHI de clôture `TD04-20270101-152136` réussissent : 39 réussis + 4 avec avertissements intentionnels = 43/43, aucun échec ni test non exécuté, code 0. Isolation des sauvegardes confirmée. Les doubles des planches et leurs aperçus réduits, ainsi que la copie de catalogue dont le SHA-256 correspond au pointeur LFS de la base Git, ont été supprimés.
+
+Le lot atomique contient le catalogue d'archétypes, les deux fichiers de tests C++, les trois planches natives, la présente fiche et le registre. Les quatre modifications locales du propriétaire (L_Dungeon et trois suppressions de pièges) sont exclues. Les tests locaux et la recette visualisée établissent les garanties décrites ci-dessus ; les statuts Windows du SHA publié restent la preuve séparée de la validation automatique. Les relevés avant/après/rechargé, les exports d'icônes, les scripts de relecture, empreintes et captures uniques demeurent sous Saved/DevTemp/ARM01504_Contexts.
+
+**Prochain jalon : ARM015.05 — SFX.** Examiner les sons existants et leur routage réel, sans réintroduire de modification artistique ou mécanique déjà acceptée.

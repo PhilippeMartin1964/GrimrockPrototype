@@ -7,6 +7,9 @@
 #include "NiagaraEmitterInstance.h"
 #include "Runtime/GridItemVisualEffectsComponent.h"
 #include "Runtime/GridItemActor.h"
+#include "Runtime/GridLevelRuntimeActor.h"
+#include "Engine/Texture2D.h"
+#include "TextureCompiler.h"
 #include "DynamicRHI.h"
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
@@ -138,7 +141,7 @@ namespace
 		}
 	}
 
-	void CapturePrestigePIE(FAutomationTestBase& Test, FViewport* Viewport, const TCHAR* Name)
+	void CapturePrestigePIE(FAutomationTestBase& Test, FViewport* Viewport, const TCHAR* Name, const TCHAR* Folder = TEXT("DevTemp/AURA013"))
 	{
 		TArray<FColor> Pixels;
 		if (!Test.TestTrue(TEXT("PIE native readback"), Viewport && Viewport->ReadPixels(Pixels) && !Pixels.IsEmpty())) return;
@@ -147,7 +150,7 @@ namespace
 		for (FColor& Pixel : Pixels) Pixel.A = 255;
 		TArray64<uint8> PNG;
 		FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
-		const FString Dir = FPaths::ProjectSavedDir() / TEXT("DevTemp/AURA013");
+		const FString Dir = FPaths::ProjectSavedDir() / Folder;
 		IFileManager::Get().MakeDirectory(*Dir, true);
 		Test.TestTrue(TEXT("PIE evidence written"), FFileHelper::SaveArrayToFile(PNG, *(Dir / Name)));
 	}
@@ -265,6 +268,83 @@ bool FGridInspectionWorkshopGPU::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridLongSwordContextsGPU, "Game.UI.Items.Inspection.LongSwordContextsGPU",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter | EAutomationTestFlags::NonNullRHI)
+
+bool FGridLongSwordContextsGPU::RunTest(const FString&)
+{
+	const auto State = MakeShared<FWorkshopEvidence>();
+	if (!TestTrue(TEXT("Canonical registry"), State->Registry.bReady))
+		return false;
+	FSlateApplication::Get().AddWindow(State->Window);
+	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+		[this, State]()
+		{
+			const EGridWorkshopContext Contexts[] = { EGridWorkshopContext::Examination, EGridWorkshopContext::Floor, EGridWorkshopContext::Decor,
+				EGridWorkshopContext::Flight };
+			const TCHAR* Names[] = { TEXT("Examen"), TEXT("Sol"), TEXT("Decor"), TEXT("Vol") };
+			if (State->Index >= 20)
+				return true;
+			if (FPlatformTime::Seconds() - State->Start > 120.)
+			{
+				AddError(TEXT("ARM015 contexts timed out"));
+				return true;
+			}
+			const int32 Level = State->Index / 4 + 1;
+			const int32 ContextIndex = State->Index % 4;
+			const EGridWorkshopContext Context = Contexts[ContextIndex];
+			if (State->Frame == 0)
+			{
+				if (!TestTrue(TEXT("Resolve ARM015 exact level"),
+						FGridItemInspectionReadModel::ResolveExact(State->Registry.Registry.Get(), TEXT("Weapon_LongSword_01"), Level, State->View)))
+					return true;
+				const auto& Item = State->View.Item;
+				TestTrue(TEXT("Canonical world and equipped fallback use one mesh"), Item.WorldMesh == Item.EquippedMesh);
+				TestTrue(TEXT("Canonical identity visual transform"), Item.WorldVisualTransform.Equals(FTransform::Identity));
+				TestFalse(TEXT("No persistent held emitter preview"), FGridWorkshopContext::CanShow(State->View, EGridWorkshopContext::Held));
+				TestFalse(TEXT("No dedicated projectile appearance"), State->View.HasProjectileAppearance());
+				TestTrue(TEXT("Existing generic throw is authored"), Item.Weapon.Projectile.bGenericThrowAuthored);
+				TestTrue(TEXT("Context available"), FGridWorkshopContext::CanShow(State->View, Context));
+				if (!TestTrue(TEXT("Native stage ready"), State->Workshop->Display(State->View, true, Context) == EGridItemPreviewResult::Ready))
+					return true;
+				TestFalse(TEXT("Required stage meshes loaded"), State->Workshop->HasStageError());
+				State->Workshop->SetLighting(ContextIndex == 2 ? EGridWorkshopLighting::Torch : EGridWorkshopLighting::Studio);
+				State->Workshop->Frame(FRotator(-12., 75., 0.));
+				const auto* Mesh = State->Workshop->GetMesh();
+				if (!TestTrue(TEXT("Exact canonical mesh"), Mesh && Mesh->GetStaticMesh() == Item.WorldMesh.Get()))
+					return true;
+				TestEqual(TEXT("Preview collision disabled"), Mesh->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+				const FVector Size = Mesh->GetStaticMesh()->GetBounds().BoxExtent * 2.;
+				TestTrue(TEXT("Preserved X width, Y thickness, Z length"), Size.Equals(FVector(25., 3.28, 118.09), .15));
+				CheckARM015Fittings(*this, Mesh, Level);
+				auto* Icon = Item.ItemIcon.LoadSynchronous();
+				if (TestNotNull(TEXT("Canonical inventory icon"), Icon))
+				{
+					UTexture* Textures[] = { Icon };
+					FTextureCompilingManager::Get().FinishCompilation(Textures);
+					TestTrue(TEXT("Square icon at least 48 pixels after texture compilation"), Icon->GetSizeX() == Icon->GetSizeY() && Icon->GetSizeX() >= 48);
+				}
+				if (Level == 1 && ContextIndex == 0)
+				{
+					AddInfo(FString::Printf(TEXT("ARM015 size %s icon %dx%d (import %dx%d), flight context %s"), *Size.ToString(), Icon ? Icon->GetSizeX() : 0,
+						Icon ? Icon->GetSizeY() : 0, Icon ? Icon->GetImportedSize().X : 0, Icon ? Icon->GetImportedSize().Y : 0,
+						FGridWorkshopContext::CanShow(State->View, EGridWorkshopContext::Flight) ? TEXT("available") : TEXT("unavailable")));
+				}
+			}
+			if (++State->Frame < 35)
+				return false;
+			const auto Viewport = State->Workshop->GetSceneViewport();
+			if (!TestTrue(TEXT("Native viewport"), Viewport.IsValid()))
+				return true;
+			Viewport->Draw(false);
+			const FString Name = FString::Printf(TEXT("Atelier_%s_N%d.png"), Names[ContextIndex], Level);
+			CapturePrestigePIE(*this, Viewport.Get(), *Name, TEXT("DevTemp/ARM01504_Contexts"));
+			State->Frame = 0;
+			++State->Index;
+			return false;
+		}));
+	return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridInspectionPIEEvidence, "Game.UI.Items.Inspection.PIEEvidence",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter | EAutomationTestFlags::NonNullRHI)
 
@@ -347,6 +427,12 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 					Item.RuntimeObjectId = FGuid::NewGuid();
 					if (!TestTrue(Items[Index], Party->AddItemInstanceToSelectedCharacterInventory(Item))) return true;
 				}
+				FGridItemInstance LongSwordN5;
+				LongSwordN5.ItemDefinitionId = TEXT("Weapon_LongSword_01");
+				LongSwordN5.ItemLevel = 5;
+				LongSwordN5.RuntimeObjectId = FGuid::NewGuid();
+				if (!TestTrue(TEXT("Add ARM015 N5 to isolated inventory"), Party->AddItemInstanceToSelectedCharacterInventory(LongSwordN5)))
+					return true;
 				if (!TestTrue(TEXT("Save only the isolated inventory fixture"), Party->SaveCurrentGame(Error)) ||
 					!TestTrue(TEXT("Isolated inventory fixture remains saved"),
 						UGameplayStatics::DoesSaveGameExist(FixtureSlot, 0)))
@@ -697,6 +783,207 @@ bool FGridInspectionPIEEvidence::RunTest(const FString&)
 				}
 			}
 			return true;
+		}));
+	// ARM015 manipulation: actual inventory actions and world pickup round-trip, no attack.
+	FAutomationTestFramework::Get().EnqueueLatentCommand(MakeShared<FFunctionLatentCommand>(
+		[this, Deadline = FPlatformTime::Seconds() + 180.0, Step = 0, Frame = 0, Level = 5, Id = FGuid(), Original = TWeakObjectPtr<AActor>()]() mutable
+		{
+			if (FPlatformTime::Seconds() >= Deadline)
+			{
+				AddError(TEXT("ARM015 manipulation timed out"));
+				return true;
+			}
+			UWorld* World = GEditor ? GEditor->PlayWorld : nullptr;
+			APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+			AGrimrockPartyPawn* Party = PC ? Cast<AGrimrockPartyPawn>(PC->GetPawn()) : nullptr;
+			UGridInventoryWidget* Inventory = Party ? Party->GetInventoryWidget() : nullptr;
+			if (!TestNotNull(TEXT("ARM015 PIE inventory"), Inventory))
+				return true;
+			const auto FindSlot = [&]() -> int32
+			{
+				for (int32 Slot = 0; Slot < 100; ++Slot)
+				{
+					FGridFacingTargetContext Target;
+					TArray<FGridItemContextAction> Actions;
+					if (Inventory->BuildContextActionsForSlot(EGridInventoryUiSlotType::Inventory, Slot, Target, Actions) &&
+						Inventory->LastContextItem.ItemDefinitionId == TEXT("Weapon_LongSword_01") && Inventory->LastContextItem.ItemLevel == Level &&
+						(!Id.IsValid() || Id == Inventory->LastContextItem.RuntimeObjectId))
+						return Slot;
+				}
+				return INDEX_NONE;
+			};
+			const auto Capture = [&](const TCHAR* Context)
+			{
+				const FString Name = FString::Printf(TEXT("PIE_%s_N%d.png"), Context, Level);
+				CapturePrestigePIE(*this, World->GetGameViewport()->Viewport, *Name, TEXT("DevTemp/ARM01504_Contexts"));
+				if (FCString::Strcmp(Context, TEXT("Sol")) != 0)
+				{
+					const auto GameWidget = World->GetGameViewport()->GetGameViewportWidget();
+					const auto Window = GameWidget.IsValid() ? FSlateApplication::Get().FindWidgetWindow(GameWidget.ToSharedRef()) : nullptr;
+					TArray<FColor> Pixels;
+					FIntVector Size(0, 0, 0);
+					if (TestTrue(TEXT("Rendered game UI capture"),
+							Window.IsValid() && FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(), Pixels, Size) && !Pixels.IsEmpty()))
+					{
+						for (FColor& Pixel : Pixels)
+							Pixel.A = 255;
+						TArray64<uint8> PNG;
+						FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, PNG);
+						const FString Path = FPaths::ProjectSavedDir() / TEXT("DevTemp/ARM01504_Contexts") / (TEXT("UI_") + Name);
+						TestTrue(TEXT("UI capture saved"), FFileHelper::SaveArrayToFile(PNG, *Path));
+					}
+				}
+			};
+			switch (Step)
+			{
+				case 0:
+				{
+					const int32 Slot = FindSlot();
+					if (!TestTrue(TEXT("ARM015 inventory source found"), Slot != INDEX_NONE))
+						return true;
+					Id = Inventory->LastContextItem.RuntimeObjectId;
+					Original = PC->GetViewTarget();
+					Capture(TEXT("Inventaire"));
+					if (!TestTrue(TEXT("ARM015 inventory Examine"),
+							Inventory->ExecuteInventoryContextAction(EGridItemActionType::Examine, EGridInventoryUiSlotType::Inventory, Slot) &&
+								Inventory->IsItemExaminationOpen()))
+						return true;
+					break;
+				}
+				case 1:
+				{
+					if (++Frame < 100)
+						return false;
+					AGridItemPreviewActor* Object = nullptr;
+					for (TActorIterator<AGridItemPreviewActor> It(World); It; ++It)
+					{
+						Object = *It;
+						break;
+					}
+					if (!TestNotNull(TEXT("Actual ARM015 examination actor"), Object))
+						return true;
+					CheckARM015Fittings(*this, Object->GetPreviewMesh(), Level);
+					Capture(TEXT("Examiner"));
+					Inventory->CloseItemExamination();
+					TestTrue(TEXT("Player camera restored"), PC->GetViewTarget() == Original.Get());
+					TestFalse(TEXT("Preview destroyed"), IsValid(Object));
+					break;
+				}
+				case 2:
+				{
+					const int32 Slot = FindSlot();
+					if (!TestTrue(TEXT("Same inventory GUID after examination"), Slot != INDEX_NONE))
+						return true;
+					if (!TestTrue(TEXT("Equip actual main hand"), Party->EquipSelectedCharacterItemFromInventorySlot(Slot, EGridEquipmentSlot::MainHand)))
+						return true;
+					FGridItemInstance Equipped;
+					const auto* Component = Party->PartyInventoryComponent.Get();
+					const int32 Character = Component->GetSelectedCharacterIndex();
+					TestTrue(TEXT("Main hand keeps GUID and level"),
+						Component->GetEquippedItem(Character, EGridEquipmentSlot::MainHand, Equipped) && Equipped.RuntimeObjectId == Id &&
+							Equipped.ItemLevel == Level);
+					TestFalse(TEXT("One handed weapon"), Component->IsTwoHandedEquipped(Character));
+					TestFalse(TEXT("No permanent non-emitting sword in first person"), Party->IsHoldingItem(TEXT("Weapon_LongSword_01")));
+					break;
+				}
+				case 3:
+					if (++Frame < 50)
+						return false;
+					Capture(TEXT("Equipee"));
+					if (!TestTrue(TEXT("Unequip to inventory"), Party->UnequipSelectedCharacterItemToInventory(EGridEquipmentSlot::MainHand)))
+						return true;
+					break;
+				case 4:
+				{
+					const int32 Slot = FindSlot();
+					if (!TestTrue(TEXT("Same GUID after unequip"), Slot != INDEX_NONE))
+						return true;
+					if (!TestTrue(TEXT("Drop via real inventory action"),
+							Inventory->ExecuteInventoryContextAction(EGridItemActionType::DropToGround, EGridInventoryUiSlotType::Inventory, Slot)))
+						return true;
+					Party->ToggleInventoryWidget();
+					break;
+				}
+				case 5:
+				{
+					if (++Frame < 260)
+						return false;
+					AGridItemActor* Dropped = nullptr;
+					for (TActorIterator<AGridItemActor> It(World); It; ++It)
+					{
+						if (It->RuntimeObjectId == Id)
+						{
+							Dropped = *It;
+							break;
+						}
+					}
+					if (!TestNotNull(TEXT("Same physical actor GUID on floor"), Dropped))
+						return true;
+					TestEqual(TEXT("Floor retains N-level"), Dropped->WorldItemLevel, Level);
+					CheckARM015Fittings(*this, Dropped->MeshComponent, Level);
+					auto* Mesh = Dropped->MeshComponent.Get();
+					TestTrue(TEXT("World pickup collision and physics"),
+						Mesh->IsSimulatingPhysics() && Mesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision);
+					TestTrue(TEXT("Actual scale unchanged"), Mesh->GetComponentScale().Equals(FVector::OneVector, .01));
+					AGridLevelRuntimeActor* Runtime = nullptr;
+					for (TActorIterator<AGridLevelRuntimeActor> It(World); It; ++It)
+					{
+						Runtime = *It;
+						break;
+					}
+					if (!TestNotNull(TEXT("Runtime pickup system"), Runtime))
+						return true;
+					Runtime->RefreshWorldItemPhysicsCells();
+					const FBox Bounds = Mesh->Bounds.GetBox();
+					const float FloorZ = Runtime->GetCellCenterWorld(Dropped->RuntimeCellX, Dropped->RuntimeCellY).Z;
+					const bool bTipped = FMath::Abs(FVector::DotProduct(Mesh->GetUpVector(), FVector::UpVector)) < .65;
+                // Chaos may retain contact jitter among other objects in the authored dungeon.
+                // Require a low translation speed and a tipped pose, not perfectly zero angular velocity.
+					const bool bSettled = Mesh->GetPhysicsLinearVelocity().Size() < 10.;
+					if ((!bTipped || !bSettled) && Frame < 1200)
+						return false;
+					TestTrue(TEXT("World pickup reaches low linear velocity"), bSettled);
+					TestTrue(TEXT("Sword is no longer balanced vertically"), bTipped);
+					TestTrue(TEXT("World pickup stays above floor"), Bounds.Min.Z >= FloorZ - 12.);
+					TestTrue(TEXT("World pickup fits a grid cell"), Bounds.GetSize().X < 200. && Bounds.GetSize().Y < 200.);
+					AddInfo(FString::Printf(TEXT("ARM015 floor N%d: cell %d,%d, bounds %s, mass %.3f, speed %.3f"), Level, Dropped->RuntimeCellX,
+						Dropped->RuntimeCellY, *Bounds.GetSize().ToString(), Mesh->GetMass(), Mesh->GetPhysicsLinearVelocity().Size()));
+					Capture(TEXT("Sol"));
+                // A free pickup may roll into another cell. Preserve the production reach rule:
+                // position only the isolated PIE fixture closer before invoking the real pickup.
+					const FIntPoint StartCell(Party->CurrentCellX, Party->CurrentCellY);
+					const EGridEdge StartFacing = Party->Facing;
+					const bool bApproach = !Runtime->CanPartyPickupItemActor(Dropped, Party);
+					if (bApproach)
+					{
+						const FIntPoint Cell(Dropped->RuntimeCellX, Dropped->RuntimeCellY);
+						if (!TestTrue(TEXT("Rolled pickup remains on a playable cell"),
+								Runtime->LevelAsset && Runtime->LevelAsset->IsValidCoord(Cell.X, Cell.Y) &&
+									Runtime->GetCell(Cell.X, Cell.Y).CellType != EGridCellType::Empty && !Runtime->GetCell(Cell.X, Cell.Y).bBlocksOccupancy))
+							return true;
+						AddInfo(TEXT("ARM015 rolled beyond reach; approach staged in isolated PIE, reach unchanged"));
+						Party->SetGridStart(Runtime, Cell.X, Cell.Y, StartFacing);
+					}
+					const bool bPicked = Runtime->TryPickupItemActor(Dropped, Party);
+					if (bApproach)
+						Party->SetGridStart(Runtime, StartCell.X, StartCell.Y, StartFacing);
+					if (!TestTrue(TEXT("Pick up actual dropped actor within reach"), bPicked))
+						return true;
+					TestFalse(TEXT("Picked actor removed"), IsValid(Dropped));
+					Party->ToggleInventoryWidget();
+					TestTrue(TEXT("Recovered same inventory GUID and level"), FindSlot() != INDEX_NONE);
+					if (Level == 1)
+						return true;
+					Level = 1;
+					Id.Invalidate();
+					Step = 0;
+					Frame = 0;
+					return false;
+				}
+			}
+			++Step;
+			Frame = 0;
+			return false;
 		}));
 	// Real inventory actions, with the exact production catalogue. Wait for
 	// Niagara and the viewport, rather than inspecting activation on the same tick.
