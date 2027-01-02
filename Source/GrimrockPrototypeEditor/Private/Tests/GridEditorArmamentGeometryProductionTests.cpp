@@ -9,7 +9,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorArmamentGeometryProductionTest, "Grimrock.Editor.Items.Inspection.Preflight.GeometryProduction",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGridEditorArmamentGeometryProductionTest, "Grimrock.Editor.Items.Inspection.GeometryProduction",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FGridEditorArmamentGeometryProductionTest::RunTest(const FString&)
