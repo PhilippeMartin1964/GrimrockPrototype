@@ -13,6 +13,9 @@
 #include "HAL/PlatformProcess.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
+#include "Serialization/Csv/CsvParser.h"
+#include "Sound/SoundWave.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Runtime/Items/GridItemDefinitionAsset.h"
 
@@ -176,7 +179,80 @@ namespace
 		FGridWorkshopReport& Report;
 		IAssetRegistry& Registry;
 		TSet<FSoftObjectPath> Paths;
-		TSet<FSoftObjectPath> InspectedMeshes, InspectedMaterials, InspectedTextures;
+		TSet<FSoftObjectPath> InspectedMeshes, InspectedMaterials, InspectedTextures, InspectedSounds, InspectedSystems;
+		TMap<FString, TArray<FString>> SfxCandidateNames;
+		bool bSfxManifestRead = false;
+
+		void ReadSfxManifest()
+		{
+			FString Csv;
+			const FString Relative = TEXT("docs/Design/ARMEMENT_SFX01_ELEVENLABS_IMPORT_MANIFEST.csv");
+			if (FFileHelper::LoadFileToString(Csv, *FPaths::Combine(FPaths::ProjectDir(), Relative)))
+			{
+				FCsvParser Parser(Csv);
+				const auto& Rows = Parser.GetRows();
+				if (Rows.Num() > 1 && Rows[0].Num() == 8 && FString(Rows[0][0]) == TEXT("OriginalWav") && FString(Rows[0][1]) == TEXT("UnrealWav") &&
+					FString(Rows[0][7]) == TEXT("MappingStatus"))
+				{
+					bSfxManifestRead = true;
+					for (int32 I = 1; I < Rows.Num(); ++I)
+					{
+						const auto& Cells = Rows[I];
+						if (Cells.Num() != 8 || FString(Cells[1]).IsEmpty())
+						{
+							bSfxManifestRead = false;
+							SfxCandidateNames.Reset();
+							break;
+						}
+						SfxCandidateNames.FindOrAdd(FPaths::GetBaseFilename(Cells[1])).Add(FString(Cells[0]) + TEXT(" [") + Cells[7] + TEXT("]"));
+					}
+				}
+			}
+			Report.Add(TEXT("Préflight / Provenance médias"), TEXT("Manifeste SFX01"), bSfxManifestRead ? Relative : TEXT("Non disponible"), {},
+				TEXT("Correspondance de nom documentaire uniquement ; aucun fournisseur ni droit commercial déduit"));
+		}
+
+		void Sound(const TSoftObjectPtr<USoundBase>& Reference)
+		{
+			if (Reference.IsNull() || InspectedSounds.Contains(Reference.ToSoftObjectPath()))
+				return;
+			const FSoftObjectPath Path = Reference.ToSoftObjectPath();
+			InspectedSounds.Add(Path);
+			Paths.Add(Path);
+			const FString Group = TEXT("Préflight / Audio / ") + Path.ToString();
+			const USoundBase* Audio = Reference.LoadSynchronous();
+			Report.Add(Group, TEXT("Lecture native"), Audio ? Audio->GetClass()->GetName() : TEXT("Non résolue"));
+			if (!Audio)
+				return;
+			const float Duration = Audio->GetDuration();
+			Report.Add(Group, TEXT("Durée native (s)"),
+				Audio->IsLooping() || !FMath::IsFinite(Duration) || Duration < 0.f ? FString(TEXT("Non déterminée / boucle"))
+																				   : FGridWorkshopReport::Number(Duration),
+				{}, TEXT("Métadonnée, pas durée audible ni cadence effective avec pitch"));
+			const USoundWave* Wave = Cast<USoundWave>(Audio);
+			Report.Add(
+				Group, TEXT("Import"), ImportSource(Wave ? Wave->AssetImportData : nullptr), {}, TEXT("Chemin déclaré, fichier et justificatifs non vérifiés"));
+			const auto* Matches = SfxCandidateNames.Find(Audio->GetName());
+			Report.Add(Group, TEXT("SFX01 / nom candidat"),
+				!bSfxManifestRead ? FString(TEXT("Manifeste non disponible"))
+					: !Matches    ? FString(TEXT("Aucune correspondance de nom"))
+								  : FString::Join(*Matches, TEXT(" ; ")),
+				{},
+				Matches && Matches->Num() > 1 ? TEXT("Ambigu : vérifier les sources effectives")
+											  : TEXT("Nom UE seul : ne prouve ni l'origine ni la licence ; vérifier le justificatif"));
+		}
+
+		void Niagara(const TSoftObjectPtr<UNiagaraSystem>& Reference)
+		{
+			if (Reference.IsNull() || InspectedSystems.Contains(Reference.ToSoftObjectPath()))
+				return;
+			const FSoftObjectPath Path = Reference.ToSoftObjectPath();
+			InspectedSystems.Add(Path);
+			Paths.Add(Path);
+			const UNiagaraSystem* System = Reference.LoadSynchronous();
+			Report.Add(TEXT("Préflight / Niagara / ") + Path.ToString(), TEXT("Lecture native"), System ? System->GetClass()->GetName() : TEXT("Non résolue"),
+				{}, TEXT("Visibilité, durée et lifecycle à prouver en lecture réelle ; pas d'origine ni de licence déduite"));
+		}
 
 		void Reference(const FString& Group, const FString& Role, const FSoftObjectPath& Path)
 		{
@@ -329,7 +405,7 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 		return;
 	}
 	Report.Add(
-		Meta, TEXT("Contrat"), TEXT("ARMEMENT-PRODUCTION01.3"), {}, TEXT("Lecture seule ; aucune proposition, recette ou validation artistique automatique"));
+		Meta, TEXT("Contrat"), TEXT("ARMEMENT-PRODUCTION01.5"), {}, TEXT("Lecture seule ; aucune proposition, recette ou validation artistique automatique"));
 	Report.Add(Meta, TEXT("ARM"), View.Item.ArchetypeId.ToString());
 	Report.Add(Meta, TEXT("ItemId"), SelectedId.ToString());
 	int32 GitCode = -1;
@@ -395,6 +471,7 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 	IAssetRegistry& AR = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	AR.WaitForCompletion();
 	FPreflightAssets Assets{ Report, AR };
+	Assets.ReadSfxManifest();
 	int32 Resolved = 0;
 	for (int32 Level = 1; Level <= GridItemLevel::MaxArmament; ++Level)
 	{
@@ -489,6 +566,10 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 		GatherSourceLinks(Current, Links);
 		for (const auto& Link : Links)
 			Assets.Reference(Group, Link.Role, Link.Path);
+		for (const auto& Effect : Item.VisualEffects.Effects)
+			Assets.Niagara(Effect.NiagaraSystem);
+		for (const auto& System : Item.ProjectileAppearance.FlightVFX.Systems)
+			Assets.Niagara(System);
 		Assets.Mesh(Item.WorldMesh.ToSoftObjectPath(), Level == 1 && bIncludeMaskSource);
 		Assets.Mesh(Item.EquippedMesh.ToSoftObjectPath());
 		Assets.Mesh(Item.ProjectileMesh.ToSoftObjectPath());
@@ -515,6 +596,7 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 			Report.Add(Key, TEXT("Pic / rotation"), P.PeakRotationOffset.ToString());
 			Report.Add(Key, TEXT("Surface critique audio"), UEnum::GetValueAsString(P.CriticalAudioSurface));
 		}
+		AppendMediaRouting(Report, Group, Current);
 		TArray<TSharedPtr<FGridWorkshopMediaChannel>> Channels;
 		TArray<FName> Unresolved;
 		GatherMediaChannels(Current, Channels, Unresolved);
@@ -536,7 +618,10 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 				Report.Add(Key, TEXT("Audio / réglages et variantes"), NativeStruct(Channel->Audio), {},
 					Channel->Audio.IsValid() ? TEXT("Structure valide") : TEXT("Structure invalide"));
 				for (int32 I = 0; I < Channel->Audio.Sounds.Num(); ++I)
+				{
 					Assets.Reference(Key, FString::Printf(TEXT("Audio / variante %d"), I + 1), Channel->Audio.Sounds[I].ToSoftObjectPath());
+					Assets.Sound(Channel->Audio.Sounds[I]);
+				}
 			}
 			Report.Add(Key, TEXT("Niagara / propriété"), VFXProperty.IsEmpty() ? TEXT("Non applicable") : VFXProperty, {},
 				VFXProperty.IsEmpty()                ? TEXT("Aucun champ natif")
@@ -549,7 +634,10 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 						: Channel->VFX.IsValid()        ? TEXT("Structure valide")
 														: TEXT("Structure invalide"));
 				for (int32 I = 0; I < Channel->VFX.Systems.Num(); ++I)
+				{
 					Assets.Reference(Key, FString::Printf(TEXT("Niagara / variante %d"), I + 1), Channel->VFX.Systems[I].ToSoftObjectPath());
+					Assets.Niagara(Channel->VFX.Systems[I]);
+				}
 			}
 		}
 	}

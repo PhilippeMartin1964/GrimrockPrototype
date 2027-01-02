@@ -452,6 +452,12 @@ public:
 	const FString& GetError() const { return Error; }
 
 private:
+	bool ResolveStrikeForView(const FGridItemInspectionView& InView, FName ActionId, bool bHit, bool bCritical,
+		EGridAttackImpactSurface Surface, bool bDelayed, FGridWorkshopStrikePlan& Out) const;
+	bool ResolveDefenseForView(const FGridItemInspectionView& InView, FName Event, FGridWorkshopMediaChannel& Out) const;
+	bool ResolveProjectileForView(const FGridItemInspectionView& InView, FName ActionId, float ContactSeconds,
+		bool bCollision, FGridWorkshopProjectilePlan& Out) const;
+	void AppendMediaRouting(FGridWorkshopReport& Report, const FString& Group, const FGridItemInspectionView& InView) const;
 	void GatherMediaChannels(const FGridItemInspectionView& InView, TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out,
 		TArray<FName>& UnresolvedBindings) const;
 	void GatherSourceLinks(const FGridItemInspectionView& InView, TArray<FGridWorkshopSourceLink>& Out) const;

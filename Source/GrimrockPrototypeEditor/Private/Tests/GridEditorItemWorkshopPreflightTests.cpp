@@ -49,6 +49,12 @@ bool FGridEditorItemWorkshopPreflightTest::RunTest(const FString&)
 		for (int32 N = 1; N <= 5; ++N)
 		{
 			const FString Group = FString::Printf(TEXT("Préflight / N%d"), N);
+			TestTrue(TEXT("Each level has media routing"),
+				Report.Rows.ContainsByPredicate(
+					[&](const auto& R)
+					{
+						return R.Group == Group + TEXT(" / Routage") && R.Parameter == TEXT("Mains sources natives");
+					}));
 			TestTrue(TEXT("Each level has resolved finish"),
 				Report.Rows.ContainsByPredicate(
 					[&](const auto& R)

@@ -490,7 +490,13 @@ bool ResolveWorkshopStrike(const UGridItemSubsystem* Registry, const FGridItemIn
 bool FGridItemWorkshopSession::ResolveStrike(FName ActionId, bool bHit, bool bCritical, EGridAttackImpactSurface Surface,
 	bool bDelayed, FGridWorkshopStrikePlan& Out) const
 {
-	return ResolveWorkshopStrike(Registry.Get(), View, ActionId, bHit, bCritical, Surface, bDelayed, Out);
+	return ResolveStrikeForView(View, ActionId, bHit, bCritical, Surface, bDelayed, Out);
+}
+
+bool FGridItemWorkshopSession::ResolveStrikeForView(const FGridItemInspectionView& InView, FName ActionId,
+	bool bHit, bool bCritical, EGridAttackImpactSurface Surface, bool bDelayed, FGridWorkshopStrikePlan& Out) const
+{
+	return ResolveWorkshopStrike(Registry.Get(), InView, ActionId, bHit, bCritical, Surface, bDelayed, Out);
 }
 
 bool FGridItemWorkshopSession::ResolveDual(FName OffId, int32 OffLevel, const FGridAttackResult& MainResult,
@@ -538,14 +544,20 @@ void FGridItemWorkshopSession::GetDualCandidates(int32 OffLevel, TArray<TSharedP
 
 bool FGridItemWorkshopSession::ResolveDefense(FName Event, FGridWorkshopMediaChannel& Out) const
 {
+	return ResolveDefenseForView(View, Event, Out);
+}
+
+bool FGridItemWorkshopSession::ResolveDefenseForView(const FGridItemInspectionView& InView, FName Event,
+	FGridWorkshopMediaChannel& Out) const
+{
 	Out = FGridWorkshopMediaChannel();
-	if (!Registry.IsValid() || !View.HasLevel()) return false;
-	const FGridActionPresentation* Profile = Registry->FindEquipmentDefensePresentationForItem(View.Item.ItemId, View.Item.ItemLevel);
+	if (!Registry.IsValid() || !InView.HasLevel()) return false;
+	const FGridActionPresentation* Profile = Registry->FindEquipmentDefensePresentationForItem(InView.Item.ItemId, InView.Item.ItemLevel);
 	if (!Profile || !Profile->IsValid()) return false;
-	const bool bFocus = View.Item.Weapon.Kind == EGridArmamentKind::Focus;
+	const bool bFocus = InView.Item.Weapon.Kind == EGridArmamentKind::Focus;
 	if (bFocus && Event != FName(TEXT("MagicalBlock"))) return false;
 	FGridWorkshopMediaChannel Channel;
-	Channel.bPreviewOnlyWithoutReserve = bFocus && View.GetNominalMagicalArmor() <= 0;
+	Channel.bPreviewOnlyWithoutReserve = bFocus && InView.GetNominalMagicalArmor() <= 0;
 	Channel.PresentationId = Profile->PresentationId;
 	Channel.Event = Event;
 	if (Event == FName(TEXT("Parry")))
@@ -570,10 +582,16 @@ bool FGridItemWorkshopSession::ResolveDefense(FName Event, FGridWorkshopMediaCha
 
 bool FGridItemWorkshopSession::ResolveProjectile(FName ActionId, float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const
 {
+	return ResolveProjectileForView(View, ActionId, ContactSeconds, bCollision, Out);
+}
+
+bool FGridItemWorkshopSession::ResolveProjectileForView(const FGridItemInspectionView& InView, FName ActionId,
+	float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const
+{
 	Out = FGridWorkshopProjectilePlan();
 	FGridResolvedBoundAction Bound;
-	if (!Registry.IsValid() || !View.HasAttackStats() ||
-		!Registry->ResolveBoundAction(View.Item, ActionId, Bound) || Bound.Action.Kind != EGridActionKind::Attack ||
+	if (!Registry.IsValid() || !InView.HasAttackStats() ||
+		!Registry->ResolveBoundAction(InView.Item, ActionId, Bound) || Bound.Action.Kind != EGridActionKind::Attack ||
 		!Bound.Presentation.Projectile.IsValid() || !Bound.Presentation.Projectile.HasMedia() ||
 		!FMath::IsFinite(ContactSeconds) || ContactSeconds < .01f || ContactSeconds > 10.f)
 	{
@@ -581,12 +599,12 @@ bool FGridItemWorkshopSession::ResolveProjectile(FName ActionId, float ContactSe
 	}
 	// A bow launches a separate canonical N0 ammunition unit. Its weapon
 	// does not need the specialized flight policy of a throwing knife.
-	FName ProjectileItemId = View.Item.ItemId;
-	int32 ProjectileItemLevel = View.Item.ItemLevel;
-	if (!View.Item.Weapon.RequiredAmmoKindId.IsNone())
+	FName ProjectileItemId = InView.Item.ItemId;
+	int32 ProjectileItemLevel = InView.Item.ItemLevel;
+	if (!InView.Item.Weapon.RequiredAmmoKindId.IsNone())
 	{
 		const FGridRangedAmmunitionRequirement Ammo = FGridRangedAmmunitionPolicy::ResolveForAttack(
-			Registry.Get(), View.Item.ItemId, View.Item.ItemLevel, Bound.Action.bRangedAttack);
+			Registry.Get(), InView.Item.ItemId, InView.Item.ItemLevel, Bound.Action.bRangedAttack);
 		if (!Ammo.bValid || !Ammo.bRegisteredSource || !Ammo.bRegisteredAmmunition || Ammo.AmmunitionItemId.IsNone())
 		{
 			return false;
@@ -594,7 +612,7 @@ bool FGridItemWorkshopSession::ResolveProjectile(FName ActionId, float ContactSe
 		ProjectileItemId = Ammo.AmmunitionItemId;
 		ProjectileItemLevel = 0;
 	}
-	else if (!View.Item.Weapon.Projectile.bEnabled)
+	else if (!InView.Item.Weapon.Projectile.bEnabled)
 	{
 		return false;
 	}
@@ -637,7 +655,7 @@ bool FGridItemWorkshopSession::ResolveProjectile(FName ActionId, float ContactSe
 	if (Flight.Item.WorldMesh.IsNull()) return false;
 	Out.FlightView = MoveTemp(Flight);
 	// Runtime combat flight reads the trail from the offensive source.
-	Out.FlightVFX = View.Item.ProjectileAppearance.FlightVFX;
+	Out.FlightVFX = InView.Item.ProjectileAppearance.FlightVFX;
 	Out.AngularVelocity = AngularVelocity;
 	Out.ProjectileItemId = ProjectileItemId;
 	Out.ProjectileItemLevel = ProjectileItemLevel;
