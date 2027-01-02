@@ -3794,6 +3794,10 @@ FGridWorkshopReport SGridItemWorkshop::BuildReport() const
 		Report.Add(TEXT("Assets"), FString::Join(Asset->Roles, TEXT(" ; ")), Asset->Path.ToString(), {}, TEXT("Vérifier les partages avant édition native"));
 	Report.Add(TEXT("Recette"), TEXT("Observations utilisateur"), {}, {}, ReportNotes);
 	Session.AppendPreflight(Report, true);
+	if (Report.HasRecipe())
+		Report.Add(TEXT("Recette / Synthèse"), TEXT("Brouillon de suivi courant"),
+			ArtProgress.IsDirty() ? TEXT("Non enregistré, conservé dans l'atelier") : TEXT("Pas de brouillon signalé"), {},
+			TEXT("La fiche reproduit les statuts lus sur disque ; ne recharge ni ne sauvegarde le brouillon."));
 	return Report;
 }
 
@@ -3813,6 +3817,14 @@ FReply SGridItemWorkshop::ExportReport()
 			FFileHelper::SaveStringToFile(Report.MaskSourceJson, *MaskPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 		Report.Add(TEXT("Préflight / Fabrication"), TEXT("Source UV0 N1"), bMask ? MaskPath : FString(TEXT("Non disponible")), {},
 			bMask ? TEXT("Modèle source du mesh monde, pour masque isolé ; aucune modification d'asset") : TEXT("Source absente, invalide ou export impossible"));
+	}
+	if (Report.HasRecipe())
+	{
+		const FString RecipePath = FPaths::Combine(Directory, Stem + TEXT("_Recette.md"));
+		const bool bRecipe = !FPaths::FileExists(RecipePath) &&
+			FFileHelper::SaveStringToFile(Report.RecipeMarkdown(FPaths::GetCleanFilename(MarkdownPath)), *RecipePath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		Report.Add(TEXT("Recette / Export"), TEXT("Fiche compacte"), bRecipe ? RecipePath : FString(TEXT("Non disponible")), {},
+			bRecipe ? TEXT("Même instantané que le rapport, sans écriture du registre") : TEXT("Échec d'export de la fiche compacte ; les lignes de recette restent dans le rapport détaillé"));
 	}
 	const bool bMarkdown = !FPaths::FileExists(MarkdownPath) &&
 		FFileHelper::SaveStringToFile(Report.Markdown(), *MarkdownPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

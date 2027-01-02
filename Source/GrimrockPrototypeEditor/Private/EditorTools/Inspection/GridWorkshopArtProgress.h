@@ -12,6 +12,8 @@ struct FGridArtRecord
 	FString Evidence;
 	FString Notes;
 
+	static const TCHAR* CheckName(int32 Index);
+	static const TCHAR* Token(EGridArtCheck Check);
 	bool IsReady() const;
 	int32 Completed() const;
 };

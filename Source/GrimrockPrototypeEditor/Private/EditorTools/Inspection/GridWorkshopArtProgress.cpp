@@ -44,6 +44,16 @@ namespace
 	}
 }
 
+const TCHAR* FGridArtRecord::CheckName(int32 Index)
+{
+	return Index >= 0 && Index < CheckCount ? Header[Index + 1] : TEXT("");
+}
+
+const TCHAR* FGridArtRecord::Token(EGridArtCheck Check)
+{
+	return CheckToken(Check);
+}
+
 int32 FGridArtRecord::Completed() const
 {
 	int32 Count = 0;

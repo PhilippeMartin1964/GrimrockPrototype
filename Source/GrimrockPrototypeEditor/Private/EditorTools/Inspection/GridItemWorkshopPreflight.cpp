@@ -1,6 +1,7 @@
 #include "GridItemWorkshopSession.h"
 #include "GridItemWorkshopReport.h"
 #include "GridWorkshopGeometry.h"
+#include "GridWorkshopRecipe.h"
 #include "GridItemWorkshopContext.h"
 #include "GridWorkshopArtProgress.h"
 #include "Materials/MaterialInstance.h"
@@ -405,7 +406,7 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 		return;
 	}
 	Report.Add(
-		Meta, TEXT("Contrat"), TEXT("ARMEMENT-PRODUCTION01.5"), {}, TEXT("Lecture seule ; aucune proposition, recette ou validation artistique automatique"));
+		Meta, TEXT("Contrat"), TEXT("ARMEMENT-PRODUCTION01.6"), {}, TEXT("Lecture seule ; aucune proposition, recette ou validation artistique automatique"));
 	Report.Add(Meta, TEXT("ARM"), View.Item.ArchetypeId.ToString());
 	Report.Add(Meta, TEXT("ItemId"), SelectedId.ToString());
 	int32 GitCode = -1;
@@ -473,16 +474,26 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 	FPreflightAssets Assets{ Report, AR };
 	Assets.ReadSfxManifest();
 	int32 Resolved = 0;
+	TArray<FGridWorkshopRecipeLevel> RecipeLevels;
 	for (int32 Level = 1; Level <= GridItemLevel::MaxArmament; ++Level)
 	{
 		const FString Group = FString::Printf(TEXT("Préflight / N%d"), Level);
 		FGridItemInspectionView Current;
 		const bool bResolved = ResolveComparison(Level, Current);
+		auto& Recipe = RecipeLevels.AddDefaulted_GetRef();
+		Recipe.Level = Level;
+		Recipe.bResolved = bResolved;
 		Report.Add(Group, TEXT("Résolution exacte"), bResolved ? TEXT("Résolu") : TEXT("Non disponible"));
 		if (!bResolved)
 			continue;
 		++Resolved;
 		const auto& Item = Current.Item;
+		Recipe.VisualId = Item.VisualId.ToString();
+		Recipe.WorldMesh = AssetPath(Item.WorldMesh.ToSoftObjectPath());
+		Recipe.WeightKg = FGridWorkshopReport::Number(Item.WeightKg);
+		Recipe.bLocalProgression = Visual && Visual->HasLocalizedProgression();
+		Recipe.Prestige = Item.PhysicalPrestige.ResolveStrength(Level);
+		Recipe.PersistentEffects = Item.VisualEffects.Effects.Num();
 		Report.Add(Group, TEXT("VisualId"), Item.VisualId.ToString());
 		Report.Add(Group, TEXT("Poids (kg)"), FGridWorkshopReport::Number(Item.WeightKg));
 		Report.Add(Group, TEXT("Capacités natives"), NativeStruct(Item.Weapon), {}, TEXT("Lecture du profil résolu ; pas une transaction de combat"));
@@ -558,6 +569,7 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 				bAvailable ? TEXT("Capacité de l'atelier, rendu non vérifié") : TEXT("Non disponible dans l'atelier"));
 			if (bAvailable)
 			{
+				Recipe.Contexts.Add(Names[C]);
 				const auto Projected = FGridWorkshopContext::Project(Current, Context);
 				Report.Add(Group, TEXT("Transform / ") + FString(Names[C]), Projected.Item.WorldVisualTransform.ToString());
 			}
@@ -596,7 +608,7 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 			Report.Add(Key, TEXT("Pic / rotation"), P.PeakRotationOffset.ToString());
 			Report.Add(Key, TEXT("Surface critique audio"), UEnum::GetValueAsString(P.CriticalAudioSurface));
 		}
-		AppendMediaRouting(Report, Group, Current);
+		AppendMediaRouting(Report, Group, Current, Recipe);
 		TArray<TSharedPtr<FGridWorkshopMediaChannel>> Channels;
 		TArray<FName> Unresolved;
 		GatherMediaChannels(Current, Channels, Unresolved);
@@ -668,4 +680,6 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool
 			Names.IsEmpty() ? TEXT("Aucun lien direct résolu") : FString::Join(Names, TEXT(" ; ")), {},
 			TEXT("Référents de package Asset Registry (non transitifs) : ") + FString::Join(Packages, TEXT(" ; ")));
 	}
+	GridWorkshopRecipe::Append(Report, RecipeLevels, Record,
+		Row && Definition && Row->ItemPath == FSoftObjectPath(Definition).ToString() && Row->ItemDefinitionId == SelectedId.ToString());
 }

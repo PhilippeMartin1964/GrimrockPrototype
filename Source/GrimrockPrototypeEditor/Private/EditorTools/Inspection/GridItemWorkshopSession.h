@@ -8,6 +8,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 struct FGridWorkshopReport;
+struct FGridWorkshopRecipeLevel;
 
 enum class EGridWorkshopFilter : uint8
 {
@@ -457,7 +458,8 @@ private:
 	bool ResolveDefenseForView(const FGridItemInspectionView& InView, FName Event, FGridWorkshopMediaChannel& Out) const;
 	bool ResolveProjectileForView(const FGridItemInspectionView& InView, FName ActionId, float ContactSeconds,
 		bool bCollision, FGridWorkshopProjectilePlan& Out) const;
-	void AppendMediaRouting(FGridWorkshopReport& Report, const FString& Group, const FGridItemInspectionView& InView) const;
+	void AppendMediaRouting(FGridWorkshopReport& Report, const FString& Group, const FGridItemInspectionView& InView,
+		FGridWorkshopRecipeLevel& Recipe) const;
 	void GatherMediaChannels(const FGridItemInspectionView& InView, TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out,
 		TArray<FName>& UnresolvedBindings) const;
 	void GatherSourceLinks(const FGridItemInspectionView& InView, TArray<FGridWorkshopSourceLink>& Out) const;
