@@ -1,5 +1,6 @@
 #include "GridItemWorkshopSession.h"
 #include "GridItemWorkshopReport.h"
+#include "GridWorkshopGeometry.h"
 #include "GridItemWorkshopContext.h"
 #include "GridWorkshopArtProgress.h"
 #include "Materials/MaterialInstance.h"
@@ -65,7 +66,111 @@ namespace
 		return FString::Printf(TEXT("%s [%d:%d]"), *Info.Name.ToString(), static_cast<int32>(Info.Association), Info.Index);
 	}
 
-/** Inspect each distinct physical asset once; all level-specific roles remain in the report. */
+	void ReportTextureRole(FGridWorkshopReport& Report, const FString& Group, const FMaterialParameterInfo& Info, const UTexture* Texture)
+	{
+		// Classify only the actual named parameters of the project's surface/finish materials.
+		// A parameter reference alone is not proof of an active graph connection or of packing.
+		const FName Name = Info.Name;
+		const bool bBC = Name == TEXT("BaseColorTexture");
+		const bool bNormal = Name == TEXT("NormalTexture");
+		const bool bLinearMask = Name == TEXT("ORMTexture") || Name == TEXT("ProgressionMaskTexture") || Name == TEXT("EngravingMaskTexture");
+		if (!bBC && !bNormal && !bLinearMask)
+			return;
+		const FString Role = TEXT("PBR / ") + ParameterKey(Info);
+		if (!Texture)
+		{
+			Report.Add(Group, Role, TEXT("Non disponible"), {}, TEXT("Aucune texture résolue pour ce paramètre"));
+			return;
+		}
+		const bool bExpectedSRGB = bBC;
+		const bool bExpectedCompression = bNormal ? Texture->CompressionSettings == TC_Normalmap
+			: bLinearMask                         ? Texture->CompressionSettings == TC_Masks
+												  : Texture->CompressionSettings != TC_Normalmap && Texture->CompressionSettings != TC_Masks;
+		Report.Add(Group, Role, bExpectedSRGB == Texture->SRGB && bExpectedCompression ? TEXT("Réglages attendus") : TEXT("À examiner"), {},
+			TEXT("sRGB/compression selon le rôle ; activation, packing, couleurs et mips non prouvés"));
+	}
+
+	void ReportBaseParity(FGridWorkshopReport& Report, const FString& Group, const FGridItemInspectionView& Current)
+	{
+		const auto& Finish = Current.Item.WeaponFinish;
+		UStaticMesh* Mesh = Current.Item.WorldMesh.LoadSynchronous();
+		UMaterialInterface* Progression = Finish.ProgressionMaterial.LoadSynchronous();
+		const FStaticMaterial* Slot = Mesh ? Mesh->GetStaticMaterials().FindByPredicate(
+												 [&](const FStaticMaterial& S)
+												 {
+													 return S.MaterialSlotName == Finish.ProgressionMaterialSlot;
+												 })
+										   : nullptr;
+		const UMaterialInterface* Base = Slot ? Slot->MaterialInterface.Get() : nullptr;
+		if (!Base || !Progression)
+		{
+			Report.Add(Group, TEXT("Parité PBR base/progression"), TEXT("Non disponible"), {}, TEXT("Slot ou matériau non résolu"));
+			return;
+		}
+		TArray<FMaterialParameterInfo> Infos;
+		TArray<FGuid> Ids;
+		TArray<FString> Differences;
+		int32 Compared = 0;
+		const auto IsFinishParam = [](FName Name)
+		{
+			for (int32 I = 0; I < static_cast<int32>(EGridWorkshopFinishField::Count); ++I)
+				if (Name == FGridWorkshopFinishTrial::Parameter(static_cast<EGridWorkshopFinishField>(I)))
+					return true;
+			return Name == TEXT("ProgressionMaskTexture") || Name == TEXT("EngravingMaskTexture") || Name == TEXT("FinishPommelAxis") ||
+				Name == TEXT("FinishPommelSplit") || Name == TEXT("FinishPommelHalfWidth") || Name == TEXT("FinishFittingsStart");
+		};
+		const auto Compare = [&](const TCHAR* Type, const auto& Read)
+		{
+			for (const auto& Info : Infos)
+			{
+				if (IsFinishParam(Info.Name))
+					continue;
+				++Compared;
+				if (!Read(Info))
+					Differences.Add(FString(Type) + TEXT("/") + ParameterKey(Info));
+			}
+			Infos.Reset();
+			Ids.Reset();
+		};
+		Base->GetAllScalarParameterInfo(Infos, Ids);
+		Compare(TEXT("scalar"),
+			[&](const auto& I)
+			{
+				float A = 0, B = 0;
+				return Base->GetScalarParameterValue(I, A) && Progression->GetScalarParameterValue(I, B) && A == B;
+			});
+		Base->GetAllVectorParameterInfo(Infos, Ids);
+		Compare(TEXT("vector"),
+			[&](const auto& I)
+			{
+				FLinearColor A, B;
+				return Base->GetVectorParameterValue(I, A) && Progression->GetVectorParameterValue(I, B) && A == B;
+			});
+		Base->GetAllTextureParameterInfo(Infos, Ids);
+		Compare(TEXT("texture"),
+			[&](const auto& I)
+			{
+				UTexture* A = nullptr;
+				UTexture* B = nullptr;
+				return Base->GetTextureParameterValue(I, A) && Progression->GetTextureParameterValue(I, B) && A == B;
+			});
+		Base->GetAllStaticSwitchParameterInfo(Infos, Ids);
+		Compare(TEXT("switch"),
+			[&](const auto& I)
+			{
+				bool A = false, B = false;
+				FGuid GA, GB;
+				return Base->GetStaticSwitchParameterValue(I, A, GA) && Progression->GetStaticSwitchParameterValue(I, B, GB) && A == B;
+			});
+		Differences.Sort();
+		Report.Add(Group, TEXT("Parité PBR base/progression"), FString::Printf(TEXT("%d/%d paramètres de base égaux"), Compared - Differences.Num(), Compared),
+			{},
+			Compared == 0               ? TEXT("Non disponible : aucun paramètre de base exposé")
+				: Differences.IsEmpty() ? TEXT("Valeurs exposées uniquement, pas équivalence des graphes")
+										: FString::Join(Differences, TEXT(" ; ")));
+	}
+
+	/** Inspect each distinct physical asset once; all level-specific roles remain in the report. */
 	struct FPreflightAssets
 	{
 		FGridWorkshopReport& Report;
@@ -157,11 +262,23 @@ namespace
 				const bool bRead = Mat->GetTextureParameterValue(Info, Value);
 				Report.Add(Group, TEXT("Texture / ") + ParameterKey(Info), bRead ? AssetPath(FSoftObjectPath(Value)) : FString(TEXT("Non disponible")));
 				Texture(Value);
+				ReportTextureRole(Report, Group, Info, Value);
+			}
+			Infos.Reset();
+			Ids.Reset();
+			Mat->GetAllStaticSwitchParameterInfo(Infos, Ids);
+			Sort();
+			for (const auto& Info : Infos)
+			{
+				bool Value = false;
+				FGuid Guid;
+				Report.Add(Group, TEXT("Static switch / ") + ParameterKey(Info),
+					Mat->GetStaticSwitchParameterValue(Info, Value, Guid) ? FString(YesNo(Value)) : FString(TEXT("Non disponible")));
 			}
 			Report.Add(Group, TEXT("Portée"), TEXT("Paramètres exposés résolus, hors MID et textures non paramétrées"));
 		}
 
-		void Mesh(const FSoftObjectPath& Path)
+		void Mesh(const FSoftObjectPath& Path, bool bIncludeMaskSource = false)
 		{
 			if (Path.IsNull() || InspectedMeshes.Contains(Path))
 				return;
@@ -182,6 +299,7 @@ namespace
 			if (Mesh->GetNumLODs() > 0)
 				Report.Add(Group, TEXT("LOD0 triangles / sommets / UV"),
 					FString::Printf(TEXT("%d / %d / %d"), Mesh->GetNumTriangles(0), Mesh->GetNumVertices(0), Mesh->GetNumUVChannels(0)));
+			GridWorkshopGeometry::Inspect(*Mesh, Group, Report, bIncludeMaskSource ? &Report.MaskSourceJson : nullptr);
 			const UBodySetup* Body = Mesh->GetBodySetup();
 			Report.Add(Group, TEXT("Collision"),
 				Body ? FString::Printf(TEXT("%s / formes simples : %d"), CollisionName(Body->CollisionTraceFlag.GetValue()), Body->AggGeom.GetElementCount())
@@ -202,7 +320,7 @@ namespace
 	};
 }
 
-void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report) const
+void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report, bool bIncludeMaskSource) const
 {
 	const FString Meta = TEXT("Préflight / Identité");
 	if (!View.HasLevel() || !Registry.IsValid())
@@ -320,6 +438,35 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report) cons
 		Report.Add(Group, TEXT("Projectile / mesh"), AssetPath(Item.ProjectileMesh.ToSoftObjectPath()));
 		Report.Add(Group, TEXT("Ornement / mesh"), AssetPath(Item.OrnamentMesh.ToSoftObjectPath()));
 		Report.Add(Group, TEXT("Icône / texture"), AssetPath(Item.ItemIcon.ToSoftObjectPath()));
+		if (Visual && Visual->HasLocalizedProgression())
+		{
+			FGridWorkshopFinishTrial Trial;
+			Trial.Begin(Current);
+			Report.Add(Group, TEXT("Progression localisée / profil"),
+				Visual->IsLocalizedProgressionValid() ? TEXT("Valide structurellement") : TEXT("Incohérence : profil invalide"));
+			for (int32 Index = 0; Index < static_cast<int32>(EGridWorkshopFinishField::Count); ++Index)
+			{
+				const auto Field = static_cast<EGridWorkshopFinishField>(Index);
+				const bool bNeutral = Trial.OriginalValue(Field) == (Field == EGridWorkshopFinishField::Engraving ? 1.f : 0.f);
+				Report.Add(Group, TEXT("Progression / support / ") + FGridWorkshopFinishTrial::Parameter(Field).ToString(),
+					Trial.Supports(Field) ? TEXT("Paramètre accessible")
+						: bNeutral        ? TEXT("Non requis à ce niveau")
+										  : TEXT("Incohérence : canal actif non accessible"),
+					{}, TEXT("Ne prouve pas la zone ni le résultat visuel"));
+			}
+			if (Level == 1)
+			{
+				const bool bNeutral = Finish.BladeRoughnessDelta == 0.f && Finish.EngravingHighlight == 1.f && Finish.EngravingGoldAmount == 0.f &&
+					Finish.GuardFinish == 0.f && Finish.GripFinish == 0.f && Finish.PommelFinish == 0.f && Finish.RoughnessScale == 1.f &&
+					Finish.NormalScale == 1.f && Finish.Tint == FLinearColor::White;
+				Report.Add(Group, TEXT("Progression localisée / neutralité N1"), bNeutral ? TEXT("Neutre") : TEXT("Incohérence : N1 non neutre"), {},
+					TEXT("Valeurs natives ; la recette vérifie aussi le matériau de base"));
+				ReportBaseParity(Report, Group, Current);
+			}
+		}
+		else
+			Report.Add(Group, TEXT("Progression localisée / profil"), TEXT("Non configurée"), {},
+				TEXT("Finition résolue existante conservée, aucune progression locale imposée"));
 		Report.Add(Group, TEXT("Prestige résolu"), FGridWorkshopReport::Number(Item.PhysicalPrestige.ResolveStrength(Level)));
 		Report.Add(Group, TEXT("Effets persistants résolus"), NativeStruct(Item.VisualEffects));
 		Report.Add(Group, TEXT("Projectile résolu"), NativeStruct(Item.ProjectileAppearance));
@@ -342,7 +489,7 @@ void FGridItemWorkshopSession::AppendPreflight(FGridWorkshopReport& Report) cons
 		GatherSourceLinks(Current, Links);
 		for (const auto& Link : Links)
 			Assets.Reference(Group, Link.Role, Link.Path);
-		Assets.Mesh(Item.WorldMesh.ToSoftObjectPath());
+		Assets.Mesh(Item.WorldMesh.ToSoftObjectPath(), Level == 1 && bIncludeMaskSource);
 		Assets.Mesh(Item.EquippedMesh.ToSoftObjectPath());
 		Assets.Mesh(Item.ProjectileMesh.ToSoftObjectPath());
 		Assets.Mesh(Item.OrnamentMesh.ToSoftObjectPath());

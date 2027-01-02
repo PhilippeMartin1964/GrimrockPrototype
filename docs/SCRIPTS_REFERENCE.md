@@ -30,6 +30,7 @@ Référence opérationnelle révisée pendant CLEANUP06. Les scripts versionnés
 | `ValidatePackage.ps1` | Produire le jeu Win64, en Shipping par défaut | Produits de build/cook/stage et archive complète du jeu |
 | `CheckCppFormat.ps1` | Contrôler la conformité à `.clang-format` | Lecture seule des sources |
 | `FormatCpp.ps1` | Appliquer `.clang-format` | Réécriture en place de tous les fichiers C++ admissibles, pas seulement des fichiers modifiés dans Git |
+| `GenerateArmamentZoneMask.py` | Fabriquer un candidat RGB de zones à partir du modèle source UV0 de l'atelier et d'une recette explicite | Nouveau dossier sous Saved/DevTemp seulement ; aucun asset UE |
 
 Ce dossier contient des outils de développement Windows. Il ne correspond pas aux scripts Lua de gameplay et n’a pas à être copié à côté de l’exécutable distribué.
 
@@ -291,6 +292,29 @@ git diff --check
 `FormatCpp.ps1` lance le formatter avec `-i --style=file --Werror` sur **tout le périmètre**. Il s’arrête au premier échec ; des fichiers précédents peuvent déjà avoir été réécrits. Examiner le diff avant de conserver les changements, particulièrement si des travaux étaient déjà en cours. Le script ne sauvegarde pas une copie des sources, ne crée pas de commit et ne compile pas le projet.
 
 Son message final est `Formatage C++ termine.` ; contrairement au contrôleur, il n’a pas d’instruction finale `exit 0`. Une exécution normale dans un processus PowerShell dédié se termine avec succès. Les deux scripts ne génèrent pas de rapport fichier.
+
+<a id="armament-zone-mask"></a>
+## GenerateArmamentZoneMask.py — Masques UV0 de zones
+
+Outil facultatif de fabrication hors Unreal (ARMEMENT-PRODUCTION01.4). L'atelier produit le fichier `Workshop_<...>_UV0.json` en même temps que le rapport. Le script lit uniquement le JSON et une recette de zones explicitement authorée ; il ne lance pas l'éditeur, n'importe pas de texture et n'écrit aucun asset. Voir le [contrat et l'exemple de recette](Design/Armement/ARMEMENT_PRODUCTION01_SPECIFICATION.md#production-geometry-pbr).
+
+Depuis la racine du projet, utiliser un Python disposant de NumPy ; la version fournie avec Blender 4.5 sur le poste convient (vérifier le chemin si Blender a été installé ailleurs) :
+
+```powershell
+$Python = 'C:\Program Files\Blender Foundation\Blender 4.5\4.5\python\bin\python.exe'
+& $Python -B Scripts/GenerateArmamentZoneMask.py `
+    --source 'Saved/DevTemp/Inspection/Workshop_EXEMPLE_UV0.json' `
+    --recipe 'Saved/DevTemp/ma_recette.json' `
+    --out 'Saved/DevTemp/MaskCandidates/Essai01'
+```
+
+Remplacer le nom de fichier exemple et créer sa recette JSON à partir de la géométrie exportée. Le dossier de sortie doit être **nouveau** et sous Saved/DevTemp ; le script refuse tout remplacement. Sur succès (code 0), il produit `ProgressionMask_Candidate.png` et `mask_report.json`. Sur conflit mesuré (code 2), il conserve uniquement le diagnostic, sans PNG ; sur entrée invalide ou collision de chemin (code 2), aucune sortie valide n'est revendiquée. Ne pas considérer le PNG comme un asset approuvé : contrôler les zones, la compression linéaire, les mips et le rendu dans l'atelier avant toute écriture native.
+
+Tests synthétiques sans asset :
+
+```powershell
+& $Python -B Scripts/Tests/TestArmamentZoneMask.py -v
+```
 
 <a id="controles-specialises"></a>
 ## Contrôles spécialisés et historique

@@ -37,6 +37,8 @@ public class GrimrockPrototypeEditor : ModuleRules
             "BlueprintGraph",
             "UMG",
             "MaterialEditor",
+            "MeshDescription",
+            "StaticMeshDescription",
             "PropertyEditor",
             "ToolMenus",
             "AdvancedPreviewScene"

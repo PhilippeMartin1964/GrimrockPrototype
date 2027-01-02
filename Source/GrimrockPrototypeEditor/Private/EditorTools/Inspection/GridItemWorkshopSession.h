@@ -440,7 +440,7 @@ public:
 	bool ResolveProjectile(FName ActionId, float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const;
 	void GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const;
 	void GetSourceLinks(TArray<FGridWorkshopSourceLink>& Out) const;
-	void AppendPreflight(FGridWorkshopReport& Report) const;
+	void AppendPreflight(FGridWorkshopReport& Report, bool bIncludeMaskSource = false) const;
 	void GetKnownItemUsers(const FSoftObjectPath& Path, TArray<FName>& Out) const;
 	void Filter(const FString& Search, EGridWorkshopFilter Mode, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const;
 	static void SortEntries(TArray<TSharedPtr<FGridWorkshopEntry>>& Rows, EGridWorkshopSort Mode, bool bAscending);

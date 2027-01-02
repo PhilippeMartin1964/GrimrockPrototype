@@ -122,6 +122,43 @@ Le manifeste conserve ses 22 identités et les clés historiques de migration. S
 
 Recette automatisée : `Grimrock.Editor.Items.Inspection.Preflight` couvre les 22 ARM × 5 niveaux, la concordance des chemins, les cas passifs, ARM014/015, l'indépendance A/N1–A/N5 du bloc et l'absence de propositions ou d'écriture du registre racine.
 
+<a id="production-geometry-pbr"></a>
+### 5.4 — Géométrie, PBR et progression assistées (.4)
+
+Le lot capitalise sur les pilotes (`Saved/DevTemp/ARM01501_Audit_20261231_100430/verify_uv.py`, `ARM01502_PBRAudit/audit_pbr.py`, `ARM01503_Progression/generate_masks.py` et `author_progression.py`). Il reprend uniquement les lectures de modèle source, le principe de rasterisation barycentrique, le contrôle des conflits et le remplissage des marges. Aucun script d'écriture pilote n'est exécuté ou promu en outil générique : pas de duplication de matériau, import, SavePackage, écriture de profil, réimport ou correction automatique.
+
+**Atelier : même export Markdown/CSV.** Le bloc Préflight contient maintenant, pour les meshes effectivement résolus, les mesures du modèle source LOD0 (pas de remplacement silencieux par le rendu), UV0 min/max, triangles invalides, dégénérés ou hors [0,1], normales/tangentes nulles ou non finies, bornes XYZ sources et BuildScale3D. Les dimensions du mesh et sa convention MESH01 (X largeur, Y épaisseur, Z hauteur ; origine de fabrication) restent distinctes de la pose monde. Les anomalies sont des relevés, pas des seuils de conformité universels ; les tangentes sources peuvent être reconstruites au build, les UV répétées peuvent être intentionnelles.
+
+Pour les matériaux effectivement référencés, le rapport relève aussi les switches statiques, les réglages sRGB/compression attendus des paramètres BC/N/ORM et masques connus, la parité des paramètres de base entre le slot et le matériau de progression (scalaires, vecteurs, textures, switches exposés, hors paramètres propres à la finition). Une différence ou une valeur absente appelle une revue, sans preuve automatique de l'activation du graphe, du packing, de l'équivalence des matériaux ou des mips. Sur chaque niveau, le rapport distingue les profils localisés non configurés, les canaux accessibles/requis et la neutralité N1. Les résolveurs, la projection de finition, le transfert confirmé UI07 et les effets restent ceux déjà en place. Aucun endpoint ou changement N1–N5 n'est proposé automatiquement.
+
+**Fichier compagnon UV0.** Pour un ARM, le même export écrit si disponible `Workshop_<...>_UV0.json` dans `Saved/DevTemp/Inspection` ; le chemin/résultat est inscrit dans les deux rapports sous « Préflight / Fabrication ». C'est la géométrie du **mesh monde N1** : identité native, triangle ID, nom de slot importé, trois positions source en cm (avant BuildScale3D), UV0 pour chaque coin, V=0 en haut de la texture. Ce n'est ni le mesh de rendu ni un format d'import d'asset. Pas de sidecar pour un non-ARM ou si modèle/attribut source indisponible ou non fini. L'export source ne dépend pas du niveau affiché. Ne pas utiliser un export antérieur à un réimport sans relecture des données. Si le slot importé diffère du slot final, consigner la correspondance ; si le mesh équipé ou projectile dispose d'un autre UV, une vérification spécifique reste nécessaire.
+
+**Masques de zones — aide à la fabrication hors Unreal.** Le script `Scripts/GenerateArmamentZoneMask.py` utilise ce JSON et une recette explicite de l'auteur. Les canaux R/G/B ne reçoivent aucune sémantique artificielle : déterminer la compatibilité du matériau/masque (sur les pilotes : lame, pièces métalliques et poignée) avant l'essai. Les zones sont définies par IDs de triangles, bande axiale (X/Y/Z source), ou leur intersection, avec transition facultative. Un reste peut être explicitement affecté à un canal ; sans reste, les zones non sélectionnées restent noires. Plusieurs règles d'un même canal prennent le maximum. Aucune copie de masque d'épée, aucune déduction par nom, famille ou canal ORM. Pour une segmentation complexe, fournir des IDs de triangles réellement examinés ; ne pas généraliser les seuils Z ni le filtre ORM du pilote.
+
+Exemple **synthétique**, non destiné à une arme existante (remplacer le chemin, le slot et les zones par ceux de l'export et par les mesures approuvées) :
+
+```json
+{
+  "mesh": "/Synthetic/HeadAndHandle",
+  "slot": "metal",
+  "resolution": 2048,
+  "padding": 12,
+  "rules": [
+    {"channel": "R", "axis": "Z", "range_cm": [10, 20], "feather_cm": 0.5},
+    {"channel": "B", "triangles": [2, 9, 12]}
+  ],
+  "remainder": "G"
+}
+```
+
+- Résolution puissance de 2 entre 16 et 4096 ; marge de 0 à 64 texels (au plus un quart de la résolution) ; définir un nouveau dossier de sortie sous `Saved/DevTemp`.
+- Pixels centrés, interpolation barycentrique des positions, PNG RGB 8 bits linéaire (sans transformation sRGB, compression UE non appliquée). Les conflits de règles cumulées > 1, les recouvrements UV divergents de plus d'un niveau 8 bits, les UV hors [0,1] ou dégénérés et les triangles géométriques dégénérés refusent le PNG. Les recouvrements compatibles et les triangles sans centre de texel sont comptés. Les marges ne modifient jamais les texels couverts ; les conflits fins sous-texel, les mips et la projection réelle restent à contrôler.
+- `mask_report.json` contient compteurs, SHA256 source/recette/PNG (si produit), repère et erreurs. Une nouvelle sortie est obligatoire : aucun fichier n'est remplacé, aucun package UE n'est créé. Les recettes et fichiers sources externes restent sous la maîtrise de l'auteur.
+- Commande, tests et prérequis NumPy : [référence des scripts](../../SCRIPTS_REFERENCE.md#armament-zone-mask). Ouvrir le PNG candidat, examiner la correspondance géométrie/UV et les deux faces, puis seulement décider d'une écriture native séparée via les outils existants. Ne pas importer un candidat refusé ou prendre les contrôles automatiques pour une acceptation artistique.
+
+**Recette technique :** `Grimrock.Editor.Items.Inspection.Preflight` et `Grimrock.Editor.Items.Inspection.Preflight.GeometryProduction` couvrent les 22 × 5 résolutions, le JSON de source de deux épées et de la masse (lecture seulement), la séparation et la stabilité N1/N5, les valeurs natives N2–N5 sur des MID transitoires et le retour au matériau N1 original. Les profils de visualisation et la dirtiness des références sont comparés avant/après. Huit tests Python vérifient l'isolement du masque sur géométrie synthétique, le déterminisme, les transitions, conflits et refus d'écriture. Le pilote réel et la recette artistique restent les jalons .6/.7 : ce lot ne change ni l'acceptation, ni la classe d'armement, ni les assets ARM014/015.
+
+
 ## 6. Contrat de validation et de publication
 
 - Préflight Git : master, HEAD, origin/master et SHA distant réel ; état index/worktree ; conflit ou divergence = arrêt ciblé, sans merge/reset/clean automatique. Inventorier et protéger les changements utilisateur. Pour les lots d'écriture native, contrôler les empreintes et le contenu des données approuvées avant/après, y compris autres entrées d'un catalogue partagé, pas seulement l'existence du fichier. Pendant un lot documentaire, comparer état Git et empreintes ciblées sans lancer l'éditeur.

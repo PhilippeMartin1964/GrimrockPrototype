@@ -3793,19 +3793,27 @@ FGridWorkshopReport SGridItemWorkshop::BuildReport() const
 	for (const auto& Asset : Assets)
 		Report.Add(TEXT("Assets"), FString::Join(Asset->Roles, TEXT(" ; ")), Asset->Path.ToString(), {}, TEXT("Vérifier les partages avant édition native"));
 	Report.Add(TEXT("Recette"), TEXT("Observations utilisateur"), {}, {}, ReportNotes);
-	Session.AppendPreflight(Report);
+	Session.AppendPreflight(Report, true);
 	return Report;
 }
 
 FReply SGridItemWorkshop::ExportReport()
 {
 	if (!CanExportReport()) return FReply::Handled();
-	const FGridWorkshopReport Report = BuildReport();
+	FGridWorkshopReport Report = BuildReport();
 	const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("DevTemp"), TEXT("Inspection")));
 	const FString Stem = TEXT("Workshop_") + FDateTime::UtcNow().ToString(TEXT("%Y%m%d_%H%M%S")) + TEXT("_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
 	const FString MarkdownPath = FPaths::Combine(Directory, Stem + TEXT(".md"));
 	const FString CsvPath = FPaths::Combine(Directory, Stem + TEXT(".csv"));
 	IFileManager::Get().MakeDirectory(*Directory, true);
+	if (Session.GetView().HasLevel())
+	{
+		const FString MaskPath = FPaths::Combine(Directory, Stem + TEXT("_UV0.json"));
+		const bool bMask = !Report.MaskSourceJson.IsEmpty() && !FPaths::FileExists(MaskPath) &&
+			FFileHelper::SaveStringToFile(Report.MaskSourceJson, *MaskPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		Report.Add(TEXT("Préflight / Fabrication"), TEXT("Source UV0 N1"), bMask ? MaskPath : FString(TEXT("Non disponible")), {},
+			bMask ? TEXT("Modèle source du mesh monde, pour masque isolé ; aucune modification d'asset") : TEXT("Source absente, invalide ou export impossible"));
+	}
 	const bool bMarkdown = !FPaths::FileExists(MarkdownPath) &&
 		FFileHelper::SaveStringToFile(Report.Markdown(), *MarkdownPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	const bool bCsv = !FPaths::FileExists(CsvPath) &&

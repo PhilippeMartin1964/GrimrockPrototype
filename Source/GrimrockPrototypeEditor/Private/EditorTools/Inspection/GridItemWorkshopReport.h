@@ -10,6 +10,8 @@ struct FGridWorkshopReport
 		FString Group, Parameter, Source, Proposed, Observation;
 	};
 	TArray<FRow> Rows;
+	// Optional source-model payload, emitted only by the workshop export.
+	FString MaskSourceJson;
 
 	void Add(FString Group, FString Parameter, FString Source = {}, FString Proposed = {}, FString Observation = {})
 	{
