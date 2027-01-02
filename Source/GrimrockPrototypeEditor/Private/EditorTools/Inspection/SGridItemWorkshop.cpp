@@ -3793,6 +3793,7 @@ FGridWorkshopReport SGridItemWorkshop::BuildReport() const
 	for (const auto& Asset : Assets)
 		Report.Add(TEXT("Assets"), FString::Join(Asset->Roles, TEXT(" ; ")), Asset->Path.ToString(), {}, TEXT("Vérifier les partages avant édition native"));
 	Report.Add(TEXT("Recette"), TEXT("Observations utilisateur"), {}, {}, ReportNotes);
+	Session.AppendPreflight(Report);
 	return Report;
 }
 

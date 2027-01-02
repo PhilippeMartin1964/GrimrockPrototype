@@ -7,6 +7,8 @@
 #include "Runtime/Inspection/GridItemInspectionReadModel.h"
 #include "UObject/StrongObjectPtr.h"
 
+struct FGridWorkshopReport;
+
 enum class EGridWorkshopFilter : uint8
 {
 	All, Armaments, Equipment, Other
@@ -438,6 +440,7 @@ public:
 	bool ResolveProjectile(FName ActionId, float ContactSeconds, bool bCollision, FGridWorkshopProjectilePlan& Out) const;
 	void GetMediaChannels(TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out, TArray<FName>& UnresolvedBindings) const;
 	void GetSourceLinks(TArray<FGridWorkshopSourceLink>& Out) const;
+	void AppendPreflight(FGridWorkshopReport& Report) const;
 	void GetKnownItemUsers(const FSoftObjectPath& Path, TArray<FName>& Out) const;
 	void Filter(const FString& Search, EGridWorkshopFilter Mode, TArray<TSharedPtr<FGridWorkshopEntry>>& Out) const;
 	static void SortEntries(TArray<TSharedPtr<FGridWorkshopEntry>>& Rows, EGridWorkshopSort Mode, bool bAscending);
@@ -452,6 +455,7 @@ private:
 	void GatherMediaChannels(const FGridItemInspectionView& InView, TArray<TSharedPtr<FGridWorkshopMediaChannel>>& Out,
 		TArray<FName>& UnresolvedBindings) const;
 	void GatherSourceLinks(const FGridItemInspectionView& InView, TArray<FGridWorkshopSourceLink>& Out) const;
+	void GatherKnownItemUsers(const TSet<FSoftObjectPath>& Paths, TMap<FSoftObjectPath, TArray<FName>>& Out) const;
 
 	TStrongObjectPtr<UGameInstance> GameInstance;
 	TStrongObjectPtr<UGridItemSubsystem> Registry;

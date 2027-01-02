@@ -114,9 +114,7 @@ bool FGridClean063ARealRegistry::RunTest(const FString&)
 		if (GridEditorRetirementAudit::IsRetiredItemPackage(Asset.PackageName))
 			HistoricalPaths.Add(Asset.GetSoftObjectPath().ToString());
 	}
-	int32 HistoricSourceCount = 0;
-	for (const FGridWeaponPipelineRow& Row : Manifest)
-		HistoricSourceCount += HistoricalPaths.Contains(Row.ItemPath) ? 1 : 0;
+	const int32 HistoricSourceCount = HistoricalPaths.Num();
 	if (!TestEqual(TEXT("No historical ARM source package remains"), HistoricSourceCount, 0)) return false;
 
 	int32 AttackCount = 0;

@@ -58,9 +58,7 @@ bool FGridEditorARMCLEAN065D4ArmExtraStats::RunTest(const FString&)
         if (GridEditorRetirementAudit::IsRetiredItemPackage(Asset.PackageName))
             OldPaths.Add(Asset.GetSoftObjectPath().ToString());
     }
-    int32 ManifestSourcesPresent = 0;
-    for (const FGridWeaponPipelineRow& Row : Rows)
-        ManifestSourcesPresent += OldPaths.Contains(Row.ItemPath) ? 1 : 0;
+    const int32 ManifestSourcesPresent = OldPaths.Num();
     if (!TestEqual(TEXT("No historical ARM source package remains"), ManifestSourcesPresent, 0)) return false;
 
     TSet<FName> Ids;

@@ -426,7 +426,16 @@ void FGridItemWorkshopSession::GetSourceLinks(TArray<FGridWorkshopSourceLink>& O
 void FGridItemWorkshopSession::GetKnownItemUsers(const FSoftObjectPath& Path, TArray<FName>& Out) const
 {
 	Out.Reset();
-	if (Path.IsNull() || !Registry.IsValid()) return;
+	if (Path.IsNull()) return;
+	TMap<FSoftObjectPath, TArray<FName>> Users;
+	GatherKnownItemUsers({Path}, Users);
+	if (const auto* Found = Users.Find(Path)) Out = *Found;
+}
+
+void FGridItemWorkshopSession::GatherKnownItemUsers(const TSet<FSoftObjectPath>& Paths, TMap<FSoftObjectPath, TArray<FName>>& Out) const
+{
+	Out.Reset();
+	if (Paths.IsEmpty() || !Registry.IsValid()) return;
 	TArray<FGridWorkshopSourceLink> Links;
 	for (const auto& Entry : Entries)
 	{
@@ -438,14 +447,12 @@ void FGridItemWorkshopSession::GetKnownItemUsers(const FSoftObjectPath& Path, TA
 			FGridItemInspectionView Candidate;
 			if (!FGridItemInspectionReadModel::ResolveExact(Registry.Get(), Entry->Id, Level, Candidate)) continue;
 			GatherSourceLinks(Candidate, Links);
-			if (Links.ContainsByPredicate([&Path](const FGridWorkshopSourceLink& Link) { return Link.Path == Path; }))
-			{
-				Out.AddUnique(Entry->Id);
-				break;
-			}
+			for (const auto& Link : Links)
+				if (Paths.Contains(Link.Path)) Out.FindOrAdd(Link.Path).AddUnique(Entry->Id);
 		}
 	}
-	Out.Sort([](FName A, FName B) { return A.LexicalLess(B); });
+	for (auto& Pair : Out)
+		Pair.Value.Sort([](FName A, FName B) { return A.LexicalLess(B); });
 }
 
 namespace
